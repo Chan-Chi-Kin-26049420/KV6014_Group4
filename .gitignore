@@ -32,3 +32,10 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Untracked Files
+untracked/
+
+# Environmen Variables and Secrets
+/deploy/docker/.env
+/deploy/docker/.secrets/postgres_password
