@@ -12,6 +12,9 @@ ENV PYTHONUNBUFFERED=1 \
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
+# Remove unused pip and its dependencies
+RUN /usr/local/bin/python -m pip uninstall --yes pip
+
 COPY app ./app
 
 EXPOSE 8000

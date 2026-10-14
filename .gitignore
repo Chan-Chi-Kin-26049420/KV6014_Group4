@@ -35,6 +35,7 @@ google-services.json
 
 # Untracked Files
 untracked/
+docs/security
 
 # Environmen Variables and Secrets
 /deploy/docker/.env
