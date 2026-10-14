@@ -1,6 +1,5 @@
 from fastapi import APIRouter, HTTPException, Request
-from psycopg import OperationalError
-from psycopg_pool import AsyncConnectionPool, PoolTimeout
+import asyncpg
 
 router = APIRouter(
     prefix = "/health",
@@ -11,18 +10,17 @@ router = APIRouter(
 async def health():
     return {"status": "ok"}
 
-@router.get("/database")
+@router.get("/db")
 async def database_health(request: Request):
     
-    pool: AsyncConnectionPool = request.app.state.db_pool
+    pool: asyncpg.Pool = request.app.state.db_pool
 
     try:
         
-        async with pool.connection() as connection:
-            await connection.execute("SELECT 1")
-            
-    except (OperationalError, PoolTimeout) as error:
-        
+        async with pool.acquire(timeout = 5) as connection:
+            await connection.fetchval("SELECT 1")
+
+    except (asyncpg.PostgresError, OSError, TimeoutError) as error:
         raise HTTPException(
             status_code = 503,
             detail = "Database unavailable",

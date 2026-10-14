@@ -12,8 +12,6 @@ async def lifespan(app: FastAPI):
     settings = Settings()
 
     async with create_pool(settings) as pool:
-        
-        await pool.wait(timeout = 30)
 
         # Create initial settings
         app.state.settings = settings

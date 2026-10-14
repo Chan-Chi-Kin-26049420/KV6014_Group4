@@ -3,10 +3,10 @@ name = "foodplan-backend"
 version = "0.1.0"
 requires-python = ">=3.14,<3.15"
 dependencies = [
-    "fastapi>=0.143.0",
-    "openai>=3.29.0",
-    "psycopg[binary,pool]>=3.3.6",
-    "pydantic>=2.14.1",
-    "pydantic-settings>=2.15.0",
-    "uvicorn[standard]>=0.54.0",
+    "fastapi==0.143.0",
+    "openai==3.31.0",
+    "asyncpg==0.32.0",
+    "pydantic==2.14.1",
+    "pydantic-settings==2.15.0",
+    "uvicorn[standard]==0.54.0",
 ]
