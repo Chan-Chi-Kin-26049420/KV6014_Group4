@@ -1,0 +1,58 @@
+BEGIN;
+
+CREATE TABLE users (
+
+    user_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    is_superuser BOOLEAN NOT NULL DEFAULT FALSE,
+    is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+);
+
+CREATE TABLE oauth_accounts (
+
+    oauth_account_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    oauth_name TEXT NOT NULL,
+    account_id TEXT NOT NULL,
+    account_email TEXT NOT NULL,
+    access_token TEXT NOT NULL,
+    expires_at BIGINT,
+    refresh_token TEXT,
+
+    CONSTRAINT unique_oauth_account
+        UNIQUE (oauth_name, account_id)
+
+);
+
+CREATE TABLE login_attempts (
+
+    attempt_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES users (user_id) ON DELETE SET NULL,
+    attempted_email TEXT,
+    ip_address INET,
+    outcome TEXT NOT NULL,
+    attempted_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT limit_outcome_choices
+        CHECK (outcome IN ('SUCCESS', 'FAILED', 'THROTTLED'))
+
+);
+
+CREATE TABLE user_sessions (
+
+    session_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMPTZ NOT NULL,
+    revoked_at TIMESTAMPTZ
+
+);
+
+COMMIT;

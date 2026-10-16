@@ -6,13 +6,25 @@ Run the following commands from the repository root.
 
 ### 1. Configure the environment
 
-Review `deploy/docker/.env.example` and set the host IP and port for your machine.
+Copy the environment template:
+
+```bash
+cp deploy/docker/.env.example deploy/docker/.env
+```
+
+Edit `deploy/docker/.env` and set the host IP, port and session lifetime for your machine.
 
 ### 2. Create the database password file
 
-Copy `deploy/docker/.secrets/postgres_password.example` to `deploy/docker/.secrets/postgres_password`.
+Copy the password template:
+
+```bash
+cp deploy/docker/.secrets/postgres_password.example deploy/docker/.secrets/postgres_password
+```
 
 Replace the placeholder with your own database password.
+
+Do not commit `.env` or the actual password file.
 
 ### 3. Start the backend and PostgreSQL
 
@@ -50,4 +62,18 @@ docker compose \
 --env-file deploy/docker/.env.example \
 -f deploy/docker/compose.yaml \
 logs --tail=30 backend
+```
+
+### Run the tests
+
+```bash
+docker compose \
+--env-file deploy/docker/.env.example \
+-f deploy/docker/compose.yaml \
+run --rm \
+-v "$PWD/apps/backend/tests:/app/tests:ro" \
+-v "$PWD/apps/backend/sql:/app/sql:ro" \
+backend \
+uv run --locked \
+python -m pytest tests -v -p no:cacheprovider
 ```

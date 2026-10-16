@@ -32,3 +32,8 @@ class Settings(BaseSettings):
         validation_alias = "POSTGRES_PASSWORD",
         min_length = 1
     )
+    
+    session_lifetime_seconds: int = Field(
+        validation_alias = "SESSION_LIFETIME_SECONDS",
+        ge = 1
+    )
