@@ -50,6 +50,25 @@ async def get_food_storage_by_id(
         storage_id
     )
 
+# Pessimistic locking for update
+async def get_food_storage_by_id_for_update(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    storage_id: UUID
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        SELECT *
+        FROM food_storage
+        WHERE household_id = $1 AND storage_id = $2
+        FOR UPDATE
+        """,
+        household_id,
+        storage_id
+    )
+
 async def get_available_food_storage_by_household_id(
     connection: Connection,
     household_id: UUID
@@ -63,4 +82,44 @@ async def get_available_food_storage_by_household_id(
         ORDER BY created_at, storage_id
         """,
         household_id
+    )
+
+async def get_food_storage_availability_by_id(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    storage_id: UUID
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        SELECT storage_id,  household_id, current_quantity, allocated_quantity,
+            current_quantity - allocated_quantity AS remaining_quantity,
+            unit, status
+        FROM food_storage
+        WHERE household_id = $1 AND storage_id = $2
+        """,
+        household_id,
+        storage_id
+    )
+    
+async def increase_allocated_quantity(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    storage_id: UUID,
+    allocated_quantity: Decimal
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        UPDATE food_storage
+        SET allocated_quantity = allocated_quantity + $3::numeric, updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND storage_id = $2 AND status = 'AVAILABLE'
+          AND $3::numeric > 0 AND current_quantity - allocated_quantity >= $3::numeric
+        RETURNING *
+        """,
+        household_id,
+        storage_id,
+        allocated_quantity
     )

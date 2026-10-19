@@ -18,6 +18,7 @@ CREATE TABLE food_storage (
     household_id UUID NOT NULL REFERENCES households (household_id) ON DELETE CASCADE,
     fooditem_id UUID NOT NULL REFERENCES food_items (fooditem_id),
     current_quantity NUMERIC(12, 2) NOT NULL,
+    allocated_quantity NUMERIC(12, 2) NOT NULL DEFAULT 0,
     unit TEXT NOT NULL,
     is_opened BOOLEAN NOT NULL DEFAULT FALSE,
     food_state TEXT NOT NULL DEFAULT 'RAW',
@@ -30,6 +31,9 @@ CREATE TABLE food_storage (
     CONSTRAINT check_food_quantity
         CHECK (current_quantity >= 0),
 
+    CONSTRAINT check_storage_allocated_quantity
+        CHECK (allocated_quantity >= 0),
+
     CONSTRAINT check_food_state
         CHECK (food_state IN ('RAW', 'COOKED')),
 
@@ -38,6 +42,29 @@ CREATE TABLE food_storage (
 
     CONSTRAINT unique_household_storage
         UNIQUE (household_id, storage_id)
+
+);
+
+CREATE TABLE food_allocations (
+
+    allocation_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    household_id UUID NOT NULL REFERENCES households (household_id) ON DELETE CASCADE,
+    storage_id UUID NOT NULL,
+    meal_id UUID NOT NULL,
+    allocated_quantity NUMERIC(12, 2) NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_food_allocations_storage
+        FOREIGN KEY (household_id, storage_id)
+        REFERENCES food_storage (household_id, storage_id),
+
+    CONSTRAINT check_allocated_quantity
+        CHECK (allocated_quantity > 0),
+
+    CONSTRAINT check_allocation_status
+        CHECK (status IN ('ACTIVE', 'RELEASED', 'CONSUMED'))
 
 );
 

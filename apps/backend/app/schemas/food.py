@@ -95,6 +95,7 @@ class FoodStorageResponse(BaseModel):
     household_id: UUID
     fooditem_id: UUID
     current_quantity: Decimal
+    allocated_quantity: Decimal
     unit: str
     is_opened: bool
     food_state: FoodState
@@ -103,3 +104,39 @@ class FoodStorageResponse(BaseModel):
     status: StorageStatus
     created_at: datetime
     updated_at: datetime
+    
+class FoodAllocationCreate(BaseModel):
+    """ Request: Create food allocation record """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    storage_id: UUID
+
+    allocated_quantity: Decimal = Field(
+        gt = 0,
+        max_digits = 12,
+        decimal_places = 2,
+        allow_inf_nan = False
+    )
+
+class FoodAllocationResponse(BaseModel):
+    """ Response: Food allocation information """
+
+    allocation_id: UUID
+    household_id: UUID
+    storage_id: UUID
+    meal_id: UUID
+    allocated_quantity: Decimal
+    status: Literal["ACTIVE", "RELEASED", "CONSUMED"]
+    created_at: datetime
+    updated_at: datetime
+    
+class FoodStorageAvailabilityResponse(BaseModel):
+    """ Response: Food availability information """
+
+    storage_id: UUID
+    household_id: UUID
+    current_quantity: Decimal
+    allocated_quantity: Decimal
+    remaining_quantity: Decimal
+    unit: str

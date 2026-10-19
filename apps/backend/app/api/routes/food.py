@@ -7,7 +7,13 @@ from fastapi import APIRouter, Depends, status
 from app.auth.backend import current_active_user
 from app.db.dependencies import get_connection
 from app.models.auth import User
-from app.schemas.food import FoodItemCreate, FoodItemResponse, FoodStorageCreate, FoodStorageResponse
+from app.schemas.food import (
+    FoodItemCreate,
+    FoodItemResponse,
+    FoodStorageAvailabilityResponse,
+    FoodStorageCreate,
+    FoodStorageResponse
+)
 from app.services import food as food_service
 
 router = APIRouter(
@@ -130,3 +136,23 @@ async def get_food_storage_by_id(
     )
 
     return FoodStorageResponse.model_validate(dict(record))
+
+@router.get(
+    "/storage/{storage_id}/availability",
+    response_model = FoodStorageAvailabilityResponse
+)
+async def get_food_storage_availability_by_id(
+    household_id: UUID,
+    storage_id: UUID,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    record = await food_service.get_food_storage_availability_by_id(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id,
+        storage_id = storage_id
+    )
+
+    return FoodStorageAvailabilityResponse.model_validate(dict(record))

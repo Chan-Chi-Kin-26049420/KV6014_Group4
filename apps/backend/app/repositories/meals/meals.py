@@ -1,0 +1,63 @@
+from datetime import date
+from uuid import UUID
+
+from asyncpg import Connection, Record
+
+async def create_meal(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    meal_date: date,
+    meal_type: str,
+    description: str,
+    recipe_id: UUID | None = None,
+    remarks: str | None = None
+) -> Record:
+
+    return await connection.fetchrow(
+        """
+        INSERT INTO meals (household_id, recipe_id, meal_date, meal_type, 
+            description, remarks)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING *
+        """,
+        household_id,
+        recipe_id,
+        meal_date,
+        meal_type,
+        description,
+        remarks
+    )
+
+async def get_meals_by_household_id(
+    connection: Connection,
+    household_id: UUID
+) -> list[Record]:
+
+    return await connection.fetch(
+        """
+        SELECT *
+        FROM meals
+        WHERE household_id = $1
+        ORDER BY meal_date, created_at, meal_id
+        """,
+        household_id
+    )
+
+async def get_meal_by_id(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    meal_id: UUID
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        SELECT *
+        FROM meals
+        WHERE household_id = $1
+          AND meal_id = $2
+        """,
+        household_id,
+        meal_id
+    )

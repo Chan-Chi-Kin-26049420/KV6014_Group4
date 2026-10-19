@@ -82,6 +82,34 @@ async def db_connection(
         finally:
             
             await connection.close()
+            
+@pytest.fixture
+async def another_db_connection(db_connection, settings):
+
+    schema_name = await db_connection.fetchval(
+        "SELECT current_schema()"
+    )
+
+    connection = await asyncpg.connect(
+        host = settings.postgres_host,
+        port = settings.postgres_port,
+        database = settings.postgres_db,
+        user = settings.postgres_user,
+        password = settings.postgres_password.get_secret_value()
+    )
+
+    try:
+
+        await connection.execute(
+            "SELECT set_config('search_path', $1, false)",
+            schema_name
+        )
+
+        yield connection
+
+    finally:
+
+        await connection.close()
 
 @pytest.fixture
 def app(
@@ -113,7 +141,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
         
         yield test_client
         
-# Fixture user accounts and households
+# Fixture: user accounts and households
 
 @pytest.fixture
 async def authenticated_user(client):
@@ -201,5 +229,177 @@ async def another_household(client, another_user):
     )
 
     assert response.status_code == 201, response.text
+
+    return response.json()
+
+# Fixture: food item and storage
+
+@pytest.fixture
+async def created_food_item(client, authenticated_user, created_household):
+
+    data = {
+        "name": "Household rice",
+        "category": "Grains",
+        "default_unit": "g"
+    }
+
+    response = await client.post(
+        f"/households/{created_household['household_id']}/food/items",
+        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        json = data
+    )
+
+    assert response.status_code == 201, response.text
+
+    return response.json()
+
+@pytest.fixture
+def storage_data(created_food_item):
+
+    return {
+        "fooditem_id": created_food_item["fooditem_id"],
+        "current_quantity": "500.25",
+        "unit": "g",
+        "is_opened": True,
+        "food_state": "RAW",
+        "is_leftover": False,
+        "storage_location": "Fridge"
+    }
+
+@pytest.fixture
+async def created_food_storage(
+    client,
+    authenticated_user,
+    created_household,
+    storage_data
+):
+
+    response = await client.post(
+        f"/households/{created_household['household_id']}/food/storage",
+        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        json = storage_data
+    )
+
+    assert response.status_code == 201, response.text
+
+    return response.json()
+
+@pytest.fixture
+async def another_household_food_item(
+    client,
+    another_user,
+    another_household
+):
+
+    household_id = another_household["household_id"]
+
+    data = {
+        "name": "Other household rice",
+        "category": "Grains",
+        "default_unit": "g"
+    }
+
+    response = await client.post(
+        f"/households/{household_id}/food/items",
+        headers = { "Authorization": f"Bearer {another_user['token']}" },
+        json = data
+    )
+
+    assert response.status_code == 201, response.text
+
+    return response.json()
+
+# Fixture: recipe, meal and allocation
+
+@pytest.fixture
+async def created_recipe(client, authenticated_user, created_household):
+
+    response = await client.post(
+        f"/households/{created_household['household_id']}/recipes",
+        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        json = {
+            "name": "Chicken rice",
+            "instructions": "Cook the chicken and serve with rice.",
+            "servings": 2,
+            "source_type": "USER"
+        }
+    )
+
+    assert response.status_code == 201
+
+    return response.json()
+
+@pytest.fixture
+async def another_household_recipe(client, another_user, another_household):
+
+    response = await client.post(
+        f"/households/{another_household['household_id']}/recipes",
+        headers = { "Authorization": f"Bearer {another_user['token']}" },
+        json = {
+            "name": "Vegetable rice",
+            "instructions": "Cook the vegetables and serve with rice.",
+            "servings": 2,
+            "source_type": "USER"
+        }
+    )
+
+    assert response.status_code == 201
+
+    return response.json()
+
+@pytest.fixture
+async def created_meal(client, authenticated_user, created_household):
+
+    response = await client.post(
+        f"/households/{created_household['household_id']}/meals",
+        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        json = {
+            "meal_date": "2026-10-21",
+            "meal_type": "DINNER",
+            "description": "Chicken rice"
+        }
+    )
+
+    assert response.status_code == 201
+
+    return response.json()
+
+@pytest.fixture
+async def another_household_meal(client, another_user, another_household):
+
+    response = await client.post(
+        f"/households/{another_household['household_id']}/meals",
+        headers = { "Authorization": f"Bearer {another_user['token']}" },
+        json = {
+            "meal_date": "2026-10-21",
+            "meal_type": "DINNER",
+            "description": "Vegetable rice"
+        }
+    )
+
+    assert response.status_code == 201
+
+    return response.json()
+
+@pytest.fixture
+async def created_food_allocation(
+    client,
+    authenticated_user,
+    created_household,
+    created_meal,
+    created_food_storage
+):
+
+    response = await client.post(
+        f"/households/{created_household['household_id']}"
+        f"/meals/{created_meal['meal_id']}/allocations",
+        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        json = {
+            "storage_id": created_food_storage["storage_id"],
+            "allocated_quantity": "200.00"
+        }
+    )
+
+    assert response.status_code == 201
 
     return response.json()
