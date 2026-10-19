@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.routes import health, auth, users, households
+from app.api.routes import health, auth, users, households, food
 
 """ Collect and register the application's API routers. """
 
@@ -10,7 +10,8 @@ routers = [
     health.router,
     auth.router,
     users.router,
-    households.router
+    households.router,
+    food.router
 ]
 
 for router in routers:

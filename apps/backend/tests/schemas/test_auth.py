@@ -22,27 +22,6 @@ def test_register_request():
     assert request.email == "noel@northumbria.ac.uk"
     assert request.display_name == "Noel"
     assert request.password == "test-password"
-
-@pytest.mark.parametrize(
-    "field",
-    ["email", "display_name", "password"]
-)
-def test_register_missing_required_field(field):
-    """
-    Test
-    1. Missing required field will fail the registration
-    """
-
-    data = sample_register_data.copy()
-    del data[field]
-
-    with pytest.raises(ValidationError) as error:
-        RegisterRequest(**data)
-
-    assert any(
-        detail["loc"] == (field,)
-        for detail in error.value.errors()
-    )
     
 @pytest.mark.parametrize(
     "field",

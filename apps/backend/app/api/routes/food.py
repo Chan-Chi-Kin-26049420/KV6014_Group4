@@ -1,0 +1,132 @@
+from typing import Annotated
+from uuid import UUID
+
+from asyncpg import Connection
+from fastapi import APIRouter, Depends, status
+
+from app.auth.backend import current_active_user
+from app.db.dependencies import get_connection
+from app.models.auth import User
+from app.schemas.food import FoodItemCreate, FoodItemResponse, FoodStorageCreate, FoodStorageResponse
+from app.services import food as food_service
+
+router = APIRouter(
+    prefix = "/households/{household_id}/food",
+    tags = ["Food"]
+)
+
+# Food items
+
+@router.post(
+    "/items",
+    response_model = FoodItemResponse,
+    status_code = status.HTTP_201_CREATED
+)
+async def create_food_item(
+    household_id: UUID,
+    data: FoodItemCreate,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    record = await food_service.create_food_item(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id,
+        name = data.name,
+        category = data.category,
+        default_unit = data.default_unit
+    )
+
+    return FoodItemResponse.model_validate(dict(record))
+
+@router.get(
+    "/items",
+    response_model = list[FoodItemResponse]
+)
+async def get_visible_food_items_by_household_id(
+    household_id: UUID,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    records = await food_service.get_visible_food_items_by_household_id(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id
+    )
+
+    return [
+        FoodItemResponse.model_validate(dict(record))
+        for record in records
+    ]
+
+# Food storage
+
+@router.post(
+    "/storage",
+    response_model = FoodStorageResponse,
+    status_code = status.HTTP_201_CREATED
+)
+async def create_food_storage(
+    household_id: UUID,
+    data: FoodStorageCreate,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    record = await food_service.create_food_storage(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id,
+        fooditem_id = data.fooditem_id,
+        current_quantity = data.current_quantity,
+        unit = data.unit,
+        is_opened = data.is_opened,
+        food_state = data.food_state,
+        is_leftover = data.is_leftover,
+        storage_location = data.storage_location
+    )
+
+    return FoodStorageResponse.model_validate(dict(record))
+
+@router.get(
+    "/storage",
+    response_model = list[FoodStorageResponse]
+)
+async def get_available_food_storage_by_household_id(
+    household_id: UUID,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    records = await food_service.get_available_food_storage_by_household_id(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id
+    )
+
+    return [
+        FoodStorageResponse.model_validate(dict(record))
+        for record in records
+    ]
+
+@router.get(
+    "/storage/{storage_id}",
+    response_model = FoodStorageResponse
+)
+async def get_food_storage_by_id(
+    household_id: UUID,
+    storage_id: UUID,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    record = await food_service.get_food_storage_by_id(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id,
+        storage_id = storage_id
+    )
+
+    return FoodStorageResponse.model_validate(dict(record))

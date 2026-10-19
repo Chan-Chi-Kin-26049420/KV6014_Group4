@@ -1,0 +1,44 @@
+BEGIN;
+
+CREATE TABLE food_items (
+
+    fooditem_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    scope_household_id UUID REFERENCES households (household_id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    category TEXT,
+    default_unit TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+);
+
+CREATE TABLE food_storage (
+
+    storage_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    household_id UUID NOT NULL REFERENCES households (household_id) ON DELETE CASCADE,
+    fooditem_id UUID NOT NULL REFERENCES food_items (fooditem_id),
+    current_quantity NUMERIC(12, 2) NOT NULL,
+    unit TEXT NOT NULL,
+    is_opened BOOLEAN NOT NULL DEFAULT FALSE,
+    food_state TEXT NOT NULL DEFAULT 'RAW',
+    is_leftover BOOLEAN NOT NULL DEFAULT FALSE,
+    storage_location TEXT,
+    status TEXT NOT NULL DEFAULT 'AVAILABLE',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT check_food_quantity
+        CHECK (current_quantity >= 0),
+
+    CONSTRAINT check_food_state
+        CHECK (food_state IN ('RAW', 'COOKED')),
+
+    CONSTRAINT check_storage_status
+        CHECK (status IN ('AVAILABLE', 'CONSUMED', 'DISCARDED')),
+
+    CONSTRAINT unique_household_storage
+        UNIQUE (household_id, storage_id)
+
+);
+
+COMMIT;
