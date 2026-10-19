@@ -31,6 +31,7 @@ async def create_oauth_account(
 
 async def get_oauth_account_by_identity(
     connection: Connection,
+    *,
     oauth_name: str,
     account_id: str
 ) -> Record | None:

@@ -1,0 +1,111 @@
+from typing import Literal
+from uuid import UUID
+
+from asyncpg import Connection, Record
+
+async def create_membership(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    user_id: UUID,
+    role: Literal["OWNER", "MEMBER"] = "MEMBER"
+) -> Record:
+
+    return await connection.fetchrow(
+        """
+        INSERT INTO household_memberships (household_id, user_id, role)
+        VALUES ($1, $2, $3)
+        RETURNING *
+        """,
+        household_id,
+        user_id,
+        role
+    )
+
+async def get_membership(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    user_id: UUID
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        SELECT *
+        FROM household_memberships
+        WHERE household_id = $1 AND user_id = $2
+        """,
+        household_id,
+        user_id
+    )
+
+async def get_active_memberships_by_household_id(
+    connection: Connection,
+    household_id: UUID
+) -> list[Record]:
+
+    return await connection.fetch(
+        """
+        SELECT *
+        FROM household_memberships
+        WHERE household_id = $1 AND status = 'ACTIVE'
+        ORDER BY created_at, user_id
+        """,
+        household_id
+    )
+    
+async def update_membership_role(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    user_id: UUID,
+    role: Literal["OWNER", "MEMBER"]
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        UPDATE household_memberships
+        SET role = $3, updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND user_id = $2 AND status = 'ACTIVE'
+        RETURNING *
+        """,
+        household_id,
+        user_id,
+        role
+    )
+
+async def deactivate_membership(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    user_id: UUID
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        UPDATE household_memberships
+        SET status = 'INACTIVE', updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND user_id = $2 AND status = 'ACTIVE'
+        RETURNING *
+        """,
+        household_id,
+        user_id
+    )
+
+async def reactivate_membership(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    user_id: UUID
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        UPDATE household_memberships
+        SET status = 'ACTIVE', role = 'MEMBER', updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND user_id = $2 AND status = 'INACTIVE'
+        RETURNING *
+        """,
+        household_id,
+        user_id
+    )

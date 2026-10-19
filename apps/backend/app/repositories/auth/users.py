@@ -57,6 +57,7 @@ async def get_user_by_email(
     
 async def update_user(
     connection: Connection,
+    *,
     user_id: UUID,
     updates: dict[str, object]
 ) -> Record | None:

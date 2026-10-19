@@ -106,8 +106,8 @@ class UserDatabase(BaseUserDatabase[User, UUID]):
 
         account = await oauth_accounts.get_oauth_account_by_identity(
             self.connection,
-            oauth,
-            account_id
+            oauth_name = oauth,
+            account_id = account_id
         )
 
         if account is None:

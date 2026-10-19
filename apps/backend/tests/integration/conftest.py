@@ -31,13 +31,7 @@ async def db_connection(
 ) -> AsyncIterator[Connection]:
     """ Create an isolated schema in real postgres """
 
-    sql_path = (
-        Path(__file__).resolve().parents[2]
-        / "sql"
-        / "001_users.sql"
-    )
-
-    sql = sql_path.read_text(encoding = "utf-8")
+    sql_directory = Path(__file__).resolve().parents[2] / "sql"
 
     connection = await asyncpg.connect(
         host = settings.postgres_host,
@@ -59,8 +53,12 @@ async def db_connection(
             f'SET search_path TO "{schema_name}"'
         )
 
-        # Import sql
-        await connection.execute(sql)
+        # Execute SQL files in filename order
+        for sql_path in sorted(sql_directory.glob("*.sql")):
+
+            sql = sql_path.read_text(encoding = "utf-8")
+
+            await connection.execute(sql)
 
         yield connection
 
