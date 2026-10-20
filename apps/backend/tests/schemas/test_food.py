@@ -4,7 +4,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.food import FoodItemCreate, FoodStorageCreate, FoodAllocationCreate
+from app.schemas.food import FoodItemCreate, FoodStorageCreate, FoodStorageUpdate, FoodAllocationCreate
 
 sample_food_item_data = {
     "name": "Chicken",
@@ -16,6 +16,10 @@ sample_food_storage_data = {
     "fooditem_id": uuid4(),
     "current_quantity": "500",
     "unit": "g"
+}
+
+sample_food_storage_update_data = {
+    "is_opened": True
 }
 
 sample_food_allocation_data = {
@@ -214,6 +218,220 @@ def test_food_storage_invalid_field(field, value):
 
     assert any(
         detail["loc"] == (field,)
+        for detail in error.value.errors()
+    )
+    
+# Food storage update
+
+def test_food_storage_partial_update():
+    """
+    Test
+    1. A single storage field can be updated
+    2. Omitted fields are excluded from the update data
+    """
+
+    request = FoodStorageUpdate(**sample_food_storage_update_data)
+
+    assert request.model_dump(exclude_unset = True) == {
+        "is_opened": True
+    }
+
+
+def test_food_storage_update_explicit_values():
+    """
+    Test
+    1. All supported storage fields can be supplied together
+    2. Quantity is converted to Decimal
+    3. Storage location has surrounding whitespace removed
+    """
+
+    data = {
+        "current_quantity": "200.25",
+        "is_opened": True,
+        "food_state": "COOKED",
+        "is_leftover": True,
+        "storage_location": "  Fridge  "
+    }
+
+    request = FoodStorageUpdate(**data)
+
+    assert request.current_quantity == Decimal("200.25")
+    assert request.is_opened is True
+    assert request.food_state == "COOKED"
+    assert request.is_leftover is True
+    assert request.storage_location == "Fridge"
+
+def test_food_storage_update_preserves_zero_and_false():
+    """
+    Test
+    1. Explicit zero and False values are retained in the update data
+    2. These values are not treated as omitted fields
+    """
+
+    request = FoodStorageUpdate(
+        current_quantity = "0",
+        is_opened = False,
+        is_leftover = False
+    )
+
+    assert request.model_dump(exclude_unset = True) == {
+        "current_quantity": Decimal("0"),
+        "is_opened": False,
+        "is_leftover": False
+    }
+
+def test_food_storage_update_clear_location():
+    """
+    Test
+    1. Explicit null is accepted for storage location
+    2. The location field remains in the update data so it can be cleared
+    """
+
+    request = FoodStorageUpdate(storage_location = None)
+
+    assert request.model_dump(exclude_unset = True) == {
+        "storage_location": None
+    }
+
+def test_food_storage_update_rejects_empty_request():
+    """
+    Test
+    1. An update must contain at least one field
+    """
+
+    with pytest.raises(ValidationError) as error:
+        FoodStorageUpdate()
+
+    assert any(
+        detail["loc"] == ()  and "At least one field must be provided" in detail["msg"]
+        for detail in error.value.errors()
+    )
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "current_quantity",
+        "is_opened",
+        "food_state",
+        "is_leftover"
+    ]
+)
+def test_food_storage_update_rejects_explicit_null(field):
+    """
+    Test
+    1. Non-nullable storage fields cannot be explicitly cleared
+    2. Validation identifies the field containing null
+    """
+
+    data = sample_food_storage_update_data.copy()
+    data[field] = None
+
+    with pytest.raises(ValidationError) as error:
+        FoodStorageUpdate(**data)
+
+    assert any(
+        detail["loc"] == (field,) and "Field cannot be null" in detail["msg"]
+        for detail in error.value.errors()
+    )
+
+@pytest.mark.parametrize(
+    "quantity, accepted",
+    [
+        ("-1", False),
+        ("0", True),
+        ("0.01", True),
+        ("1.5", True),
+        ("9999999999.99", True),
+        ("10000000000", False),
+        ("0.001", False),
+        ("NaN", False),
+        ("Infinity", False),
+        ("-Infinity", False)
+    ]
+)
+def test_food_storage_update_quantity(quantity, accepted):
+    """
+    Test
+    1. Updated quantity must be non-negative and finite
+    2. Updated quantity fits NUMERIC(12, 2)
+    3. Zero and fractional quantities are accepted
+    """
+
+    data = sample_food_storage_update_data.copy()
+    data["current_quantity"] = quantity
+
+    if accepted:
+
+        request = FoodStorageUpdate(**data)
+
+        assert request.current_quantity == Decimal(quantity)
+
+    else:
+
+        with pytest.raises(ValidationError) as error:
+            FoodStorageUpdate(**data)
+
+        assert any(
+            detail["loc"] == ("current_quantity",)
+            for detail in error.value.errors()
+        )
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("food_state", "FROZEN"),
+        ("food_state", ""),
+        ("storage_location", "   "),
+        ("storage_location", "a" * 101)
+    ]
+)
+def test_food_storage_update_invalid_field(field, value):
+    """
+    Test
+    1. Unsupported food states are rejected
+    2. Blank and oversized storage locations are rejected
+    """
+
+    data = sample_food_storage_update_data.copy()
+    data[field] = value
+
+    with pytest.raises(ValidationError) as error:
+        FoodStorageUpdate(**data)
+
+    assert any(
+        detail["loc"] == (field,)
+        for detail in error.value.errors()
+    )
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("storage_id", str(uuid4())),
+        ("household_id", str(uuid4())),
+        ("fooditem_id", str(uuid4())),
+        ("unit", "kg"),
+        ("allocated_quantity", "100"),
+        ("status", "CONSUMED"),
+        ("created_at", "2026-10-20T00:00:00Z"),
+        ("updated_at", "2026-10-20T00:00:00Z")
+    ]
+)
+def test_food_storage_update_rejects_unsupported_fields(field, value):
+    """
+    Test
+    1. Backend-controlled fields cannot be supplied in the update body
+    2. This update operation cannot change food identity or quantity unit
+    """
+
+    data = sample_food_storage_update_data.copy()
+    data[field] = value
+
+    with pytest.raises(ValidationError) as error:
+        FoodStorageUpdate(**data)
+
+    assert any(
+        detail["loc"] == (field,) and detail["type"] == "extra_forbidden"
         for detail in error.value.errors()
     )
     

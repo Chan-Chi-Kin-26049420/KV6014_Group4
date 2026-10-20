@@ -123,3 +123,49 @@ async def increase_allocated_quantity(
         storage_id,
         allocated_quantity
     )
+    
+async def update_food_storage(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    storage_id: UUID,
+    current_quantity: Decimal,
+    is_opened: bool,
+    food_state: str,
+    is_leftover: bool,
+    storage_location: str | None
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        UPDATE food_storage
+        SET current_quantity = $3::numeric, 
+            is_opened = $4, food_state = $5, is_leftover = $6, storage_location = $7,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND storage_id = $2 AND status = 'AVAILABLE'
+        RETURNING *
+        """,
+        household_id,
+        storage_id,
+        current_quantity,
+        is_opened,
+        food_state,
+        is_leftover,
+        storage_location
+    )
+
+async def get_unplanned_food_storage_by_household_id(
+    connection: Connection,
+    household_id: UUID
+) -> list[Record]:
+
+    return await connection.fetch(
+        """
+        SELECT *,
+            current_quantity - allocated_quantity AS remaining_quantity
+        FROM food_storage
+        WHERE household_id = $1 AND status = 'AVAILABLE' AND current_quantity - allocated_quantity > 0
+        ORDER BY created_at, storage_id
+        """,
+        household_id
+    )

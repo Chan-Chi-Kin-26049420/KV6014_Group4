@@ -12,7 +12,9 @@ from app.schemas.food import (
     FoodItemResponse,
     FoodStorageAvailabilityResponse,
     FoodStorageCreate,
-    FoodStorageResponse
+    FoodStorageUpdate,
+    FoodStorageResponse,
+    UnplannedFoodStorageResponse
 )
 from app.services import food as food_service
 
@@ -116,6 +118,27 @@ async def get_available_food_storage_by_household_id(
         FoodStorageResponse.model_validate(dict(record))
         for record in records
     ]
+    
+@router.get(
+    "/storage/unplanned",
+    response_model = list[UnplannedFoodStorageResponse]
+)
+async def get_unplanned_food_storage_by_household_id(
+    household_id: UUID,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    records = await food_service.get_unplanned_food_storage_by_household_id(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id
+    )
+
+    return [
+        UnplannedFoodStorageResponse.model_validate(dict(record))
+        for record in records
+    ]
 
 @router.get(
     "/storage/{storage_id}",
@@ -156,3 +179,25 @@ async def get_food_storage_availability_by_id(
     )
 
     return FoodStorageAvailabilityResponse.model_validate(dict(record))
+
+@router.patch(
+    "/storage/{storage_id}",
+    response_model = FoodStorageResponse
+)
+async def update_food_storage(
+    household_id: UUID,
+    storage_id: UUID,
+    data: FoodStorageUpdate,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    record = await food_service.update_food_storage(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id,
+        storage_id = storage_id,
+        changes = data.model_dump(exclude_unset = True)
+    )
+
+    return FoodStorageResponse.model_validate(dict(record))

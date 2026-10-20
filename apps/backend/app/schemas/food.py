@@ -1,9 +1,16 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator
+)
 
 FoodName = Annotated[
     str,
@@ -87,6 +94,46 @@ class FoodStorageCreate(BaseModel):
     food_state: FoodState = "RAW"
     is_leftover: bool = False
     storage_location: StorageLocation | None = None
+    
+class FoodStorageUpdate(BaseModel):
+    """ Request: Update selected food storage fields """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    current_quantity: Decimal | None = Field(
+        default = None,
+        ge = 0,
+        max_digits = 12,
+        decimal_places = 2,
+        allow_inf_nan = False
+    )
+
+    is_opened: bool | None = None
+    food_state: FoodState | None = None
+    is_leftover: bool | None = None
+    storage_location: StorageLocation | None = None
+
+    @field_validator(
+        "current_quantity",
+        "is_opened",
+        "food_state",
+        "is_leftover"
+    )
+    @classmethod
+    def reject_explicit_null(cls, value):
+
+        if value is None:
+            raise ValueError("Field cannot be null")
+
+        return value
+
+    @model_validator(mode = "after")
+    def require_update_field(self) -> Self:
+
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided")
+
+        return self
 
 class FoodStorageResponse(BaseModel):
     """ Response: Household food storage information """
@@ -104,6 +151,11 @@ class FoodStorageResponse(BaseModel):
     status: StorageStatus
     created_at: datetime
     updated_at: datetime
+    
+class UnplannedFoodStorageResponse(FoodStorageResponse):
+    """ Response: Food storage with remaining quantity """
+
+    remaining_quantity: Decimal
     
 class FoodAllocationCreate(BaseModel):
     """ Request: Create food allocation record """

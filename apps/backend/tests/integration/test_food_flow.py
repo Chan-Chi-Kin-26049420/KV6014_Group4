@@ -339,6 +339,492 @@ async def test_create_food_storage_without_active_membership(
     assert await db_connection.fetchval(
         "SELECT COUNT(*) FROM food_storage"
     ) == count_before
+    
+# Food storage update
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("current_quantity", "200.25"),
+        ("is_opened", False),
+        ("food_state", "COOKED"),
+        ("is_leftover", True),
+        ("storage_location", "Freezer"),
+        ("storage_location", None)
+    ]
+)
+async def test_update_food_storage_selected_field(
+    client,
+    db_connection,
+    authenticated_user,
+    created_household,
+    created_food_storage,
+    created_food_allocation,
+    field,
+    value
+):
+    """
+    Test
+    1. A supplied storage field is updated
+    2. Omitted fields retain their existing values
+    3. Allocated quantity and food identity remain unchanged
+    4. Storage location can be explicitly cleared
+    """
+
+    storage_id = UUID(created_food_storage["storage_id"])
+
+    response = await client.patch(
+        f"/households/{created_household['household_id']}"
+        f"/food/storage/{storage_id}",
+        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        json = { field: value }
+    )
+
+    assert response.status_code == 200
+
+    record = await db_connection.fetchrow(
+        "SELECT * FROM food_storage WHERE storage_id = $1",
+        storage_id
+    )
+
+    expected = {
+        "current_quantity": Decimal("500.25"),
+        "is_opened": True,
+        "food_state": "RAW",
+        "is_leftover": False,
+        "storage_location": "Fridge"
+    }
+
+    if field == "current_quantity":
+        expected[field] = Decimal(value)
+    else:
+        expected[field] = value
+
+    # Test all records are ok
+    assert record is not None
+
+    for name, expected_value in expected.items():
+        assert record[name] == expected_value
+
+    assert record["household_id"] == UUID(created_household["household_id"])
+    assert record["fooditem_id"] == UUID(created_food_storage["fooditem_id"])
+    assert record["unit"] == "g"
+    assert record["allocated_quantity"] == Decimal("200.00")
+    assert record["status"] == "AVAILABLE"
+    
+@pytest.mark.parametrize(
+    "quantity, remaining_quantity",
+    [
+        ("100.00", "-100.00"),
+        ("0.00", "-200.00")
+    ]
+)
+async def test_update_food_storage_below_allocated_quantity(
+    client,
+    db_connection,
+    authenticated_user,
+    created_household,
+    created_food_storage,
+    created_food_allocation,
+    quantity,
+    remaining_quantity
+):
+    """
+    Test
+    1. Actual stock can be corrected below the allocated quantity
+    2. Existing allocations are preserved
+    3. Availability reports the resulting shortage
+    4. Zero stock does not automatically change the storage status
+    """
+
+    household_id = created_household["household_id"]
+    storage_id = UUID(created_food_storage["storage_id"])
+
+    response = await client.patch(
+        f"/households/{household_id}/food/storage/{storage_id}",
+        headers = {"Authorization": f"Bearer {authenticated_user['token']}"},
+        json = { "current_quantity": quantity }
+    )
+
+    assert response.status_code == 200
+
+    storage = await db_connection.fetchrow(
+        "SELECT * FROM food_storage WHERE storage_id = $1",
+        storage_id
+    )
+
+    allocation = await db_connection.fetchrow(
+        "SELECT * FROM food_allocations WHERE allocation_id = $1",
+        UUID(created_food_allocation["allocation_id"])
+    )
+
+    # Test of current quantity and allocated quantity is correct
+    assert storage["current_quantity"] == Decimal(quantity)
+    assert storage["allocated_quantity"] == Decimal("200.00")
+    assert storage["status"] == "AVAILABLE"
+    assert allocation["allocated_quantity"] == Decimal("200.00")
+    assert allocation["status"] == "ACTIVE"
+
+    response = await client.get(
+        f"/households/{household_id}/food/storage/{storage_id}/availability",
+        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+    )
+
+    assert response.status_code == 200
+    assert Decimal(response.json()["remaining_quantity"]) == Decimal(remaining_quantity)
+
+async def test_active_member_can_update_food_storage(
+    client,
+    db_connection,
+    another_user,
+    created_household,
+    created_food_storage
+):
+    """
+    Test
+    1. An active household member can update shared food storage
+    """
+
+    household_id = UUID(created_household["household_id"])
+    storage_id = UUID(created_food_storage["storage_id"])
+
+    await db_connection.execute(
+        """
+        INSERT INTO household_memberships (household_id, user_id, role, status)
+            VALUES ($1, $2, 'MEMBER', 'ACTIVE')
+        """,
+        household_id,
+        another_user["user_id"]
+    )
+
+    response = await client.patch(
+        f"/households/{household_id}/food/storage/{storage_id}",
+        headers = { "Authorization": f"Bearer {another_user['token']}" },
+        json = { "storage_location": "Freezer" }
+    )
+
+    assert response.status_code == 200
+
+    location = await db_connection.fetchval(
+        "SELECT storage_location FROM food_storage WHERE storage_id = $1",
+        storage_id
+    )
+
+    assert location == "Freezer"
+
+@pytest.mark.parametrize("storage_status", ["CONSUMED", "DISCARDED"])
+async def test_update_food_storage_requires_available_status(
+    client,
+    db_connection,
+    authenticated_user,
+    created_household,
+    created_food_storage,
+    storage_status
+):
+    """
+    Test
+    1. Consumed and discarded storage cannot be updated
+    2. Rejected requests leave the storage record unchanged
+    """
+
+    storage_id = UUID(created_food_storage["storage_id"])
+
+    await db_connection.execute(
+        """
+        UPDATE food_storage
+        SET status = $1, current_quantity = 0
+        WHERE storage_id = $2
+        """,
+        storage_status,
+        storage_id
+    )
+
+    before = await db_connection.fetchrow(
+        "SELECT * FROM food_storage WHERE storage_id = $1",
+        storage_id
+    )
+
+    response = await client.patch(
+        f"/households/{created_household['household_id']}"
+        f"/food/storage/{storage_id}",
+        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        json = { "storage_location": "Freezer" }
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Food storage is not available"
+
+    after = await db_connection.fetchrow(
+        "SELECT * FROM food_storage WHERE storage_id = $1",
+        storage_id
+    )
+
+    assert after == before
+    
+@pytest.mark.parametrize("storage_case", ["missing", "another_household"])
+async def test_update_food_storage_not_found(
+    client,
+    db_connection,
+    another_user,
+    another_household,
+    created_food_storage,
+    storage_case
+):
+    """
+    Test
+    1. Missing storage returns 404
+    2. Another household's storage cannot be updated
+    3. Existing storage remains unchanged
+    """
+
+    existing_storage_id = UUID(created_food_storage["storage_id"])
+    requested_storage_id = uuid4()
+
+    if storage_case == "another_household":
+        requested_storage_id = existing_storage_id
+
+    before = await db_connection.fetchrow(
+        "SELECT * FROM food_storage WHERE storage_id = $1",
+        existing_storage_id
+    )
+
+    response = await client.patch(
+        f"/households/{another_household['household_id']}"
+        f"/food/storage/{requested_storage_id}",
+        headers = { "Authorization": f"Bearer {another_user['token']}" },
+        json = { "storage_location": "Freezer" }
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Food storage not found"
+
+    after = await db_connection.fetchrow(
+        "SELECT * FROM food_storage WHERE storage_id = $1",
+        existing_storage_id
+    )
+
+    assert after == before
+    
+# Unplanned food storage
+
+@pytest.mark.parametrize(
+    "current_quantity, allocated_quantity, storage_status, included",
+    [
+        ("500.25", "0.00", "AVAILABLE", True),
+        ("500.25", "200.00", "AVAILABLE", True),
+        ("500.25", "500.25", "AVAILABLE", False),
+        ("100.00", "200.00", "AVAILABLE", False),
+        ("0.00", "0.00", "AVAILABLE", False),
+        ("0.00", "0.00", "CONSUMED", False),
+        ("0.00", "0.00", "DISCARDED", False)
+    ]
+)
+async def test_get_unplanned_food_storage(
+    client,
+    db_connection,
+    authenticated_user,
+    created_household,
+    created_meal,
+    created_food_storage,
+    current_quantity,
+    allocated_quantity,
+    storage_status,
+    included
+):
+    """
+    Test
+    1. Available storage with positive unallocated quantity is listed
+    2. Fully allocated, overallocated and zero stock are excluded
+    3. Consumed and discarded storage are excluded
+    4. Listed storage includes quantity and food state information
+    """
+
+    household_id = created_household["household_id"]
+    storage_id = UUID(created_food_storage["storage_id"])
+
+    if Decimal(allocated_quantity) > 0:
+
+        response = await client.post(
+            f"/households/{household_id}"
+            f"/meals/{created_meal['meal_id']}/allocations",
+            headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+            json = {
+                "storage_id": str(storage_id),
+                "allocated_quantity": allocated_quantity
+            }
+        )
+
+        assert response.status_code == 201
+
+    await db_connection.execute(
+        """
+        UPDATE food_storage
+        SET current_quantity = $1::numeric, status = $2, is_leftover = TRUE
+        WHERE storage_id = $3
+        """,
+        Decimal(current_quantity),
+        storage_status,
+        storage_id
+    )
+
+    response = await client.get(
+        f"/households/{household_id}/food/storage/unplanned",
+        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    if included:
+
+        assert len(body) == 1
+
+        item = body[0]
+
+        assert item["storage_id"] == str(storage_id)
+        assert item["household_id"] == household_id
+        assert Decimal(item["current_quantity"]) == Decimal(current_quantity)
+        assert Decimal(item["allocated_quantity"]) == Decimal(allocated_quantity)
+        assert Decimal(item["remaining_quantity"]) == (
+            Decimal(current_quantity) - Decimal(allocated_quantity)
+        )
+        assert item["unit"] == "g"
+        assert item["is_opened"] is True
+        assert item["is_leftover"] is True
+        assert item["food_state"] == "RAW"
+
+    else:
+
+        assert body == []
+        
+async def test_unplanned_food_storage_excludes_other_households(
+    client,
+    another_user,
+    another_household,
+    created_food_storage
+):
+    """
+    Test
+    1. Another household's unallocated storage is excluded
+    2. A household without storage receives an empty list
+    """
+
+    response = await client.get(
+        f"/households/{another_household['household_id']}"
+        f"/food/storage/unplanned",
+        headers = { "Authorization": f"Bearer {another_user['token']}" }
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
+    
+@pytest.mark.parametrize("membership_status", [None, "INACTIVE"])
+@pytest.mark.parametrize("operation", ["update", "list_unplanned"])
+async def test_food_updates_without_active_membership(
+    client,
+    db_connection,
+    another_user,
+    created_household,
+    created_food_storage,
+    membership_status,
+    operation
+):
+    """
+    Test
+    1. Non-members and inactive members cannot update storage or read unplanned food
+    2. Rejected requests leave storage unchanged
+    """
+
+    household_id = UUID(created_household["household_id"])
+    storage_id = UUID(created_food_storage["storage_id"])
+
+    if membership_status is not None:
+        await db_connection.execute(
+            """
+            INSERT INTO household_memberships (household_id, user_id, role, status)
+            VALUES ($1, $2, 'MEMBER', $3)
+            """,
+            household_id,
+            another_user["user_id"],
+            membership_status
+        )
+
+    before = await db_connection.fetchrow(
+        "SELECT * FROM food_storage WHERE storage_id = $1",
+        storage_id
+    )
+
+    if operation == "update":
+        response = await client.patch(
+            f"/households/{household_id}/food/storage/{storage_id}",
+            headers = { "Authorization": f"Bearer {another_user['token']}" },
+            json = { "storage_location": "Freezer" }
+        )
+    else:
+        response = await client.get(
+            f"/households/{household_id}/food/storage/unplanned",
+            headers = { "Authorization": f"Bearer {another_user['token']}" }
+        )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Active household membership required"
+
+    after = await db_connection.fetchrow(
+        "SELECT * FROM food_storage WHERE storage_id = $1",
+        storage_id
+    )
+
+    assert after == before
+    
+@pytest.mark.parametrize("token", [None, "invalid-token"])
+@pytest.mark.parametrize("operation", ["update", "list_unplanned"])
+async def test_food_updates_require_authentication(
+    client,
+    db_connection,
+    created_household,
+    created_food_storage,
+    token,
+    operation
+):
+    """
+    Test
+    1. Missing and invalid tokens cannot update storage or read unplanned food
+    2. Rejected requests leave storage unchanged
+    """
+
+    household_id = created_household["household_id"]
+    storage_id = UUID(created_food_storage["storage_id"])
+    headers = {}
+
+    if token is not None:
+        headers["Authorization"] = f"Bearer {token}"
+
+    before = await db_connection.fetchrow(
+        "SELECT * FROM food_storage WHERE storage_id = $1",
+        storage_id
+    )
+
+    if operation == "update":
+        response = await client.patch(
+            f"/households/{household_id}/food/storage/{storage_id}",
+            headers = headers,
+            json = { "storage_location": "Freezer" }
+        )
+    else:
+        response = await client.get(
+            f"/households/{household_id}/food/storage/unplanned",
+            headers = headers
+        )
+
+    assert response.status_code == 401
+
+    after = await db_connection.fetchrow(
+        "SELECT * FROM food_storage WHERE storage_id = $1",
+        storage_id
+    )
+
+    assert after == before
 
 # Food items and storage retrieval
 
