@@ -8,7 +8,12 @@ from app.auth.backend import current_active_user
 from app.db.dependencies import get_connection
 from app.models.auth import User
 from app.schemas.food import FoodAllocationCreate, FoodAllocationResponse
-from app.schemas.meal import MealCreate, MealResponse
+from app.schemas.meal import (
+    MealCreate,
+    MealResponse,
+    MealAttendanceUpdate,
+    MealAttendanceResponse
+)
 from app.services import food as food_service
 from app.services import meals as meal_service
 
@@ -131,5 +136,75 @@ async def get_active_food_allocations_by_meal_id(
 
     return [
         FoodAllocationResponse.model_validate(dict(record))
+        for record in records
+    ]
+    
+# Meal attendance
+
+@router.put(
+    "/{meal_id}/attendance/me",
+    response_model = MealAttendanceResponse
+)
+async def update_my_meal_attendance(
+    household_id: UUID,
+    meal_id: UUID,
+    data: MealAttendanceUpdate,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    record = await meal_service.update_my_meal_attendance(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id,
+        meal_id = meal_id,
+        attendance_status = data.attendance_status
+    )
+
+    return MealAttendanceResponse.model_validate(dict(record))
+
+@router.get(
+    "/{meal_id}/attendance/me",
+    response_model = MealAttendanceResponse | None
+)
+async def get_my_meal_attendance(
+    household_id: UUID,
+    meal_id: UUID,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    record = await meal_service.get_my_meal_attendance(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id,
+        meal_id = meal_id
+    )
+
+    if record is None:
+        return None
+
+    return MealAttendanceResponse.model_validate(dict(record))
+
+@router.get(
+    "/{meal_id}/attendance",
+    response_model = list[MealAttendanceResponse]
+)
+async def get_meal_attendance_by_meal_id(
+    household_id: UUID,
+    meal_id: UUID,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    records = await meal_service.get_meal_attendance_by_meal_id(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id,
+        meal_id = meal_id
+    )
+
+    return [
+        MealAttendanceResponse.model_validate(dict(record))
         for record in records
     ]

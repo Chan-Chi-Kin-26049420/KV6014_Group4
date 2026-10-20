@@ -403,3 +403,22 @@ async def created_food_allocation(
     assert response.status_code == 201
 
     return response.json()
+
+@pytest.fixture
+async def created_meal_attendance(
+    client,
+    authenticated_user,
+    created_household,
+    created_meal
+):
+
+    response = await client.put(
+        f"/households/{created_household['household_id']}"
+        f"/meals/{created_meal['meal_id']}/attendance/me",
+        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        json = { "attendance_status": "ATTENDING" }
+    )
+
+    assert response.status_code == 200
+
+    return response.json()

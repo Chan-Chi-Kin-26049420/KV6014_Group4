@@ -4,12 +4,16 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.meal import MealCreate
+from app.schemas.meal import MealCreate, MealAttendanceUpdate
 
 sample_meal_data = {
     "meal_date": "2026-10-20",
     "meal_type": "DINNER",
     "description": "Chicken rice"
+}
+
+sample_meal_attendance_data = {
+    "attendance_status": "ATTENDING"
 }
 
 @pytest.mark.parametrize(
@@ -119,6 +123,84 @@ def test_meal_rejects_backend_controlled_fields(field):
 
     with pytest.raises(ValidationError) as error:
         MealCreate(**data)
+
+    assert any(
+        detail["loc"] == (field,) and detail["type"] == "extra_forbidden"
+        for detail in error.value.errors()
+    )
+
+# Meal attendance
+
+@pytest.mark.parametrize(
+    "attendance_status",
+    [
+        "ATTENDING",
+        "NOT_ATTENDING"
+    ]
+)
+def test_meal_attendance_update(attendance_status):
+    """
+    Test
+    1. Both supported attendance statuses pass schema validation
+    """
+
+    data = sample_meal_attendance_data.copy()
+    data["attendance_status"] = attendance_status
+
+    request = MealAttendanceUpdate(**data)
+
+    assert request.attendance_status == attendance_status
+
+@pytest.mark.parametrize(
+    "attendance_status",
+    [
+        "",
+        "   ",
+        "attending",
+        " ATTENDING ",
+        "MAYBE",
+        None
+    ]
+)
+def test_meal_attendance_invalid_status(attendance_status):
+    """
+    Test
+    1. Unsupported attendance statuses fail schema validation
+    2. Blank and null values are rejected
+    """
+
+    data = sample_meal_attendance_data.copy()
+    data["attendance_status"] = attendance_status
+
+    with pytest.raises(ValidationError) as error:
+        MealAttendanceUpdate(**data)
+
+    assert any(
+        detail["loc"] == ("attendance_status",)
+        for detail in error.value.errors()
+    )
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("household_id", str(uuid4())),
+        ("meal_id", str(uuid4())),
+        ("user_id", str(uuid4())),
+        ("created_at", "2026-10-20T10:00:00Z"),
+        ("updated_at", "2026-10-20T10:00:00Z")
+    ]
+)
+def test_meal_attendance_rejects_backend_controlled_fields(field, value):
+    """
+    Test
+    1. Backend-controlled fields cannot be supplied in the request body
+    """
+
+    data = sample_meal_attendance_data.copy()
+    data[field] = value
+
+    with pytest.raises(ValidationError) as error:
+        MealAttendanceUpdate(**data)
 
     assert any(
         detail["loc"] == (field,) and detail["type"] == "extra_forbidden"

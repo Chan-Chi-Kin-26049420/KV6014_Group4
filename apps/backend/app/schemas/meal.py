@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+AttendanceStatus = Literal["ATTENDING", "NOT_ATTENDING"]
+
 class MealCreate(BaseModel):
     """ Request: Create meal record """
 
@@ -26,5 +28,22 @@ class MealResponse(BaseModel):
     description: str
     remarks: str | None
     status: Literal["PLANNED", "COMPLETED", "CANCELLED"]
+    created_at: datetime
+    updated_at: datetime
+
+class MealAttendanceUpdate(BaseModel):
+    """ Request: Record user's meal attendance """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    attendance_status: AttendanceStatus
+
+class MealAttendanceResponse(BaseModel):
+    """ Response: Meal attendance information """
+
+    meal_id: UUID
+    household_id: UUID
+    user_id: UUID
+    attendance_status: AttendanceStatus
     created_at: datetime
     updated_at: datetime

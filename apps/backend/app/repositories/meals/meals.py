@@ -61,3 +61,22 @@ async def get_meal_by_id(
         household_id,
         meal_id
     )
+
+# Pessimistic locking for update
+async def get_meal_by_id_for_update(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    meal_id: UUID
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        SELECT *
+        FROM meals
+        WHERE household_id = $1 AND meal_id = $2
+        FOR UPDATE
+        """,
+        household_id,
+        meal_id
+    )

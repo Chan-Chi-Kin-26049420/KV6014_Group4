@@ -52,4 +52,30 @@ ALTER TABLE food_allocations
         FOREIGN KEY (household_id, meal_id)
         REFERENCES meals (household_id, meal_id);
 
+CREATE TABLE meal_attendance (
+
+    meal_id UUID NOT NULL,
+    household_id UUID NOT NULL REFERENCES households (household_id) ON DELETE CASCADE,
+    user_id UUID NOT NULL,
+    attendance_status TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (meal_id, user_id),
+
+    CONSTRAINT fk_meal_attendance_meal
+        FOREIGN KEY (household_id, meal_id)
+        REFERENCES meals (household_id, meal_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_meal_attendance_membership
+        FOREIGN KEY (household_id, user_id)
+        REFERENCES household_memberships (household_id, user_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT check_meal_attendance_status
+        CHECK (attendance_status IN ('ATTENDING', 'NOT_ATTENDING'))
+
+);
+
 COMMIT;
