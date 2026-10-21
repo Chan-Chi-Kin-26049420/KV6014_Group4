@@ -153,6 +153,28 @@ async def update_food_storage(
         is_leftover,
         storage_location
     )
+    
+async def update_food_storage_quantity_and_status(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    storage_id: UUID,
+    current_quantity: Decimal,
+    status: str
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        UPDATE food_storage
+        SET current_quantity = $3::numeric, status = $4, updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND storage_id = $2
+        RETURNING *
+        """,
+        household_id,
+        storage_id,
+        current_quantity,
+        status
+    )
 
 async def get_unplanned_food_storage_by_household_id(
     connection: Connection,

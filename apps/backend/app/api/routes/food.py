@@ -14,6 +14,9 @@ from app.schemas.food import (
     FoodStorageCreate,
     FoodStorageUpdate,
     FoodStorageResponse,
+    FoodHistoryResponse,
+    FoodStorageConsume,
+    FoodStorageDiscard,
     UnplannedFoodStorageResponse
 )
 from app.services import food as food_service
@@ -201,3 +204,76 @@ async def update_food_storage(
     )
 
     return FoodStorageResponse.model_validate(dict(record))
+
+# Food consumption and disposal
+
+@router.post(
+    "/storage/{storage_id}/consume",
+    response_model = FoodStorageResponse
+)
+async def consume_food_storage(
+    household_id: UUID,
+    storage_id: UUID,
+    data: FoodStorageConsume,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    record = await food_service.decrease_food_storage_quantity(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id,
+        storage_id = storage_id,
+        quantity = data.quantity,
+        event_type = "CONSUMED"
+    )
+
+    return FoodStorageResponse.model_validate(dict(record))
+
+@router.post(
+    "/storage/{storage_id}/discard",
+    response_model = FoodStorageResponse
+)
+async def discard_food_storage(
+    household_id: UUID,
+    storage_id: UUID,
+    data: FoodStorageDiscard,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    record = await food_service.decrease_food_storage_quantity(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id,
+        storage_id = storage_id,
+        quantity = data.quantity,
+        event_type = "DISCARDED"
+    )
+
+    return FoodStorageResponse.model_validate(dict(record))
+
+# Food history
+
+@router.get(
+    "/storage/{storage_id}/history",
+    response_model = list[FoodHistoryResponse]
+)
+async def get_food_history_by_storage_id(
+    household_id: UUID,
+    storage_id: UUID,
+    connection: Annotated[Connection, Depends(get_connection)],
+    user: Annotated[User, Depends(current_active_user)]
+):
+
+    records = await food_service.get_food_history_by_storage_id(
+        connection,
+        household_id = household_id,
+        user_id = user.user_id,
+        storage_id = storage_id
+    )
+
+    return [
+        FoodHistoryResponse.model_validate(dict(record))
+        for record in records
+    ]

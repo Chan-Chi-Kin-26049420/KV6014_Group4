@@ -45,6 +45,27 @@ CREATE TABLE food_storage (
 
 );
 
+CREATE TABLE food_history (
+
+    history_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    household_id UUID NOT NULL REFERENCES households (household_id) ON DELETE CASCADE,
+    storage_id UUID NOT NULL,
+    event_type TEXT NOT NULL,
+    change_type TEXT NOT NULL,
+    change_value TEXT,
+    user_id UUID NOT NULL REFERENCES users (user_id),
+    shopping_item_id UUID,
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_food_history_storage
+        FOREIGN KEY (household_id, storage_id)
+        REFERENCES food_storage (household_id, storage_id),
+
+    CONSTRAINT check_food_history_event_type
+        CHECK (event_type IN ('CREATED', 'UPDATED', 'CONSUMED', 'DISCARDED'))
+
+);
+
 CREATE TABLE food_allocations (
 
     allocation_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

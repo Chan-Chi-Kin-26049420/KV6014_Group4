@@ -51,6 +51,13 @@ StorageLocation = Annotated[
 FoodState = Literal["RAW", "COOKED"]
 StorageStatus = Literal["AVAILABLE", "CONSUMED", "DISCARDED"]
 
+FoodHistoryEventType = Literal[
+    "CREATED",
+    "UPDATED",
+    "CONSUMED",
+    "DISCARDED"
+]
+
 # Food items
 
 class FoodItemCreate(BaseModel):
@@ -192,3 +199,44 @@ class FoodStorageAvailabilityResponse(BaseModel):
     allocated_quantity: Decimal
     remaining_quantity: Decimal
     unit: str
+    
+# Food consumption and disposal
+
+class FoodStorageConsume(BaseModel):
+    """ Request: Record the quantity of food consumed """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    quantity: Decimal = Field(
+        gt = 0,
+        max_digits = 12,
+        decimal_places = 2,
+        allow_inf_nan = False
+    )
+
+class FoodStorageDiscard(BaseModel):
+    """ Request: Record the quantity of food discarded """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    quantity: Decimal = Field(
+        gt = 0,
+        max_digits = 12,
+        decimal_places = 2,
+        allow_inf_nan = False
+    )
+    
+# Food history
+
+class FoodHistoryResponse(BaseModel):
+    """ Response: A recorded change to food storage """
+
+    history_id: UUID
+    household_id: UUID
+    storage_id: UUID
+    event_type: FoodHistoryEventType
+    change_type: str
+    change_value: str | None
+    user_id: UUID
+    shopping_item_id: UUID | None
+    occurred_at: datetime

@@ -4,7 +4,14 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.food import FoodItemCreate, FoodStorageCreate, FoodStorageUpdate, FoodAllocationCreate
+from app.schemas.food import (
+    FoodItemCreate,
+    FoodStorageCreate,
+    FoodStorageUpdate,
+    FoodAllocationCreate,
+    FoodStorageConsume,
+    FoodStorageDiscard
+)
 
 sample_food_item_data = {
     "name": "Chicken",
@@ -25,6 +32,10 @@ sample_food_storage_update_data = {
 sample_food_allocation_data = {
     "storage_id": uuid4(),
     "allocated_quantity": "200"
+}
+
+sample_food_quantity_reduction_data = {
+    "quantity": "200.25"
 }
 
 # Food item
@@ -435,6 +446,108 @@ def test_food_storage_update_rejects_unsupported_fields(field, value):
         for detail in error.value.errors()
     )
     
+# Food consumption and disposal
+
+@pytest.mark.parametrize(
+    "schema",
+    [FoodStorageConsume, FoodStorageDiscard]
+)
+def test_food_quantity_reduction_create(schema):
+    """
+    Test
+    1. Valid consumption and disposal data passes schema validation
+    2. Quantity is converted to Decimal
+    3. Fractional quantity is preserved
+    """
+
+    request = schema(**sample_food_quantity_reduction_data)
+
+    assert request.quantity == Decimal("200.25")
+
+@pytest.mark.parametrize(
+    "schema",
+    [FoodStorageConsume, FoodStorageDiscard]
+)
+@pytest.mark.parametrize(
+    "quantity, accepted",
+    [
+        ("-1", False),
+        ("0", False),
+        ("0.01", True),
+        ("1.5", True),
+        ("9999999999.99", True),
+        ("10000000000", False),
+        ("0.001", False),
+        ("NaN", False),
+        ("Infinity", False),
+        (None, False)
+    ]
+)
+def test_food_quantity_reduction_quantity(schema, quantity, accepted):
+    """
+    Test
+    1. Quantity must be positive and finite
+    2. Quantity fits NUMERIC(12, 2)
+    3. Fractional quantities are accepted
+    4. Explicit null is rejected
+    """
+
+    data = sample_food_quantity_reduction_data.copy()
+    data["quantity"] = quantity
+
+    if accepted:
+
+        request = schema(**data)
+
+        assert request.quantity == Decimal(quantity)
+
+    else:
+
+        with pytest.raises(ValidationError) as error:
+            schema(**data)
+
+        assert any(
+            detail["loc"] == ("quantity",)
+            for detail in error.value.errors()
+        )
+
+@pytest.mark.parametrize(
+    "schema",
+    [FoodStorageConsume, FoodStorageDiscard]
+)
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("current_quantity", "0.00"),
+        ("allocated_quantity", "0.00"),
+        ("status", "CONSUMED"),
+        ("event_type", "DISCARDED"),
+        ("unit", "kg")
+    ]
+)
+def test_food_quantity_reduction_rejects_extra_fields(
+    schema,
+    field,
+    value
+):
+    """
+    Test
+    1. Stock totals and status cannot be supplied in the request body
+    2. The history event type is controlled by the backend
+    3. Consumption and disposal use the existing storage unit
+    """
+
+    data = sample_food_quantity_reduction_data.copy()
+    data[field] = value
+
+    with pytest.raises(ValidationError) as error:
+        schema(**data)
+
+    assert any(
+        detail["loc"] == (field,) and detail["type"] == "extra_forbidden"
+        for detail in error.value.errors()
+    )
+
 # Food allocation
 
 def test_food_allocation_create():

@@ -5,7 +5,7 @@ from typing import Any
 from asyncpg import Connection, Record
 from fastapi import HTTPException
 
-from app.repositories.food import food_allocations, food_items, food_storage
+from app.repositories.food import food_allocations, food_history, food_items, food_storage
 from app.repositories.meals import meals
 from app.repositories.households import households, memberships
 
@@ -102,45 +102,57 @@ async def create_food_storage(
     storage_location: str | None = None
 ) -> Record:
 
-    await require_active_membership(
-        connection,
-        household_id = household_id,
-        user_id = user_id
-    )
+    async with connection.transaction():
 
-    food_item = await food_items.get_food_item_by_id(
-        connection,
-        fooditem_id
-    )
-
-    if food_item is None:
-        
-        raise HTTPException(
-            status_code = 404,
-            detail = "Food item not found"
+        await require_active_membership(
+            connection,
+            household_id = household_id,
+            user_id = user_id
         )
 
-    scope_household_id = food_item["scope_household_id"]
-
-    # Check if that food item belongs to the household
-    if scope_household_id is not None and scope_household_id != household_id:
-        
-        raise HTTPException(
-            status_code = 404,
-            detail = "Food item not found"
+        food_item = await food_items.get_food_item_by_id(
+            connection,
+            fooditem_id
         )
 
-    return await food_storage.create_food_storage(
-        connection,
-        household_id = household_id,
-        fooditem_id = fooditem_id,
-        current_quantity = current_quantity,
-        unit = unit,
-        is_opened = is_opened,
-        food_state = food_state,
-        is_leftover = is_leftover,
-        storage_location = storage_location
-    )
+        if food_item is None:
+            raise HTTPException(
+                status_code = 404,
+                detail = "Food item not found"
+            )
+
+        scope_household_id = food_item["scope_household_id"]
+
+        # Check if the food item is visible to the household
+        if scope_household_id is not None and scope_household_id != household_id:
+            raise HTTPException(
+                status_code = 404,
+                detail = "Food item not found"
+            )
+
+        record = await food_storage.create_food_storage(
+            connection,
+            household_id = household_id,
+            fooditem_id = fooditem_id,
+            current_quantity = current_quantity,
+            unit = unit,
+            is_opened = is_opened,
+            food_state = food_state,
+            is_leftover = is_leftover,
+            storage_location = storage_location
+        )
+
+        await food_history.create_food_history(
+            connection,
+            household_id = household_id,
+            storage_id = record["storage_id"],
+            event_type = "CREATED",
+            change_type = "CURRENT_QUANTITY",
+            change_value = str(record["current_quantity"]),
+            user_id = user_id
+        )
+
+        return record
 
 async def get_food_storage_by_id(
     connection: Connection,
@@ -213,14 +225,12 @@ async def update_food_storage(
         )
 
         if storage is None:
-
             raise HTTPException(
                 status_code = 404,
                 detail = "Food storage not found"
             )
 
         if storage["status"] != "AVAILABLE":
-
             raise HTTPException(
                 status_code = 409,
                 detail = "Food storage is not available"
@@ -238,10 +248,42 @@ async def update_food_storage(
         )
 
         if record is None:
-
             raise HTTPException(
                 status_code = 409,
                 detail = "Food storage could not be updated"
+            )
+
+        for field in (
+            "current_quantity",
+            "is_opened",
+            "food_state",
+            "is_leftover",
+            "storage_location"
+        ):
+
+            previous_value = storage[field]
+            updated_value = record[field]
+
+            if previous_value == updated_value:
+                continue
+
+            if field == "current_quantity":
+                change_value = str(updated_value - previous_value)
+            elif updated_value is None:
+                change_value = None
+            elif isinstance(updated_value, bool):
+                change_value = "true" if updated_value else "false"
+            else:
+                change_value = str(updated_value)
+
+            await food_history.create_food_history(
+                connection,
+                household_id = household_id,
+                storage_id = storage_id,
+                event_type = "UPDATED",
+                change_type = field.upper(),
+                change_value = change_value,
+                user_id = user_id
             )
 
         return record
@@ -425,4 +467,126 @@ async def get_unplanned_food_storage_by_household_id(
     return await food_storage.get_unplanned_food_storage_by_household_id(
         connection,
         household_id
+    )
+
+# Food consumption and disposal
+
+async def decrease_food_storage_quantity(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    user_id: UUID,
+    storage_id: UUID,
+    quantity: Decimal,
+    event_type: str
+) -> Record:
+
+    if event_type not in ("CONSUMED", "DISCARDED"):
+
+        raise HTTPException(
+            status_code = 422,
+            detail = "Unsupported food quantity reduction event"
+        )
+
+    async with connection.transaction():
+
+        await require_active_membership(
+            connection,
+            household_id = household_id,
+            user_id = user_id
+        )
+
+        storage = await food_storage.get_food_storage_by_id_for_update(
+            connection,
+            household_id = household_id,
+            storage_id = storage_id
+        )
+
+        if storage is None:
+            raise HTTPException(
+                status_code = 404,
+                detail = "Food storage not found"
+            )
+            
+        if storage["status"] != "AVAILABLE":
+            raise HTTPException(
+                status_code = 409,
+                detail = "Food storage is not available"
+            )
+            
+        # Quantity must be positive and finite, and cannot exceed current quantity
+
+        if not quantity.is_finite() or quantity <= 0:
+            raise HTTPException(
+                status_code = 422,
+                detail = "Quantity must be positive and finite"
+            )
+
+        if quantity > storage["current_quantity"]:
+            raise HTTPException(
+                status_code = 409,
+                detail = "Insufficient food quantity"
+            )
+
+        current_quantity = storage["current_quantity"] - quantity
+        storage_status = event_type if current_quantity == 0 else "AVAILABLE"
+
+        record = await food_storage.update_food_storage_quantity_and_status(
+            connection,
+            household_id = household_id,
+            storage_id = storage_id,
+            current_quantity = current_quantity,
+            status = storage_status
+        )
+
+        if record is None:
+            raise HTTPException(
+                status_code = 409,
+                detail = "Food storage could not be updated"
+            )
+
+        await food_history.create_food_history(
+            connection,
+            household_id = household_id,
+            storage_id = storage_id,
+            event_type = event_type,
+            change_type = "CURRENT_QUANTITY",
+            change_value = str(-quantity),
+            user_id = user_id
+        )
+
+        if storage_status != storage["status"]:
+            await food_history.create_food_history(
+                connection,
+                household_id = household_id,
+                storage_id = storage_id,
+                event_type = event_type,
+                change_type = "STATUS",
+                change_value = storage_status,
+                user_id = user_id
+            )
+
+        return record
+
+# Food history
+
+async def get_food_history_by_storage_id(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    user_id: UUID,
+    storage_id: UUID
+) -> list[Record]:
+
+    await get_food_storage_by_id(
+        connection,
+        household_id = household_id,
+        user_id = user_id,
+        storage_id = storage_id
+    )
+
+    return await food_history.get_food_history_by_storage_id(
+        connection,
+        household_id = household_id,
+        storage_id = storage_id
     )
