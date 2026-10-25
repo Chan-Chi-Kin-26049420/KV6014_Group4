@@ -3,6 +3,8 @@ from uuid import UUID
 
 from asyncpg import Connection, Record
 
+# Create
+
 async def create_meal(
     connection: Connection,
     *,
@@ -28,6 +30,8 @@ async def create_meal(
         description,
         remarks
     )
+
+# Read
 
 async def get_meals_by_household_id(
     connection: Connection,

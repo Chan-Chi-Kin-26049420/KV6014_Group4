@@ -3,6 +3,8 @@ from uuid import UUID
 
 from asyncpg import Connection, Record
 
+# Create
+
 async def create_session(
     connection: Connection,
     *,
@@ -22,6 +24,8 @@ async def create_session(
         expires_at
     )
 
+# Read
+
 async def get_active_session(
     connection: Connection,
     token_hash: str
@@ -35,6 +39,8 @@ async def get_active_session(
         """,
         token_hash
     )
+
+# Update
 
 async def revoke_session(
     connection: Connection,

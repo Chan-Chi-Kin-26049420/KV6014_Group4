@@ -2,6 +2,8 @@ from uuid import UUID
 
 from asyncpg import Connection, Record
 
+# Create
+
 async def create_oauth_account(
     connection: Connection,
     *,
@@ -28,6 +30,8 @@ async def create_oauth_account(
         expires_at,
         refresh_token
     )
+
+# Read
 
 async def get_oauth_account_by_identity(
     connection: Connection,
@@ -60,6 +64,8 @@ async def get_oauth_accounts_by_user_id(
         """,
         user_id
     )
+
+# Update
 
 async def update_oauth_account(
     connection: Connection,

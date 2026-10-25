@@ -2,6 +2,8 @@ from uuid import UUID
 
 from asyncpg import Connection, Record
 
+# Create
+
 async def create_household(
     connection: Connection,
     display_name: str
@@ -15,6 +17,8 @@ async def create_household(
         """,
         display_name
     )
+
+# Read
 
 async def get_household_by_id(
     connection: Connection,
@@ -46,6 +50,8 @@ async def get_active_households_by_user_id(
         """,
         user_id
     )
+
+# Update
 
 async def update_household_display_name(
     connection: Connection,
