@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f7f4" />
+  <title>FoodPlan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="status-bar">
+        <span class="status-time" id="status-time">9:41</span>
+        <span class="status-icons" aria-hidden="true">
+          <svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="3" width="3" height="8" rx="0.6" fill="currentColor"/><rect x="4.5" y="1.5" width="3" height="9.5" rx="0.6" fill="currentColor"/><rect x="9" y="0" width="3" height="11" rx="0.6" fill="currentColor"/><path d="M14.2 3.2a3.6 3.6 0 010 4.6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="15.6" cy="5.5" r="0.8" fill="currentColor"/></svg>
+        </span>
+      </div>
+      <main class="screen" id="screen"></main>
+      <nav class="tabbar" id="tabbar" hidden></nav>
+    </div>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
