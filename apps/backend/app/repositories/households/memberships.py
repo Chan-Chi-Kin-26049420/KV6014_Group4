@@ -3,6 +3,8 @@ from uuid import UUID
 
 from asyncpg import Connection, Record
 
+# Create
+
 async def create_membership(
     connection: Connection,
     *,
@@ -21,6 +23,8 @@ async def create_membership(
         user_id,
         role
     )
+
+# Read
 
 async def get_membership(
     connection: Connection,
@@ -53,7 +57,9 @@ async def get_active_memberships_by_household_id(
         """,
         household_id
     )
-    
+
+# Update
+
 async def update_membership_role(
     connection: Connection,
     *,

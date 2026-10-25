@@ -2,6 +2,8 @@ from uuid import UUID
 
 from asyncpg import Connection, Record
 
+# Create
+
 async def create_user(
     connection: Connection,
     *,
@@ -26,6 +28,8 @@ async def create_user(
         is_superuser,
         is_verified
     )
+
+# Read
 
 async def get_user_by_id(
     connection: Connection,
@@ -54,7 +58,9 @@ async def get_user_by_email(
         """,
         email
     )
-    
+
+# Update
+
 async def update_user(
     connection: Connection,
     *,

@@ -1,0 +1,141 @@
+from datetime import datetime
+from decimal import Decimal
+from typing import Self
+from uuid import UUID
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
+
+from app.schemas.food.types import (
+    FoodUnit,
+    StorageLocation,
+    FoodState,
+    StorageStatus,
+)
+
+# Create
+
+class FoodStorageCreate(BaseModel):
+    """ Request: Create a food storage record """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    fooditem_id: UUID
+
+    current_quantity: Decimal = Field(
+        gt = 0,
+        max_digits = 12,
+        decimal_places = 2,
+        allow_inf_nan = False
+    )
+
+    unit: FoodUnit
+    is_opened: bool = False
+    food_state: FoodState = "RAW"
+    is_leftover: bool = False
+    storage_location: StorageLocation | None = None
+
+# Read
+
+class FoodStorageResponse(BaseModel):
+    """ Response: Household food storage information """
+
+    storage_id: UUID
+    household_id: UUID
+    fooditem_id: UUID
+    current_quantity: Decimal
+    allocated_quantity: Decimal
+    unit: str
+    is_opened: bool
+    food_state: FoodState
+    is_leftover: bool
+    storage_location: str | None
+    status: StorageStatus
+    created_at: datetime
+    updated_at: datetime
+
+class UnplannedFoodStorageResponse(FoodStorageResponse):
+    """ Response: Food storage with remaining quantity """
+
+    remaining_quantity: Decimal
+
+class FoodStorageAvailabilityResponse(BaseModel):
+    """ Response: Food availability information """
+
+    storage_id: UUID
+    household_id: UUID
+    current_quantity: Decimal
+    allocated_quantity: Decimal
+    remaining_quantity: Decimal
+    unit: str
+
+# Update
+
+class FoodStorageUpdate(BaseModel):
+    """ Request: Update selected food storage fields """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    current_quantity: Decimal | None = Field(
+        default = None,
+        ge = 0,
+        max_digits = 12,
+        decimal_places = 2,
+        allow_inf_nan = False
+    )
+
+    is_opened: bool | None = None
+    food_state: FoodState | None = None
+    is_leftover: bool | None = None
+    storage_location: StorageLocation | None = None
+
+    @field_validator(
+        "current_quantity",
+        "is_opened",
+        "food_state",
+        "is_leftover"
+    )
+    @classmethod
+    def reject_explicit_null(cls, value):
+
+        if value is None:
+            raise ValueError("Field cannot be null")
+
+        return value
+
+    @model_validator(mode = "after")
+    def require_update_field(self) -> Self:
+
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided")
+
+        return self
+
+class FoodStorageConsume(BaseModel):
+    """ Request: Record the quantity of food consumed """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    quantity: Decimal = Field(
+        gt = 0,
+        max_digits = 12,
+        decimal_places = 2,
+        allow_inf_nan = False
+    )
+
+class FoodStorageDiscard(BaseModel):
+    """ Request: Record the quantity of food discarded """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    quantity: Decimal = Field(
+        gt = 0,
+        max_digits = 12,
+        decimal_places = 2,
+        allow_inf_nan = False
+    )

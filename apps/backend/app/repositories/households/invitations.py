@@ -4,6 +4,8 @@ from uuid import UUID
 
 from asyncpg import Connection, Record
 
+# Create
+
 async def create_invitation(
     connection: Connection,
     *,
@@ -24,6 +26,8 @@ async def create_invitation(
         invitee_id,
         expires_at
     )
+
+# Read
 
 async def get_invitation_by_id(
     connection: Connection,
@@ -68,6 +72,8 @@ async def get_invitations_by_household_id(
         """,
         household_id
     )
+
+# Update
 
 async def update_invitation_status(
     connection: Connection,

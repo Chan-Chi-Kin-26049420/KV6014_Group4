@@ -5,6 +5,8 @@ from uuid import UUID
 
 from asyncpg import Connection
 
+# Create
+
 async def create_login_attempt(
     connection: Connection,
     *,
@@ -24,6 +26,8 @@ async def create_login_attempt(
         ip_address,
         outcome
     )
+
+# Read
 
 async def count_failed_attempts(
     connection: Connection,

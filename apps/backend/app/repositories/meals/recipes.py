@@ -2,6 +2,8 @@ from uuid import UUID
 
 from asyncpg import Connection, Record
 
+# Create
+
 async def create_recipe(
     connection: Connection,
     *,
@@ -24,6 +26,8 @@ async def create_recipe(
         servings,
         source_type
     )
+
+# Read
 
 async def get_recipes_by_household_id(
     connection: Connection,

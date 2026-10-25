@@ -7,13 +7,19 @@ from fastapi import APIRouter, Depends, status
 from app.auth.backend import current_active_user
 from app.db.dependencies import get_connection
 from app.models.auth import User
-from app.schemas.households import HouseholdCreate, HouseholdResponse, HouseholdUpdate
-from app.services import households as household_service
+from app.schemas.households.households import (
+    HouseholdCreate,
+    HouseholdResponse,
+    HouseholdUpdate,
+)
+from app.services.households import households as household_service
 
 router = APIRouter(
     prefix = "/households",
     tags = ["Households"]
 )
+
+# Household: Create
 
 @router.post(
     "",
@@ -33,6 +39,8 @@ async def create_household(
     )
 
     return HouseholdResponse.model_validate(dict(household))
+
+# Household: Update
 
 @router.patch(
     "/{household_id}",
