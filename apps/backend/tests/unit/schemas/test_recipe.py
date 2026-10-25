@@ -19,10 +19,11 @@ def test_recipe_rejects_invalid_servings(servings):
     1. Recipe servings must be a positive integer
     """
 
-    sample_recipe_data["servings"] = servings
+    data = sample_recipe_data.copy()
+    data["servings"] = servings
 
     with pytest.raises(ValidationError) as error:
-        RecipeCreate(**sample_recipe_data)
+        RecipeCreate(**data)
 
     assert any(
         detail["loc"] == ("servings",)
@@ -48,10 +49,11 @@ def test_recipe_rejects_invalid_text(
     2. Recipe name cannot exceed 200 characters
     """
 
-    sample_recipe_data[field] = value
+    data = sample_recipe_data.copy()
+    data[field] = value
 
     with pytest.raises(ValidationError) as error:
-        RecipeCreate(**sample_recipe_data)
+        RecipeCreate(**data)
 
     assert any(
         detail["loc"] == (field,)
@@ -73,10 +75,11 @@ def test_recipe_rejects_backend_controlled_fields(field):
     1. Recipe creation rejects backend-controlled fields
     """
 
-    sample_recipe_data[field] = "unexpected"
+    data = sample_recipe_data.copy()
+    data[field] = "unexpected"
 
     with pytest.raises(ValidationError) as error:
-        RecipeCreate(**sample_recipe_data)
+        RecipeCreate(**data)
 
     assert any(
         detail["loc"] == (field,) and detail["type"] == "extra_forbidden"

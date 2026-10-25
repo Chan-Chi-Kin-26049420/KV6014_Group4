@@ -1,9 +1,12 @@
 import pytest
 
+from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
+
 # Create
 
 @pytest.fixture
-async def created_food_item(client, authenticated_user, created_household):
+async def created_food_item(client, authenticated_user: AuthenticatedUser, created_household: HouseholdResponse):
 
     data = {
         "name": "Household rice",
@@ -12,8 +15,8 @@ async def created_food_item(client, authenticated_user, created_household):
     }
 
     response = await client.post(
-        f"/households/{created_household['household_id']}/food/items",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        f"/households/{created_household.household_id}/food/items",
+        headers = authenticated_user.headers,
         json = data
     )
 
@@ -37,14 +40,14 @@ def storage_data(created_food_item):
 @pytest.fixture
 async def created_food_storage(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     storage_data
 ):
 
     response = await client.post(
-        f"/households/{created_household['household_id']}/food/storage",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        f"/households/{created_household.household_id}/food/storage",
+        headers = authenticated_user.headers,
         json = storage_data
     )
 
@@ -55,11 +58,11 @@ async def created_food_storage(
 @pytest.fixture
 async def another_household_food_item(
     client,
-    another_user,
-    another_household
+    another_user: AuthenticatedUser,
+    another_household: HouseholdResponse
 ):
 
-    household_id = another_household["household_id"]
+    household_id = str(another_household.household_id)
 
     data = {
         "name": "Other household rice",
@@ -69,7 +72,7 @@ async def another_household_food_item(
 
     response = await client.post(
         f"/households/{household_id}/food/items",
-        headers = { "Authorization": f"Bearer {another_user['token']}" },
+        headers = another_user.headers,
         json = data
     )
 

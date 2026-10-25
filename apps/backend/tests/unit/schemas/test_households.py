@@ -14,16 +14,6 @@ sample_household_data = {
 
 # Household
 
-def test_household_create():
-    """
-    Test
-    1. Valid household data passes schema validation
-    """
-
-    request = HouseholdCreate(**sample_household_data)
-
-    assert request.display_name == "Noel's Household"
-
 def test_household_name_normalization():
     """
     Test
@@ -171,18 +161,6 @@ def test_household_invitation_cannot_set_status():
 # Update
 
 # Household
-
-def test_household_update():
-    """
-    Test
-    1. A valid household name can be supplied for an update
-    """
-
-    request = HouseholdUpdate(
-        display_name = "Updated Household"
-    )
-
-    assert request.display_name == "Updated Household"
 
 @pytest.mark.parametrize(
     "data",

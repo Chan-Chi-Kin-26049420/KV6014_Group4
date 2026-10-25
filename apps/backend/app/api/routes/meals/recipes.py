@@ -1,12 +1,8 @@
-from typing import Annotated
 from uuid import UUID
 
-from asyncpg import Connection
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, status
 
-from app.auth.backend import current_active_user
-from app.db.dependencies import get_connection
-from app.models.auth import User
+from app.api.dependencies import CurrentHouseholdMember
 from app.schemas.meals.recipes import RecipeCreate, RecipeResponse
 from app.services.meals import recipes as meal_service
 
@@ -23,16 +19,12 @@ router = APIRouter(
     status_code = status.HTTP_201_CREATED
 )
 async def create_recipe(
-    household_id: UUID,
+    household: CurrentHouseholdMember,
     data: RecipeCreate,
-    connection: Annotated[Connection, Depends(get_connection)],
-    user: Annotated[User, Depends(current_active_user)]
 ):
 
     record = await meal_service.create_recipe(
-        connection,
-        household_id = household_id,
-        user_id = user.user_id,
+        household,
         name = data.name,
         instructions = data.instructions,
         servings = data.servings,
@@ -48,15 +40,11 @@ async def create_recipe(
     response_model = list[RecipeResponse]
 )
 async def get_recipes_by_household_id(
-    household_id: UUID,
-    connection: Annotated[Connection, Depends(get_connection)],
-    user: Annotated[User, Depends(current_active_user)]
+    household: CurrentHouseholdMember,
 ):
 
     records = await meal_service.get_recipes_by_household_id(
-        connection,
-        household_id = household_id,
-        user_id = user.user_id
+        household
     )
 
     return [
@@ -69,16 +57,12 @@ async def get_recipes_by_household_id(
     response_model = RecipeResponse
 )
 async def get_recipe_by_id(
-    household_id: UUID,
+    household: CurrentHouseholdMember,
     recipe_id: UUID,
-    connection: Annotated[Connection, Depends(get_connection)],
-    user: Annotated[User, Depends(current_active_user)]
 ):
 
     record = await meal_service.get_recipe_by_id(
-        connection,
-        household_id = household_id,
-        user_id = user.user_id,
+        household,
         recipe_id = recipe_id
     )
 

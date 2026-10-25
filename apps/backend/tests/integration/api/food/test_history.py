@@ -3,6 +3,9 @@ from uuid import UUID
 
 import pytest
 
+from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
+
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
 
@@ -10,8 +13,8 @@ pytestmark = pytest.mark.anyio
 
 async def test_create_food_storage_records_history(
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage
 ):
     """
@@ -20,7 +23,7 @@ async def test_create_food_storage_records_history(
     2. History identifies the household, storage and acting user
     """
 
-    household_id = UUID(created_household["household_id"])
+    household_id = created_household.household_id
     storage_id = UUID(created_food_storage["storage_id"])
 
     records = await db_connection.fetch(
@@ -43,7 +46,7 @@ async def test_create_food_storage_records_history(
     assert record["event_type"] == "CREATED"
     assert record["change_type"] == "CURRENT_QUANTITY"
     assert Decimal(record["change_value"]) == Decimal("500.25")
-    assert record["user_id"] == authenticated_user["user_id"]
+    assert record["user_id"] == authenticated_user.user_id
     assert record["shopping_item_id"] is None
     assert record["occurred_at"] is not None
 
@@ -51,8 +54,8 @@ async def test_create_food_storage_records_history(
 
 async def test_get_food_history(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage
 ):
     """
@@ -61,12 +64,12 @@ async def test_get_food_history(
     2. History includes the initial quantity and acting user
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = created_food_storage["storage_id"]
 
     response = await client.get(
         f"/households/{household_id}/food/storage/{storage_id}/history",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200
@@ -83,14 +86,14 @@ async def test_get_food_history(
     assert history["event_type"] == "CREATED"
     assert history["change_type"] == "CURRENT_QUANTITY"
     assert Decimal(history["change_value"]) == Decimal("500.25")
-    assert history["user_id"] == str(authenticated_user["user_id"])
+    assert history["user_id"] == str(authenticated_user.user_id)
     assert history["shopping_item_id"] is None
     assert history["occurred_at"] is not None
 
 async def test_get_food_history_after_clearing_location(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage
 ):
     """
@@ -99,12 +102,12 @@ async def test_get_food_history_after_clearing_location(
     2. The latest update appears before the creation event
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = created_food_storage["storage_id"]
 
     response = await client.patch(
         f"/households/{household_id}/food/storage/{storage_id}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = { "storage_location": None }
     )
 
@@ -112,7 +115,7 @@ async def test_get_food_history_after_clearing_location(
 
     response = await client.get(
         f"/households/{household_id}/food/storage/{storage_id}/history",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200
@@ -136,8 +139,8 @@ async def test_get_food_history_after_clearing_location(
 )
 async def test_get_food_history_after_full_reduction(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage,
     action,
     event_type
@@ -148,14 +151,12 @@ async def test_get_food_history_after_full_reduction(
     2. Creation, quantity reduction and final status are returned
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = created_food_storage["storage_id"]
 
     response = await client.post(
         f"/households/{household_id}/food/storage/{storage_id}/{action}",
-        headers = {
-            "Authorization": f"Bearer {authenticated_user['token']}"
-        },
+        headers = authenticated_user.headers,
         json = { "quantity": "500.25" }
     )
 
@@ -163,9 +164,7 @@ async def test_get_food_history_after_full_reduction(
 
     response = await client.get(
         f"/households/{household_id}/food/storage/{storage_id}/history",
-        headers = {
-            "Authorization": f"Bearer {authenticated_user['token']}"
-        }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200
@@ -185,8 +184,8 @@ async def test_get_food_history_after_full_reduction(
 
 async def test_get_food_history_excludes_other_storage(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage
 ):
     """
@@ -195,14 +194,12 @@ async def test_get_food_history_excludes_other_storage(
     2. Another storage record in the same household is excluded
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = created_food_storage["storage_id"]
 
     response = await client.post(
         f"/households/{household_id}/food/storage",
-        headers = {
-            "Authorization": f"Bearer {authenticated_user['token']}"
-        },
+        headers = authenticated_user.headers,
         json = {
             "fooditem_id": created_food_storage["fooditem_id"],
             "current_quantity": "100.00",
@@ -214,9 +211,7 @@ async def test_get_food_history_excludes_other_storage(
 
     response = await client.get(
         f"/households/{household_id}/food/storage/{storage_id}/history",
-        headers = {
-            "Authorization": f"Bearer {authenticated_user['token']}"
-        }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200
@@ -281,8 +276,8 @@ async def test_get_food_history_excludes_other_storage(
 async def test_update_food_storage_records_history(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage,
     field,
     value,
@@ -297,12 +292,12 @@ async def test_update_food_storage_records_history(
     4. Clearing the storage location records null
     """
 
-    household_id = UUID(created_household["household_id"])
+    household_id = created_household.household_id
     storage_id = UUID(created_food_storage["storage_id"])
 
     response = await client.patch(
         f"/households/{household_id}/food/storage/{storage_id}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = {field: value}
     )
 
@@ -327,14 +322,14 @@ async def test_update_food_storage_records_history(
     assert record["event_type"] == "UPDATED"
     assert record["change_type"] == change_type
     assert record["change_value"] == change_value
-    assert record["user_id"] == authenticated_user["user_id"]
+    assert record["user_id"] == authenticated_user.user_id
     assert record["shopping_item_id"] is None
 
 async def test_update_food_storage_records_each_changed_field(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage
 ):
     """
@@ -343,12 +338,12 @@ async def test_update_food_storage_records_each_changed_field(
     2. An unchanged field in the same request adds no history
     """
 
-    household_id = UUID(created_household["household_id"])
+    household_id = created_household.household_id
     storage_id = UUID(created_food_storage["storage_id"])
 
     response = await client.patch(
         f"/households/{household_id}/food/storage/{storage_id}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = {
             "current_quantity": "300.25",
             "food_state": "COOKED",
@@ -386,8 +381,8 @@ async def test_update_food_storage_records_each_changed_field(
 async def test_update_food_storage_unchanged_values_add_no_history(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage
 ):
     """
@@ -396,7 +391,7 @@ async def test_update_food_storage_unchanged_values_add_no_history(
     2. Existing history remains unchanged
     """
 
-    household_id = UUID(created_household["household_id"])
+    household_id = created_household.household_id
     storage_id = UUID(created_food_storage["storage_id"])
 
     records_before = await db_connection.fetch(
@@ -412,7 +407,7 @@ async def test_update_food_storage_unchanged_values_add_no_history(
 
     response = await client.patch(
         f"/households/{household_id}/food/storage/{storage_id}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = {
             "current_quantity": "500.25",
             "is_opened": True,

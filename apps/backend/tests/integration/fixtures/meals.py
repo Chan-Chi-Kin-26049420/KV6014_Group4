@@ -1,13 +1,16 @@
 import pytest
 
+from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
+
 # Create
 
 @pytest.fixture
-async def created_recipe(client, authenticated_user, created_household):
+async def created_recipe(client, authenticated_user: AuthenticatedUser, created_household: HouseholdResponse):
 
     response = await client.post(
-        f"/households/{created_household['household_id']}/recipes",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        f"/households/{created_household.household_id}/recipes",
+        headers = authenticated_user.headers,
         json = {
             "name": "Chicken rice",
             "instructions": "Cook the chicken and serve with rice.",
@@ -21,11 +24,11 @@ async def created_recipe(client, authenticated_user, created_household):
     return response.json()
 
 @pytest.fixture
-async def another_household_recipe(client, another_user, another_household):
+async def another_household_recipe(client, another_user: AuthenticatedUser, another_household: HouseholdResponse):
 
     response = await client.post(
-        f"/households/{another_household['household_id']}/recipes",
-        headers = { "Authorization": f"Bearer {another_user['token']}" },
+        f"/households/{another_household.household_id}/recipes",
+        headers = another_user.headers,
         json = {
             "name": "Vegetable rice",
             "instructions": "Cook the vegetables and serve with rice.",
@@ -39,11 +42,11 @@ async def another_household_recipe(client, another_user, another_household):
     return response.json()
 
 @pytest.fixture
-async def created_meal(client, authenticated_user, created_household):
+async def created_meal(client, authenticated_user: AuthenticatedUser, created_household: HouseholdResponse):
 
     response = await client.post(
-        f"/households/{created_household['household_id']}/meals",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        f"/households/{created_household.household_id}/meals",
+        headers = authenticated_user.headers,
         json = {
             "meal_date": "2026-10-21",
             "meal_type": "DINNER",
@@ -56,11 +59,11 @@ async def created_meal(client, authenticated_user, created_household):
     return response.json()
 
 @pytest.fixture
-async def another_household_meal(client, another_user, another_household):
+async def another_household_meal(client, another_user: AuthenticatedUser, another_household: HouseholdResponse):
 
     response = await client.post(
-        f"/households/{another_household['household_id']}/meals",
-        headers = { "Authorization": f"Bearer {another_user['token']}" },
+        f"/households/{another_household.household_id}/meals",
+        headers = another_user.headers,
         json = {
             "meal_date": "2026-10-21",
             "meal_type": "DINNER",
@@ -75,16 +78,16 @@ async def another_household_meal(client, another_user, another_household):
 @pytest.fixture
 async def created_food_allocation(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_meal,
     created_food_storage
 ):
 
     response = await client.post(
-        f"/households/{created_household['household_id']}"
+        f"/households/{created_household.household_id}"
         f"/meals/{created_meal['meal_id']}/allocations",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = {
             "storage_id": created_food_storage["storage_id"],
             "allocated_quantity": "200.00"
@@ -100,15 +103,15 @@ async def created_food_allocation(
 @pytest.fixture
 async def created_meal_attendance(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_meal
 ):
 
     response = await client.put(
-        f"/households/{created_household['household_id']}"
+        f"/households/{created_household.household_id}"
         f"/meals/{created_meal['meal_id']}/attendance/me",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = { "attendance_status": "ATTENDING" }
     )
 

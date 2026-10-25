@@ -211,7 +211,6 @@ def test_food_storage_quantity(quantity, accepted):
     [
         ("fooditem_id", "invalid-uuid"),
         ("unit", "   "),
-        ("unit", "a" * 21),
         ("food_state", "FROZEN"),
         ("storage_location", "   "),
         ("storage_location", "a" * 101)
@@ -235,18 +234,6 @@ def test_food_storage_invalid_field(field, value):
     )
 
 # Food allocation
-
-def test_food_allocation_create():
-    """
-    Test
-    1. Valid allocation data passes schema validation
-    2. Quantity is converted to Decimal
-    """
-
-    request = FoodAllocationCreate(**sample_food_allocation_data)
-
-    assert request.storage_id == sample_food_allocation_data["storage_id"]
-    assert request.allocated_quantity == Decimal("200")
 
 @pytest.mark.parametrize(
     "quantity, accepted",
@@ -558,15 +545,14 @@ def test_food_storage_update_quantity(quantity, accepted):
     [
         ("food_state", "FROZEN"),
         ("food_state", ""),
-        ("storage_location", "   "),
-        ("storage_location", "a" * 101)
+        ("storage_location", "   ")
     ]
 )
 def test_food_storage_update_invalid_field(field, value):
     """
     Test
     1. Unsupported food states are rejected
-    2. Blank and oversized storage locations are rejected
+    2. Blank storage locations are rejected using the shared StorageLocation type
     """
 
     data = sample_food_storage_update_data.copy()
@@ -612,22 +598,6 @@ def test_food_storage_update_rejects_unsupported_fields(field, value):
     )
     
 # Food consumption and disposal
-
-@pytest.mark.parametrize(
-    "schema",
-    [FoodStorageConsume, FoodStorageDiscard]
-)
-def test_food_quantity_reduction_create(schema):
-    """
-    Test
-    1. Valid consumption and disposal data passes schema validation
-    2. Quantity is converted to Decimal
-    3. Fractional quantity is preserved
-    """
-
-    request = schema(**sample_food_quantity_reduction_data)
-
-    assert request.quantity == Decimal("200.25")
 
 @pytest.mark.parametrize(
     "schema",

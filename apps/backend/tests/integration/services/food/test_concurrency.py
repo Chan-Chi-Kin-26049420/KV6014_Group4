@@ -6,6 +6,7 @@ import asyncpg
 import pytest
 
 from app.services.food import allocations as food_service
+from app.services.households.access import HouseholdAccess
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
@@ -14,9 +15,8 @@ pytestmark = pytest.mark.anyio
 
 async def test_concurrent_food_allocations_cannot_exceed_stock(
     db_connection,
-    another_db_connection,
-    authenticated_user,
-    created_household,
+    household_access: HouseholdAccess,
+    concurrent_household_access: HouseholdAccess,
     created_meal,
     created_food_storage
 ):
@@ -27,7 +27,6 @@ async def test_concurrent_food_allocations_cannot_exceed_stock(
     3. The storage total matches the successful allocation
     """
 
-    household_id = UUID(created_household["household_id"])
     meal_id = UUID(created_meal["meal_id"])
     storage_id = UUID(created_food_storage["storage_id"])
 
@@ -35,17 +34,13 @@ async def test_concurrent_food_allocations_cannot_exceed_stock(
     results = await asyncio.wait_for(
         asyncio.gather(
             food_service.create_food_allocation(
-                db_connection,
-                household_id = household_id,
-                user_id = authenticated_user["user_id"],
+                household_access,
                 meal_id = meal_id,
                 storage_id = storage_id,
                 allocated_quantity = Decimal("300.00")
             ),
             food_service.create_food_allocation(
-                another_db_connection,
-                household_id = household_id,
-                user_id = authenticated_user["user_id"],
+                concurrent_household_access,
                 meal_id = meal_id,
                 storage_id = storage_id,
                 allocated_quantity = Decimal("300.00")

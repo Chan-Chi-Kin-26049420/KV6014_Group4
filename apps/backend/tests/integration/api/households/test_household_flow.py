@@ -4,6 +4,8 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.repositories.households import memberships
+from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
@@ -13,7 +15,7 @@ pytestmark = pytest.mark.anyio
 async def test_create_household(
     client,
     db_connection,
-    authenticated_user
+    authenticated_user: AuthenticatedUser
 ):
     """
     Test
@@ -23,7 +25,7 @@ async def test_create_household(
 
     response = await client.post(
         "/households",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}"},
+        headers = authenticated_user.headers,
         json = { "display_name": "Noel's Household" }
     )
 
@@ -53,7 +55,7 @@ async def test_create_household(
     )
 
     assert len(records) == 1
-    assert records[0]["user_id"] == authenticated_user["user_id"]
+    assert records[0]["user_id"] == authenticated_user.user_id
     assert records[0]["role"] == "OWNER"
     assert records[0]["status"] == "ACTIVE"
 
@@ -93,7 +95,7 @@ async def test_create_household_requires_authentication(
 async def test_create_household_cannot_supply_user_id(
     client,
     db_connection,
-    authenticated_user
+    authenticated_user: AuthenticatedUser
 ):
     """
     Test
@@ -103,7 +105,7 @@ async def test_create_household_cannot_supply_user_id(
 
     response = await client.post(
         "/households",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = {
             "display_name": "Noel's Household",
             "user_id": str(uuid4())
@@ -126,7 +128,7 @@ async def test_create_household_cannot_supply_user_id(
 async def test_create_household_rolls_back_when_membership_fails(
     client,
     db_connection,
-    authenticated_user,
+    authenticated_user: AuthenticatedUser,
     monkeypatch
 ):
     """
@@ -161,7 +163,7 @@ async def test_create_household_rolls_back_when_membership_fails(
 
         await client.post(
             "/households",
-            headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+            headers = authenticated_user.headers,
             json = { "display_name": "Noel's Household" }
         )
 
@@ -180,8 +182,8 @@ async def test_create_household_rolls_back_when_membership_fails(
 async def test_update_household(
     client,
     db_connection,
-    authenticated_user,
-    created_household
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
 ):
     """
     Test
@@ -189,11 +191,11 @@ async def test_update_household(
     2. The database contains the updated name
     """
 
-    household_id = UUID(created_household["household_id"])
+    household_id = created_household.household_id
 
     response = await client.patch(
         f"/households/{household_id}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = {"display_name": "Updated Household"}
     )
 
@@ -207,89 +209,11 @@ async def test_update_household(
     assert record is not None
     assert record["display_name"] == "Updated Household"
 
-@pytest.mark.parametrize(
-    "case",
-    ["member", "non_member", "inactive_owner"]
-)
-async def test_update_household_requires_active_owner(
-    client,
-    db_connection,
-    created_household,
-    another_user,
-    case
-):
-    """
-    Test
-    1. Another user without active owner permission cannot update the household
-    2. A rejected update does not change the household's name
-    """
-
-    household_id = UUID(created_household["household_id"])
-
-    # Prepare the other user's membership
-    
-    if case == "member":
-
-        await db_connection.execute(
-            """
-            INSERT INTO household_memberships (household_id, user_id, role, status)
-            VALUES ($1, $2, 'MEMBER', 'ACTIVE')
-            """,
-            household_id,
-            another_user["user_id"]
-        )
-
-    elif case == "inactive_owner":
-
-        await db_connection.execute(
-            """
-            INSERT INTO household_memberships (household_id, user_id, role, status)
-            VALUES ($1, $2, 'OWNER', 'INACTIVE')
-            """,
-            household_id,
-            another_user["user_id"]
-        )
-
-    # For non_member, do not create a membership
-
-    response = await client.patch(
-        f"/households/{household_id}",
-        headers = { "Authorization": f"Bearer {another_user['token']}" },
-        json = {"display_name": "Unauthorized Update"}
-    )
-
-    assert response.status_code == 403, response.text
-
-    display_name = await db_connection.fetchval(
-        "SELECT display_name FROM households WHERE household_id = $1",
-        household_id
-    )
-
-    assert display_name == created_household["display_name"]
-
-async def test_update_household_not_found(
-    client,
-    authenticated_user
-):
-    """
-    Test
-    1. Updating a household that does not exist returns 404
-    """
-
-    response = await client.patch(
-        f"/households/{uuid4()}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
-        json = {"display_name": "Updated Household"}
-    )
-
-    assert response.status_code == 404, response.text
-    assert response.json()["detail"] == "Household not found"
-
 @pytest.mark.parametrize("token", [None, "invalid-token"])
 async def test_update_household_requires_authentication(
     client,
     db_connection,
-    created_household,
+    created_household: HouseholdResponse,
     token
 ):
     """
@@ -298,7 +222,7 @@ async def test_update_household_requires_authentication(
     2. A rejected update does not change the household's name
     """
 
-    household_id = UUID(created_household["household_id"])
+    household_id = created_household.household_id
     headers = {}
 
     if token is not None:
@@ -317,4 +241,179 @@ async def test_update_household_requires_authentication(
         household_id
     )
 
-    assert display_name == created_household["display_name"]
+    assert display_name == created_household.display_name
+
+@pytest.mark.parametrize(
+    "case",
+    ["member", "non_member", "inactive_owner"]
+)
+async def test_update_household_requires_active_owner(
+    client,
+    db_connection,
+    created_household: HouseholdResponse,
+    another_user: AuthenticatedUser,
+    case
+):
+    """
+    Test
+    1. Another user without active owner permission cannot update the household
+    2. A rejected update does not change the household's name
+    """
+
+    household_id = created_household.household_id
+
+    # Prepare the other user's membership
+    
+    if case == "member":
+
+        await db_connection.execute(
+            """
+            INSERT INTO household_memberships (household_id, user_id, role, status)
+            VALUES ($1, $2, 'MEMBER', 'ACTIVE')
+            """,
+            household_id,
+            another_user.user_id
+        )
+
+    elif case == "inactive_owner":
+
+        await db_connection.execute(
+            """
+            INSERT INTO household_memberships (household_id, user_id, role, status)
+            VALUES ($1, $2, 'OWNER', 'INACTIVE')
+            """,
+            household_id,
+            another_user.user_id
+        )
+
+    # For non_member, do not create a membership
+
+    response = await client.patch(
+        f"/households/{household_id}",
+        headers = another_user.headers,
+        json = {"display_name": "Unauthorized Update"}
+    )
+
+    assert response.status_code == 403, response.text
+
+    display_name = await db_connection.fetchval(
+        "SELECT display_name FROM households WHERE household_id = $1",
+        household_id
+    )
+
+    assert display_name == created_household.display_name
+
+async def test_update_household_not_found(
+    client,
+    authenticated_user: AuthenticatedUser
+):
+    """
+    Test
+    1. Updating a household that does not exist returns 404
+    """
+
+    response = await client.patch(
+        f"/households/{uuid4()}",
+        headers = authenticated_user.headers,
+        json = {"display_name": "Updated Household"}
+    )
+
+    assert response.status_code == 404, response.text
+    assert response.json()["detail"] == "Household not found"
+
+async def test_household_permissions_follow_selected_household(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    another_household: HouseholdResponse
+):
+    """
+    Test
+    1. A user can own one household and be a member of another.
+    2. Ownership of the first household does not permit editing the second.
+    """
+
+    headers = authenticated_user.headers
+
+    # Add the same user as a member of the second household.
+    await db_connection.execute(
+        """
+        INSERT INTO household_memberships (household_id, user_id, role, status)
+        VALUES ($1, $2, 'MEMBER', 'ACTIVE')
+        """,
+        another_household.household_id,
+        authenticated_user.user_id
+    )
+
+    # Owner permissions apply only to the household the user owns.
+    response = await client.patch(
+        f"/households/{created_household.household_id}",
+        headers = headers,
+        json = {"display_name": "My renamed household"}
+    )
+    assert response.status_code == 200
+
+    display_name = await db_connection.fetchval(
+        "SELECT display_name FROM households WHERE household_id = $1",
+        created_household.household_id
+    )
+    assert display_name == "My renamed household"
+
+    response = await client.patch(
+        f"/households/{another_household.household_id}",
+        headers = headers,
+        json = {"display_name": "Unauthorized update"}
+    )
+    assert response.status_code == 403
+
+    display_name = await db_connection.fetchval(
+        "SELECT display_name FROM households WHERE household_id = $1",
+        another_household.household_id
+    )
+    assert display_name == another_household.display_name
+
+async def test_household_membership_changes_apply_to_next_request(
+    client,
+    db_connection,
+    another_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. Granting membership allows the next request using the same token.
+    2. Revoking membership blocks subsequent requests using that token.
+    """
+
+    food_url = f"/households/{created_household.household_id}/food/items"
+    headers = another_user.headers
+
+    response = await client.get(food_url, headers = headers)
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Active household membership required"
+
+    await db_connection.execute(
+        """
+        INSERT INTO household_memberships (household_id, user_id, role, status)
+        VALUES ($1, $2, 'MEMBER', 'ACTIVE')
+        """,
+        created_household.household_id,
+        another_user.user_id
+    )
+
+    response = await client.get(food_url, headers = headers)
+    assert response.status_code == 200
+
+    await db_connection.execute(
+        """
+        UPDATE household_memberships
+        SET status = 'INACTIVE'
+        WHERE household_id = $1 AND user_id = $2
+        """,
+        created_household.household_id,
+        another_user.user_id
+    )
+
+    response = await client.get(food_url, headers = headers)
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Active household membership required"

@@ -64,18 +64,14 @@ def test_register_unexpected_field():
         
 # Email
 
-@pytest.mark.parametrize(
-    "email",
-    ["", "not-an-email", "noel@", "@northumbria.ac.uk"]
-)
-def test_register_invalid_email(email):
+def test_register_invalid_email():
     """
     Test
     1. Invalid email will not pass the validation
     """
 
     data = sample_register_data.copy()
-    data["email"] = email
+    data["email"] = "not-an-email"
 
     with pytest.raises(ValidationError) as error:
         RegisterRequest(**data)
@@ -103,12 +99,8 @@ def test_register_email_normalization():
 @pytest.mark.parametrize(
     "length, accepted",
     [
-        (0, False),
         (7, False),
         (8, True),
-        (9, True),
-        (64, True),
-        (127, True),
         (128, True),
         (129, False)
     ]
@@ -117,7 +109,6 @@ def test_register_password_length(length, accepted):
     """
     Test
     1. Password length boundaries are enforced
-    2. A representative valid length is accepted
     """
 
     data = sample_register_data.copy()

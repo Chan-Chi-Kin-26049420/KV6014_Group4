@@ -3,27 +3,31 @@ from uuid import UUID
 
 import pytest
 
+from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
+
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
     
 # Update
 
 @pytest.mark.parametrize(
-    "action, quantity, expected_quantity, expected_status",
+    "action, event_type, quantity, expected_quantity, expected_status",
     [
-        ("consume", "200.10", "300.15", "AVAILABLE"),
-        ("discard", "200.10", "300.15", "AVAILABLE"),
-        ("consume", "500.25", "0.00", "CONSUMED"),
-        ("discard", "500.25", "0.00", "DISCARDED")
+        ("consume", "CONSUMED", "200.10", "300.15", "AVAILABLE"),
+        ("discard", "DISCARDED", "200.10", "300.15", "AVAILABLE"),
+        ("consume", "CONSUMED", "500.25", "0.00", "CONSUMED"),
+        ("discard", "DISCARDED", "500.25", "0.00", "DISCARDED")
     ]
 )
-async def test_reduce_food_storage_quantity(
+async def test_reduce_food_storage_quantity_and_history(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage,
     action,
+    event_type,
     quantity,
     expected_quantity,
     expected_status
@@ -34,14 +38,16 @@ async def test_reduce_food_storage_quantity(
     2. Partial reduction keeps storage available
     3. Full reduction sets the corresponding final status
     4. Other storage information remains unchanged
+    5. History records the negative quantity change and acting user
+    6. Only full reduction adds a final status history event
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = UUID(created_food_storage["storage_id"])
 
     response = await client.post(
         f"/households/{household_id}/food/storage/{storage_id}/{action}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = { "quantity": quantity }
     )
 
@@ -63,49 +69,13 @@ async def test_reduce_food_storage_quantity(
     assert record["is_leftover"] is False
     assert record["storage_location"] == "Fridge"
 
-@pytest.mark.parametrize(
-    "action, event_type",
-    [
-        ("consume", "CONSUMED"),
-        ("discard", "DISCARDED")
-    ]
-)
-@pytest.mark.parametrize("quantity", ["200.10", "500.25"])
-async def test_reduce_food_storage_records_history(
-    client,
-    db_connection,
-    authenticated_user,
-    created_household,
-    created_food_storage,
-    action,
-    event_type,
-    quantity
-):
-    """
-    Test
-    1. Consumption and disposal record a negative quantity change
-    2. Full reduction also records a status change
-    3. History identifies the acting user
-    """
-
-    household_id = UUID(created_household["household_id"])
-    storage_id = UUID(created_food_storage["storage_id"])
-
-    response = await client.post(
-        f"/households/{household_id}/food/storage/{storage_id}/{action}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
-        json = { "quantity": quantity }
-    )
-
-    assert response.status_code == 200
-
     records = await db_connection.fetch(
         """
         SELECT *
         FROM food_history
         WHERE household_id = $1 AND storage_id = $2 AND event_type = $3
         """,
-        household_id,
+        created_household.household_id,
         storage_id,
         event_type
     )
@@ -114,7 +84,7 @@ async def test_reduce_food_storage_records_history(
         "CURRENT_QUANTITY": str(-Decimal(quantity))
     }
 
-    if quantity == "500.25":
+    if expected_status != "AVAILABLE":
         expected_changes["STATUS"] = event_type
 
     assert len(records) == len(expected_changes)
@@ -126,12 +96,12 @@ async def test_reduce_food_storage_records_history(
 
     for record in records:
 
-        assert record["household_id"] == household_id
+        assert record["household_id"] == created_household.household_id
         assert record["storage_id"] == storage_id
         assert record["event_type"] == event_type
-        assert record["user_id"] == authenticated_user["user_id"]
+        assert record["user_id"] == authenticated_user.user_id
         assert record["shopping_item_id"] is None
-        
+
 @pytest.mark.parametrize("action", ["consume", "discard"])
 @pytest.mark.parametrize(
     "quantity, expected_quantity",
@@ -143,8 +113,8 @@ async def test_reduce_food_storage_records_history(
 async def test_reduce_food_storage_preserves_allocations(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage,
     created_food_allocation,
     action,
@@ -157,13 +127,13 @@ async def test_reduce_food_storage_preserves_allocations(
     2. Direct consumption and disposal do not change existing allocations
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = UUID(created_food_storage["storage_id"])
     allocation_id = UUID(created_food_allocation["allocation_id"])
 
     response = await client.post(
         f"/households/{household_id}/food/storage/{storage_id}/{action}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = { "quantity": quantity }
     )
 
@@ -191,8 +161,8 @@ async def test_reduce_food_storage_preserves_allocations(
 async def test_reduce_food_storage_rejects_insufficient_quantity(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage,
     action
 ):
@@ -202,7 +172,7 @@ async def test_reduce_food_storage_rejects_insufficient_quantity(
     2. Rejection changes neither storage nor history
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = UUID(created_food_storage["storage_id"])
 
     storage_before = await db_connection.fetchrow(
@@ -217,7 +187,7 @@ async def test_reduce_food_storage_rejects_insufficient_quantity(
 
     response = await client.post(
         f"/households/{household_id}/food/storage/{storage_id}/{action}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = { "quantity": "500.26" }
     )
 
@@ -242,8 +212,8 @@ async def test_reduce_food_storage_rejects_insufficient_quantity(
 async def test_reduce_food_storage_rejects_closed_storage(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage,
     action,
     storage_status
@@ -254,7 +224,7 @@ async def test_reduce_food_storage_rejects_closed_storage(
     2. Rejection preserves the final status and adds no history
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = UUID(created_food_storage["storage_id"])
 
     await db_connection.execute(
@@ -269,7 +239,7 @@ async def test_reduce_food_storage_rejects_closed_storage(
 
     response = await client.post(
         f"/households/{household_id}/food/storage/{storage_id}/{action}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = { "quantity": "0.01" }
     )
 
@@ -292,31 +262,27 @@ async def test_reduce_food_storage_rejects_closed_storage(
     assert history_count == 1
     
 @pytest.mark.parametrize("action", ["consume", "discard"])
-@pytest.mark.parametrize("quantity", ["0", "-1", "0.001", "NaN", None])
 async def test_reduce_food_storage_rejects_invalid_quantity(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage,
-    action,
-    quantity
+    action
 ):
     """
     Test
-    1. Invalid quantities return a field-specific validation error
+    1. Zero quantity returns a field-specific HTTP validation error
     2. Invalid requests do not change storage or add history
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = UUID(created_food_storage["storage_id"])
 
     response = await client.post(
         f"/households/{household_id}/food/storage/{storage_id}/{action}",
-        headers = {
-            "Authorization": f"Bearer {authenticated_user['token']}"
-        },
-        json = { "quantity": quantity }
+        headers = authenticated_user.headers,
+        json = { "quantity": "0" }
     )
 
     assert response.status_code == 422

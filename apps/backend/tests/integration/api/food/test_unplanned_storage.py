@@ -3,6 +3,9 @@ from uuid import UUID
 
 import pytest
 
+from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
+
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
 
@@ -23,8 +26,8 @@ pytestmark = pytest.mark.anyio
 async def test_get_unplanned_food_storage(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_meal,
     created_food_storage,
     current_quantity,
@@ -40,7 +43,7 @@ async def test_get_unplanned_food_storage(
     4. Listed storage includes quantity and food state information
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = UUID(created_food_storage["storage_id"])
 
     if Decimal(allocated_quantity) > 0:
@@ -48,7 +51,7 @@ async def test_get_unplanned_food_storage(
         response = await client.post(
             f"/households/{household_id}"
             f"/meals/{created_meal['meal_id']}/allocations",
-            headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+            headers = authenticated_user.headers,
             json = {
                 "storage_id": str(storage_id),
                 "allocated_quantity": allocated_quantity
@@ -70,7 +73,7 @@ async def test_get_unplanned_food_storage(
 
     response = await client.get(
         f"/households/{household_id}/food/storage/unplanned",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200
@@ -99,10 +102,44 @@ async def test_get_unplanned_food_storage(
 
         assert body == []
         
+@pytest.mark.parametrize("membership_status", [None, "INACTIVE"])
+async def test_read_unplanned_food_storage_requires_active_membership(
+    client,
+    db_connection,
+    created_household: HouseholdResponse,
+    another_user: AuthenticatedUser,
+    membership_status
+):
+    """
+    Test
+    1. Non-members and inactive members cannot read unplanned food storage.
+    """
+
+    household_id = created_household.household_id
+
+    if membership_status is not None:
+        await db_connection.execute(
+            """
+            INSERT INTO household_memberships (household_id, user_id, role, status)
+            VALUES ($1, $2, 'MEMBER', $3)
+            """,
+            household_id,
+            another_user.user_id,
+            membership_status
+        )
+
+    response = await client.get(
+        f"/households/{household_id}/food/storage/unplanned",
+        headers = another_user.headers
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Active household membership required"
+
 async def test_unplanned_food_storage_excludes_other_households(
     client,
-    another_user,
-    another_household,
+    another_user: AuthenticatedUser,
+    another_household: HouseholdResponse,
     created_food_storage
 ):
     """
@@ -112,9 +149,9 @@ async def test_unplanned_food_storage_excludes_other_households(
     """
 
     response = await client.get(
-        f"/households/{another_household['household_id']}"
+        f"/households/{another_household.household_id}"
         f"/food/storage/unplanned",
-        headers = { "Authorization": f"Bearer {another_user['token']}" }
+        headers = another_user.headers
     )
 
     assert response.status_code == 200

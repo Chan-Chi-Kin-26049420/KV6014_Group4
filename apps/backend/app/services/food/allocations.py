@@ -1,7 +1,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from asyncpg import Connection, Record
+from asyncpg import Record
 from fastapi import HTTPException
 
 from app.repositories.food import (
@@ -9,32 +9,24 @@ from app.repositories.food import (
     storage as food_storage,
 )
 from app.repositories.meals import meals
-from app.services.households.permissions import require_active_membership
+from app.services.households.access import HouseholdAccess
 
 # Create
 
 async def create_food_allocation(
-    connection: Connection,
+    household: HouseholdAccess,
     *,
-    household_id: UUID,
-    user_id: UUID,
     meal_id: UUID,
     storage_id: UUID,
     allocated_quantity: Decimal
 ) -> Record:
 
     # Rollback if any not ok
-    async with connection.transaction():
-
-        await require_active_membership(
-            connection,
-            household_id = household_id,
-            user_id = user_id
-        )
+    async with household.connection.transaction():
 
         meal = await meals.get_meal_by_id(
-            connection,
-            household_id = household_id,
+            household.connection,
+            household_id = household.household_id,
             meal_id = meal_id
         )
         
@@ -53,8 +45,8 @@ async def create_food_allocation(
             )
 
         storage = await food_storage.get_food_storage_by_storage_id_for_update(
-            connection,
-            household_id = household_id,
+            household.connection,
+            household_id = household.household_id,
             storage_id = storage_id
         )
         
@@ -79,8 +71,8 @@ async def create_food_allocation(
             )
 
         updated_storage = await food_storage.increase_allocated_quantity(
-            connection,
-            household_id = household_id,
+            household.connection,
+            household_id = household.household_id,
             storage_id = storage_id,
             allocated_quantity = allocated_quantity
         )
@@ -92,8 +84,8 @@ async def create_food_allocation(
             )
 
         return await food_allocations.create_food_allocation(
-            connection,
-            household_id = household_id,
+            household.connection,
+            household_id = household.household_id,
             storage_id = storage_id,
             meal_id = meal_id,
             allocated_quantity = allocated_quantity
@@ -102,22 +94,14 @@ async def create_food_allocation(
 # Read
 
 async def get_active_food_allocations_by_meal_id(
-    connection: Connection,
+    household: HouseholdAccess,
     *,
-    household_id: UUID,
-    user_id: UUID,
     meal_id: UUID
 ) -> list[Record]:
 
-    await require_active_membership(
-        connection,
-        household_id = household_id,
-        user_id = user_id
-    )
-
     meal = await meals.get_meal_by_id(
-        connection,
-        household_id = household_id,
+        household.connection,
+        household_id = household.household_id,
         meal_id = meal_id
     )
 
@@ -128,7 +112,7 @@ async def get_active_food_allocations_by_meal_id(
         )
 
     return await food_allocations.get_active_food_allocations_by_meal_id(
-        connection,
-        household_id = household_id,
+        household.connection,
+        household_id = household.household_id,
         meal_id = meal_id
     )

@@ -1,12 +1,11 @@
-from typing import Annotated
-from uuid import UUID
-
-from asyncpg import Connection
 from fastapi import APIRouter, Depends, status
 
-from app.auth.backend import current_active_user
-from app.db.dependencies import get_connection
-from app.models.auth import User
+from app.api.dependencies import (
+    CurrentUser,
+    DatabaseConnection,
+    CurrentHouseholdOwner,
+    get_household_owner
+)
 from app.schemas.households.households import (
     HouseholdCreate,
     HouseholdResponse,
@@ -28,8 +27,8 @@ router = APIRouter(
 )
 async def create_household(
     data: HouseholdCreate,
-    connection: Annotated[Connection, Depends(get_connection)],
-    user: Annotated[User, Depends(current_active_user)]
+    connection: DatabaseConnection,
+    user: CurrentUser
 ) -> HouseholdResponse:
 
     household = await household_service.create_household(
@@ -44,20 +43,17 @@ async def create_household(
 
 @router.patch(
     "/{household_id}",
-    response_model = HouseholdResponse
+    response_model = HouseholdResponse,
+    dependencies = [Depends(get_household_owner)]
 )
 async def update_household_display_name(
-    household_id: UUID,
-    data: HouseholdUpdate,
-    connection: Annotated[Connection, Depends(get_connection)],
-    user: Annotated[User, Depends(current_active_user)]
+    household: CurrentHouseholdOwner,
+    data: HouseholdUpdate
 ) -> HouseholdResponse:
 
-    household = await household_service.update_household_display_name(
-        connection,
-        household_id = household_id,
-        user_id = user.user_id,
+    record = await household_service.update_household_display_name(
+        household,
         display_name = data.display_name
     )
 
-    return HouseholdResponse.model_validate(dict(household))
+    return HouseholdResponse.model_validate(dict(record))

@@ -2,6 +2,9 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
+
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
 
@@ -10,8 +13,8 @@ pytestmark = pytest.mark.anyio
 async def test_create_recipe(
     client,
     db_connection,
-    authenticated_user,
-    created_household
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
 ):
     """
     Test
@@ -20,8 +23,8 @@ async def test_create_recipe(
     """
 
     response = await client.post(
-        f"/households/{created_household['household_id']}/recipes",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        f"/households/{created_household.household_id}/recipes",
+        headers = authenticated_user.headers,
         json = {
             "name": "Chicken rice",
             "instructions": "Cook the chicken and serve with rice.",
@@ -38,111 +41,18 @@ async def test_create_recipe(
     )
 
     assert record is not None
-    assert record["household_id"] == UUID(created_household["household_id"])
+    assert record["household_id"] == created_household.household_id
     assert record["name"] == "Chicken rice"
     assert record["instructions"] == "Cook the chicken and serve with rice."
     assert record["servings"] == 2
     assert record["source_type"] == "USER"
 
-@pytest.mark.parametrize("membership_status", [None, "INACTIVE"])
-async def test_create_recipe_without_active_membership(
-    client,
-    db_connection,
-    created_household,
-    another_user,
-    membership_status
-):
-    """
-    Test
-    1. Non-members and inactive members cannot create recipes
-    2. Rejected requests do not insert recipes
-    """
-
-    household_id = UUID(created_household["household_id"])
-
-    if membership_status is not None:
-
-        await db_connection.execute(
-            """
-            INSERT INTO household_memberships (household_id, user_id, role, status)
-            VALUES ($1, $2, 'MEMBER', $3)
-            """,
-            household_id,
-            another_user["user_id"],
-            membership_status
-        )
-
-    count_before = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM recipes"
-    )
-
-    response = await client.post(
-        f"/households/{household_id}/recipes",
-        headers = { "Authorization": f"Bearer {another_user['token']}" },
-        json = {
-            "name": "Chicken rice",
-            "instructions": "Cook the chicken and serve with rice.",
-            "servings": 2,
-            "source_type": "USER"
-        }
-    )
-
-    assert response.status_code == 403
-    assert response.json()["detail"] == "Active household membership required"
-
-    count_after = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM recipes"
-    )
-
-    assert count_after == count_before
-
-@pytest.mark.parametrize("token", [None, "invalid-token"])
-async def test_create_recipe_requires_authentication(
-    client,
-    db_connection,
-    created_household,
-    token
-):
-    """
-    Test
-    1. Missing and invalid tokens cannot create recipes
-    2. Rejected requests do not insert recipes
-    """
-
-    headers = {}
-
-    if token is not None:
-        headers["Authorization"] = f"Bearer {token}"
-
-    count_before = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM recipes"
-    )
-
-    response = await client.post(
-        f"/households/{created_household['household_id']}/recipes",
-        headers = headers,
-        json = {
-            "name": "Chicken rice",
-            "instructions": "Cook the chicken and serve with rice.",
-            "servings": 2,
-            "source_type": "USER"
-        }
-    )
-
-    assert response.status_code == 401
-
-    count_after = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM recipes"
-    )
-
-    assert count_after == count_before
-
 # Read
 
 async def test_get_recipes_by_household_id(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_recipe,
     another_household_recipe
 ):
@@ -153,17 +63,25 @@ async def test_get_recipes_by_household_id(
     """
 
     response = await client.get(
-        f"/households/{created_household['household_id']}/recipes",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        f"/households/{created_household.household_id}/recipes",
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200
-    assert response.json() == [created_recipe]
+
+    assert response.json() == [{
+        **created_recipe,
+        "household_id": str(created_household.household_id),
+        "name": "Chicken rice",
+        "instructions": "Cook the chicken and serve with rice.",
+        "servings": 2,
+        "source_type": "USER"
+    }]
 
 async def test_get_recipe_by_id(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_recipe
 ):
     """
@@ -172,19 +90,29 @@ async def test_get_recipe_by_id(
     """
 
     response = await client.get(
-        f"/households/{created_household['household_id']}"
+        f"/households/{created_household.household_id}"
         f"/recipes/{created_recipe['recipe_id']}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200
-    assert response.json() == created_recipe
+
+    body = response.json()
+
+    assert body["recipe_id"] == created_recipe["recipe_id"]
+    assert body["household_id"] == str(created_household.household_id)
+    assert body["name"] == "Chicken rice"
+    assert body["instructions"] == "Cook the chicken and serve with rice."
+    assert body["servings"] == 2
+    assert body["source_type"] == "USER"
+    assert body["created_at"] == created_recipe["created_at"]
+    assert body["updated_at"] == created_recipe["updated_at"]
 
 @pytest.mark.parametrize("recipe_case", ["missing", "another_household"])
 async def test_get_recipe_not_found(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     another_household_recipe,
     recipe_case
 ):
@@ -200,8 +128,8 @@ async def test_get_recipe_not_found(
         recipe_id = another_household_recipe["recipe_id"]
 
     response = await client.get(
-        f"/households/{created_household['household_id']}/recipes/{recipe_id}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        f"/households/{created_household.household_id}/recipes/{recipe_id}",
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 404

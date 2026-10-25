@@ -2,6 +2,9 @@ from decimal import Decimal
 
 import pytest
 
+from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
+
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
 
@@ -17,8 +20,8 @@ pytestmark = pytest.mark.anyio
 )
 async def test_get_food_storage_availability(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_meal,
     created_food_storage,
     allocated_quantity,
@@ -30,7 +33,7 @@ async def test_get_food_storage_availability(
     2. Actual stock quantity remains unchanged
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = created_food_storage["storage_id"]
 
     if Decimal(allocated_quantity) > 0:
@@ -38,7 +41,7 @@ async def test_get_food_storage_availability(
         response = await client.post(
             f"/households/{household_id}"
             f"/meals/{created_meal['meal_id']}/allocations",
-            headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+            headers = authenticated_user.headers,
             json = {
                 "storage_id": storage_id,
                 "allocated_quantity": allocated_quantity
@@ -49,7 +52,7 @@ async def test_get_food_storage_availability(
 
     response = await client.get(
         f"/households/{household_id}/food/storage/{storage_id}/availability",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200

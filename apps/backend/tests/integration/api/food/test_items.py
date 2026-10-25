@@ -3,6 +3,8 @@ from uuid import UUID
 import pytest
 
 from app.repositories.food import items as food_items
+from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
@@ -12,8 +14,8 @@ pytestmark = pytest.mark.anyio
 async def test_create_food_item(
     client,
     db_connection,
-    authenticated_user,
-    created_household
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
 ):
     """
     Test
@@ -21,7 +23,7 @@ async def test_create_food_item(
     2. The food item belongs to the household specified
     """
 
-    household_id = UUID(created_household["household_id"])
+    household_id = created_household.household_id
 
     data = {
         "name": "Custom rice",
@@ -30,8 +32,8 @@ async def test_create_food_item(
     }
 
     response = await client.post(
-        f"/households/{created_household['household_id']}/food/items",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        f"/households/{created_household.household_id}/food/items",
+        headers = authenticated_user.headers,
         json = data
     )
 
@@ -57,8 +59,8 @@ async def test_create_food_item(
 async def test_create_food_item_without_active_membership(
     client,
     db_connection,
-    created_household,
-    another_user,
+    created_household: HouseholdResponse,
+    another_user: AuthenticatedUser,
     membership_status
 ):
     """
@@ -67,7 +69,7 @@ async def test_create_food_item_without_active_membership(
     2. Rejected requests do not add visible food items
     """
 
-    household_id = UUID(created_household["household_id"])
+    household_id = created_household.household_id
 
     # For non-members, do not create a membership
     if membership_status is not None:
@@ -78,7 +80,7 @@ async def test_create_food_item_without_active_membership(
             VALUES ($1, $2, 'MEMBER', $3)
             """,
             household_id,
-            another_user["user_id"],
+            another_user.user_id,
             membership_status
         )
 
@@ -89,7 +91,7 @@ async def test_create_food_item_without_active_membership(
 
     response = await client.post(
         f"/households/{household_id}/food/items",
-        headers = { "Authorization": f"Bearer {another_user['token']}" },
+        headers = another_user.headers,
         json = {
             "name": "Unauthorized food",
             "category": None,
@@ -122,8 +124,8 @@ async def test_create_food_item_without_active_membership(
 async def test_food_items_exclude_other_households(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_item,
     another_household_food_item
 ):
@@ -145,8 +147,8 @@ async def test_food_items_exclude_other_households(
     )
 
     response = await client.get(
-        f"/households/{created_household['household_id']}/food/items",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        f"/households/{created_household.household_id}/food/items",
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200, response.text

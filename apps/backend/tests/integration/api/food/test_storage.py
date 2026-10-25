@@ -4,20 +4,28 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.repositories.food import items as food_items
+from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
 
 # Create
 
-@pytest.mark.parametrize("item_scope", ["household", "common"])
-@pytest.mark.parametrize("actor", ["owner", "member"])
+@pytest.mark.parametrize(
+    "item_scope, actor",
+    [
+        ("household", "owner"),
+        ("household", "member"),
+        ("common", "owner")
+    ]
+)
 async def test_create_food_storage(
     client,
     db_connection,
-    authenticated_user,
-    another_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    another_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     storage_data,
     item_scope,
     actor
@@ -29,7 +37,7 @@ async def test_create_food_storage(
     3. The database contains the supplied information
     """
 
-    household_id = UUID(created_household["household_id"])
+    household_id = created_household.household_id
     user = authenticated_user
 
     # Prepare another active member when testing member access
@@ -41,12 +49,12 @@ async def test_create_food_storage(
             VALUES ($1, $2, 'MEMBER', 'ACTIVE')
             """,
             household_id,
-            another_user["user_id"]
+            another_user.user_id
         )
 
         user = another_user
 
-    headers = { "Authorization": f"Bearer {user['token']}" }
+    headers = user.headers
     data = storage_data.copy()
 
     # Use a common food item when testing the common catalogue
@@ -64,7 +72,7 @@ async def test_create_food_storage(
         data["fooditem_id"] = str(common_food_item["fooditem_id"])
 
     response = await client.post(
-        f"/households/{created_household['household_id']}/food/storage",
+        f"/households/{created_household.household_id}/food/storage",
         headers = headers,
         json = data
     )
@@ -90,59 +98,12 @@ async def test_create_food_storage(
     assert record["is_leftover"] == data["is_leftover"]
     assert record["storage_location"] == data["storage_location"]
 
-@pytest.mark.parametrize("membership_status", [None, "INACTIVE"])
-async def test_create_food_storage_without_active_membership(
-    client,
-    db_connection,
-    created_household,
-    another_user,
-    storage_data,
-    membership_status
-):
-    """
-    Test
-    1. Non-members and inactive members cannot create household food storage
-    2. Rejected requests do not create storage records
-    """
-
-    household_id = UUID(created_household["household_id"])
-
-    # For non-members, do not create a membership
-    if membership_status is not None:
-
-        await db_connection.execute(
-            """
-            INSERT INTO household_memberships (household_id, user_id, role, status)
-            VALUES ($1, $2, 'MEMBER', $3)
-            """,
-            household_id,
-            another_user["user_id"],
-            membership_status
-        )
-
-    count_before = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM food_storage"
-    )
-
-    response = await client.post(
-        f"/households/{household_id}/food/storage",
-        headers = { "Authorization": f"Bearer {another_user['token']}" },
-        json = storage_data
-    )
-
-    assert response.status_code == 403, response.text
-    assert response.json()["detail"] == "Active household membership required"
-
-    assert await db_connection.fetchval(
-        "SELECT COUNT(*) FROM food_storage"
-    ) == count_before
-
 @pytest.mark.parametrize("item_case", ["missing", "another_household"])
 async def test_create_storage_rejects_unavailable_food_item(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     storage_data,
     another_household_food_item,
     item_case
@@ -167,8 +128,8 @@ async def test_create_storage_rejects_unavailable_food_item(
     data["fooditem_id"] = fooditem_id
 
     response = await client.post(
-        f"/households/{created_household['household_id']}/food/storage",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        f"/households/{created_household.household_id}/food/storage",
+        headers = authenticated_user.headers,
         json = data
     )
 
@@ -183,8 +144,8 @@ async def test_create_storage_rejects_unavailable_food_item(
 
 async def test_get_food_storage_by_storage_id(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage
 ):
     """
@@ -193,21 +154,36 @@ async def test_get_food_storage_by_storage_id(
     2. The response contains the correct storage information
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = created_food_storage["storage_id"]
 
     response = await client.get(
         f"/households/{household_id}/food/storage/{storage_id}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200, response.text
-    assert response.json() == created_food_storage
+
+    body = response.json()
+
+    assert body["storage_id"] == storage_id
+    assert body["household_id"] == household_id
+    assert body["fooditem_id"] == created_food_storage["fooditem_id"]
+    assert Decimal(body["current_quantity"]) == Decimal("500.25")
+    assert Decimal(body["allocated_quantity"]) == Decimal("0.00")
+    assert body["unit"] == "g"
+    assert body["is_opened"] is True
+    assert body["food_state"] == "RAW"
+    assert body["is_leftover"] is False
+    assert body["storage_location"] == "Fridge"
+    assert body["status"] == "AVAILABLE"
+    assert body["created_at"] == created_food_storage["created_at"]
+    assert body["updated_at"] == created_food_storage["updated_at"]
 
 async def test_get_available_food_storage_by_household_id(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage
 ):
     """
@@ -216,22 +192,34 @@ async def test_get_available_food_storage_by_household_id(
     2. The list contains the newly created storage record
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
 
     response = await client.get(
         f"/households/{household_id}/food/storage",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200, response.text
-    assert response.json() == [created_food_storage]
+
+    assert response.json() == [{
+        **created_food_storage,
+        "household_id": household_id,
+        "current_quantity": "500.25",
+        "allocated_quantity": "0.00",
+        "unit": "g",
+        "is_opened": True,
+        "food_state": "RAW",
+        "is_leftover": False,
+        "storage_location": "Fridge",
+        "status": "AVAILABLE"
+    }]
 
 async def test_food_storage_is_scoped_to_the_requested_household(
     client,
     db_connection,
-    authenticated_user,
+    authenticated_user: AuthenticatedUser,
     created_food_storage,
-    another_household
+    another_household: HouseholdResponse
 ):
     """
     Test
@@ -240,7 +228,7 @@ async def test_food_storage_is_scoped_to_the_requested_household(
     3. A storage ID cannot be retrieved through another household's URL
     """
 
-    another_household_id = UUID(another_household["household_id"])
+    another_household_id = another_household.household_id
     storage_id = created_food_storage["storage_id"]
 
     # Give the same user active membership in another household
@@ -250,12 +238,12 @@ async def test_food_storage_is_scoped_to_the_requested_household(
         VALUES ($1, $2, 'MEMBER', 'ACTIVE')
         """,
         another_household_id,
-        authenticated_user["user_id"]
+        authenticated_user.user_id
     )
 
     response = await client.get(
         f"/households/{another_household_id}/food/storage",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200, response.text
@@ -263,7 +251,7 @@ async def test_food_storage_is_scoped_to_the_requested_household(
 
     response = await client.get(
         f"/households/{another_household_id}/food/storage/{storage_id}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 404, response.text
@@ -271,8 +259,8 @@ async def test_food_storage_is_scoped_to_the_requested_household(
 
 async def test_get_food_storage_not_found(
     client,
-    authenticated_user,
-    created_household
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
 ):
     """
     Test
@@ -280,8 +268,8 @@ async def test_get_food_storage_not_found(
     """
 
     response = await client.get(
-        f"/households/{created_household['household_id']}/food/storage/{uuid4()}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        f"/households/{created_household.household_id}/food/storage/{uuid4()}",
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 404, response.text
@@ -303,8 +291,8 @@ async def test_get_food_storage_not_found(
 async def test_update_food_storage_selected_field(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage,
     created_food_allocation,
     field,
@@ -321,9 +309,9 @@ async def test_update_food_storage_selected_field(
     storage_id = UUID(created_food_storage["storage_id"])
 
     response = await client.patch(
-        f"/households/{created_household['household_id']}"
+        f"/households/{created_household.household_id}"
         f"/food/storage/{storage_id}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = { field: value }
     )
 
@@ -353,11 +341,50 @@ async def test_update_food_storage_selected_field(
     for name, expected_value in expected.items():
         assert record[name] == expected_value
 
-    assert record["household_id"] == UUID(created_household["household_id"])
+    assert record["household_id"] == created_household.household_id
     assert record["fooditem_id"] == UUID(created_food_storage["fooditem_id"])
     assert record["unit"] == "g"
     assert record["allocated_quantity"] == Decimal("200.00")
     assert record["status"] == "AVAILABLE"
+
+async def test_active_member_can_update_food_storage(
+    client,
+    db_connection,
+    another_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_food_storage
+):
+    """
+    Test
+    1. An active household member can update shared food storage
+    """
+
+    household_id = created_household.household_id
+    storage_id = UUID(created_food_storage["storage_id"])
+
+    await db_connection.execute(
+        """
+        INSERT INTO household_memberships (household_id, user_id, role, status)
+            VALUES ($1, $2, 'MEMBER', 'ACTIVE')
+        """,
+        household_id,
+        another_user.user_id
+    )
+
+    response = await client.patch(
+        f"/households/{household_id}/food/storage/{storage_id}",
+        headers = another_user.headers,
+        json = { "storage_location": "Freezer" }
+    )
+
+    assert response.status_code == 200
+
+    location = await db_connection.fetchval(
+        "SELECT storage_location FROM food_storage WHERE storage_id = $1",
+        storage_id
+    )
+
+    assert location == "Freezer"
 
 @pytest.mark.parametrize(
     "quantity, remaining_quantity",
@@ -369,8 +396,8 @@ async def test_update_food_storage_selected_field(
 async def test_update_food_storage_below_allocated_quantity(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage,
     created_food_allocation,
     quantity,
@@ -384,12 +411,12 @@ async def test_update_food_storage_below_allocated_quantity(
     4. Zero stock does not automatically change the storage status
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = UUID(created_food_storage["storage_id"])
 
     response = await client.patch(
         f"/households/{household_id}/food/storage/{storage_id}",
-        headers = {"Authorization": f"Bearer {authenticated_user['token']}"},
+        headers = authenticated_user.headers,
         json = { "current_quantity": quantity }
     )
 
@@ -414,57 +441,18 @@ async def test_update_food_storage_below_allocated_quantity(
 
     response = await client.get(
         f"/households/{household_id}/food/storage/{storage_id}/availability",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200
     assert Decimal(response.json()["remaining_quantity"]) == Decimal(remaining_quantity)
 
-async def test_active_member_can_update_food_storage(
-    client,
-    db_connection,
-    another_user,
-    created_household,
-    created_food_storage
-):
-    """
-    Test
-    1. An active household member can update shared food storage
-    """
-
-    household_id = UUID(created_household["household_id"])
-    storage_id = UUID(created_food_storage["storage_id"])
-
-    await db_connection.execute(
-        """
-        INSERT INTO household_memberships (household_id, user_id, role, status)
-            VALUES ($1, $2, 'MEMBER', 'ACTIVE')
-        """,
-        household_id,
-        another_user["user_id"]
-    )
-
-    response = await client.patch(
-        f"/households/{household_id}/food/storage/{storage_id}",
-        headers = { "Authorization": f"Bearer {another_user['token']}" },
-        json = { "storage_location": "Freezer" }
-    )
-
-    assert response.status_code == 200
-
-    location = await db_connection.fetchval(
-        "SELECT storage_location FROM food_storage WHERE storage_id = $1",
-        storage_id
-    )
-
-    assert location == "Freezer"
-
 @pytest.mark.parametrize("storage_status", ["CONSUMED", "DISCARDED"])
 async def test_update_food_storage_requires_available_status(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage,
     storage_status
 ):
@@ -492,9 +480,9 @@ async def test_update_food_storage_requires_available_status(
     )
 
     response = await client.patch(
-        f"/households/{created_household['household_id']}"
+        f"/households/{created_household.household_id}"
         f"/food/storage/{storage_id}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        headers = authenticated_user.headers,
         json = { "storage_location": "Freezer" }
     )
 
@@ -512,8 +500,8 @@ async def test_update_food_storage_requires_available_status(
 async def test_update_food_storage_not_found(
     client,
     db_connection,
-    another_user,
-    another_household,
+    another_user: AuthenticatedUser,
+    another_household: HouseholdResponse,
     created_food_storage,
     storage_case
 ):
@@ -536,9 +524,9 @@ async def test_update_food_storage_not_found(
     )
 
     response = await client.patch(
-        f"/households/{another_household['household_id']}"
+        f"/households/{another_household.household_id}"
         f"/food/storage/{requested_storage_id}",
-        headers = { "Authorization": f"Bearer {another_user['token']}" },
+        headers = another_user.headers,
         json = { "storage_location": "Freezer" }
     )
 

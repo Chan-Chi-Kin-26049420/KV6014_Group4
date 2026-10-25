@@ -2,7 +2,7 @@ from decimal import Decimal
 from uuid import UUID
 from typing import Any
 
-from asyncpg import Connection, Record
+from asyncpg import Record
 from fastapi import HTTPException
 
 from app.repositories.food import (
@@ -10,15 +10,13 @@ from app.repositories.food import (
     items as food_items,
     storage as food_storage,
 )
-from app.services.households.permissions import require_active_membership
+from app.services.households.access import HouseholdAccess
 
 # Create
 
 async def create_food_storage(
-    connection: Connection,
+    household: HouseholdAccess,
     *,
-    household_id: UUID,
-    user_id: UUID,
     fooditem_id: UUID,
     current_quantity: Decimal,
     unit: str,
@@ -28,16 +26,10 @@ async def create_food_storage(
     storage_location: str | None = None
 ) -> Record:
 
-    async with connection.transaction():
-
-        await require_active_membership(
-            connection,
-            household_id = household_id,
-            user_id = user_id
-        )
+    async with household.connection.transaction():
 
         food_item = await food_items.get_food_item_by_id(
-            connection,
+            household.connection,
             fooditem_id
         )
 
@@ -50,15 +42,15 @@ async def create_food_storage(
         scope_household_id = food_item["scope_household_id"]
 
         # Check if the food item is visible to the household
-        if scope_household_id is not None and scope_household_id != household_id:
+        if scope_household_id is not None and scope_household_id != household.household_id:
             raise HTTPException(
                 status_code = 404,
                 detail = "Food item not found"
             )
 
         record = await food_storage.create_food_storage(
-            connection,
-            household_id = household_id,
+            household.connection,
+            household_id = household.household_id,
             fooditem_id = fooditem_id,
             current_quantity = current_quantity,
             unit = unit,
@@ -69,13 +61,13 @@ async def create_food_storage(
         )
 
         await food_history.create_food_history(
-            connection,
-            household_id = household_id,
+            household.connection,
+            household_id = household.household_id,
             storage_id = record["storage_id"],
             event_type = "CREATED",
             change_type = "CURRENT_QUANTITY",
             change_value = str(record["current_quantity"]),
-            user_id = user_id
+            user_id = household.user_id
         )
 
         return record
@@ -83,24 +75,14 @@ async def create_food_storage(
 # Read
 
 async def get_food_storage_by_storage_id(
-    connection: Connection,
+    household: HouseholdAccess,
     *,
-    household_id: UUID,
-    user_id: UUID,
     storage_id: UUID
 ) -> Record:
 
-    """Read storage by its unique storage ID within the supplied household."""
-
-    await require_active_membership(
-        connection,
-        household_id = household_id,
-        user_id = user_id
-    )
-
     record = await food_storage.get_food_storage_by_storage_id(
-        connection,
-        household_id = household_id,
+        household.connection,
+        household_id = household.household_id,
         storage_id = storage_id
     )
 
@@ -113,42 +95,23 @@ async def get_food_storage_by_storage_id(
     return record
 
 async def get_available_food_storage_by_household_id(
-    connection: Connection,
-    *,
-    household_id: UUID,
-    user_id: UUID
+    household: HouseholdAccess,
 ) -> list[Record]:
 
-    await require_active_membership(
-        connection,
-        household_id = household_id,
-        user_id = user_id
-    )
-
     return await food_storage.get_available_food_storage_by_household_id(
-        connection,
-        household_id
+        household.connection,
+        household.household_id
     )
 
 async def get_food_storage_availability_by_storage_id(
-    connection: Connection,
+    household: HouseholdAccess,
     *,
-    household_id: UUID,
-    user_id: UUID,
     storage_id: UUID
 ) -> Record:
 
-    """Read stock availability by storage ID within the supplied household."""
-
-    await require_active_membership(
-        connection,
-        household_id = household_id,
-        user_id = user_id
-    )
-
     record = await food_storage.get_food_storage_availability_by_storage_id(
-        connection,
-        household_id = household_id,
+        household.connection,
+        household_id = household.household_id,
         storage_id = storage_id
     )
 
@@ -167,45 +130,28 @@ async def get_food_storage_availability_by_storage_id(
     return record
 
 async def get_unplanned_food_storage_by_household_id(
-    connection: Connection,
-    *,
-    household_id: UUID,
-    user_id: UUID
+    household: HouseholdAccess,
 ) -> list[Record]:
 
-    await require_active_membership(
-        connection,
-        household_id = household_id,
-        user_id = user_id
-    )
-
     return await food_storage.get_unplanned_food_storage_by_household_id(
-        connection,
-        household_id
+        household.connection,
+        household.household_id
     )
 
 # Update
 
 async def update_food_storage(
-    connection: Connection,
+    household: HouseholdAccess,
     *,
-    household_id: UUID,
-    user_id: UUID,
     storage_id: UUID,
     changes: dict[str, Any]
 ) -> Record:
 
-    async with connection.transaction():
-
-        await require_active_membership(
-            connection,
-            household_id = household_id,
-            user_id = user_id
-        )
+    async with household.connection.transaction():
 
         storage = await food_storage.get_food_storage_by_storage_id_for_update(
-            connection,
-            household_id = household_id,
+            household.connection,
+            household_id = household.household_id,
             storage_id = storage_id
         )
 
@@ -222,8 +168,8 @@ async def update_food_storage(
             )
 
         record = await food_storage.update_food_storage(
-            connection,
-            household_id = household_id,
+            household.connection,
+            household_id = household.household_id,
             storage_id = storage_id,
             current_quantity = changes.get("current_quantity", storage["current_quantity"]),
             is_opened = changes.get("is_opened", storage["is_opened"]),
@@ -262,22 +208,20 @@ async def update_food_storage(
                 change_value = str(updated_value)
 
             await food_history.create_food_history(
-                connection,
-                household_id = household_id,
+                household.connection,
+                household_id = household.household_id,
                 storage_id = storage_id,
                 event_type = "UPDATED",
                 change_type = field.upper(),
                 change_value = change_value,
-                user_id = user_id
+                user_id = household.user_id
             )
 
         return record
 
 async def decrease_food_storage_quantity(
-    connection: Connection,
+    household: HouseholdAccess,
     *,
-    household_id: UUID,
-    user_id: UUID,
     storage_id: UUID,
     quantity: Decimal,
     event_type: str
@@ -289,17 +233,11 @@ async def decrease_food_storage_quantity(
             detail = "Unsupported food quantity reduction event"
         )
 
-    async with connection.transaction():
-
-        await require_active_membership(
-            connection,
-            household_id = household_id,
-            user_id = user_id
-        )
+    async with household.connection.transaction():
 
         storage = await food_storage.get_food_storage_by_storage_id_for_update(
-            connection,
-            household_id = household_id,
+            household.connection,
+            household_id = household.household_id,
             storage_id = storage_id
         )
 
@@ -333,8 +271,8 @@ async def decrease_food_storage_quantity(
         storage_status = event_type if current_quantity == 0 else "AVAILABLE"
 
         record = await food_storage.update_food_storage_quantity_and_status(
-            connection,
-            household_id = household_id,
+            household.connection,
+            household_id = household.household_id,
             storage_id = storage_id,
             current_quantity = current_quantity,
             status = storage_status
@@ -347,24 +285,24 @@ async def decrease_food_storage_quantity(
             )
 
         await food_history.create_food_history(
-            connection,
-            household_id = household_id,
+            household.connection,
+            household_id = household.household_id,
             storage_id = storage_id,
             event_type = event_type,
             change_type = "CURRENT_QUANTITY",
             change_value = str(-quantity),
-            user_id = user_id
+            user_id = household.user_id
         )
 
         if storage_status != storage["status"]:
             await food_history.create_food_history(
-                connection,
-                household_id = household_id,
+                household.connection,
+                household_id = household.household_id,
                 storage_id = storage_id,
                 event_type = event_type,
                 change_type = "STATUS",
                 change_value = storage_status,
-                user_id = user_id
+                user_id = household.user_id
             )
 
         return record

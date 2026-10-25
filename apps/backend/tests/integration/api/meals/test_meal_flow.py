@@ -3,6 +3,9 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
+
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
 
@@ -12,8 +15,8 @@ pytestmark = pytest.mark.anyio
 async def test_create_meal(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_recipe,
     include_recipe
 ):
@@ -39,8 +42,8 @@ async def test_create_meal(
         data["recipe_id"] = str(recipe_id)
 
     response = await client.post(
-        f"/households/{created_household['household_id']}/meals",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        f"/households/{created_household.household_id}/meals",
+        headers = authenticated_user.headers,
         json = data
     )
 
@@ -52,7 +55,7 @@ async def test_create_meal(
     )
 
     assert record is not None
-    assert record["household_id"] == UUID(created_household["household_id"])
+    assert record["household_id"] == created_household.household_id
     assert record["recipe_id"] == recipe_id
     assert record["meal_date"] == date(2026, 10, 21)
     assert record["meal_type"] == "DINNER"
@@ -64,8 +67,8 @@ async def test_create_meal(
 async def test_create_meal_rejects_unavailable_recipe(
     client,
     db_connection,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     another_household_recipe,
     recipe_case
 ):
@@ -85,8 +88,8 @@ async def test_create_meal_rejects_unavailable_recipe(
     )
 
     response = await client.post(
-        f"/households/{created_household['household_id']}/meals",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" },
+        f"/households/{created_household.household_id}/meals",
+        headers = authenticated_user.headers,
         json = {
             "meal_date": "2026-10-21",
             "meal_type": "DINNER",
@@ -104,102 +107,12 @@ async def test_create_meal_rejects_unavailable_recipe(
 
     assert count_after == count_before
 
-@pytest.mark.parametrize("membership_status", [None, "INACTIVE"])
-async def test_create_meal_requires_active_membership(
-    client,
-    db_connection,
-    created_household,
-    another_user,
-    membership_status
-):
-    """
-    Test
-    1. Non-members and inactive members cannot create meals
-    2. Rejected requests do not insert meals
-    """
-
-    household_id = UUID(created_household["household_id"])
-
-    if membership_status is not None:
-        await db_connection.execute(
-            """
-            INSERT INTO household_memberships (household_id, user_id, role, status)
-            VALUES ($1, $2, 'MEMBER', $3)
-            """,
-            household_id,
-            another_user["user_id"],
-            membership_status
-        )
-
-    count_before = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM meals"
-    )
-
-    response = await client.post(
-        f"/households/{household_id}/meals",
-        headers = { "Authorization": f"Bearer {another_user['token']}" },
-        json = {
-            "meal_date": "2026-10-21",
-            "meal_type": "DINNER",
-            "description": "Chicken rice"
-        }
-    )
-
-    assert response.status_code == 403
-    assert response.json()["detail"] == "Active household membership required"
-
-    count_after = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM meals"
-    )
-
-    assert count_after == count_before
-
-@pytest.mark.parametrize("token", [None, "invalid-token"])
-async def test_create_meal_requires_authentication(
-    client,
-    db_connection,
-    created_household,
-    token
-):
-    """
-    Test
-    1. Missing and invalid tokens cannot create meals
-    2. Rejected requests do not insert meals
-    """
-
-    headers = {}
-
-    if token is not None:
-        headers["Authorization"] = f"Bearer {token}"
-
-    count_before = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM meals"
-    )
-
-    response = await client.post(
-        f"/households/{created_household['household_id']}/meals",
-        headers = headers,
-        json = {
-            "meal_date": "2026-10-21",
-            "meal_type": "DINNER",
-            "description": "Chicken rice"
-        }
-    )
-
-    assert response.status_code == 401
-
-    count_after = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM meals"
-    )
-
-    assert count_after == count_before
-
 # Read
 
 async def test_get_meals_by_household_id(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_meal,
     another_household_meal
 ):
@@ -210,17 +123,27 @@ async def test_get_meals_by_household_id(
     """
 
     response = await client.get(
-        f"/households/{created_household['household_id']}/meals",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        f"/households/{created_household.household_id}/meals",
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200
-    assert response.json() == [created_meal]
+
+    assert response.json() == [{
+        **created_meal,
+        "household_id": str(created_household.household_id),
+        "recipe_id": None,
+        "meal_date": "2026-10-21",
+        "meal_type": "DINNER",
+        "description": "Chicken rice",
+        "remarks": None,
+        "status": "PLANNED"
+    }]
 
 async def test_get_meal_by_id(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_meal
 ):
     """
@@ -229,19 +152,31 @@ async def test_get_meal_by_id(
     """
 
     response = await client.get(
-        f"/households/{created_household['household_id']}"
+        f"/households/{created_household.household_id}"
         f"/meals/{created_meal['meal_id']}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 200
-    assert response.json() == created_meal
+
+    body = response.json()
+
+    assert body["meal_id"] == created_meal["meal_id"]
+    assert body["household_id"] == str(created_household.household_id)
+    assert body["recipe_id"] is None
+    assert body["meal_date"] == "2026-10-21"
+    assert body["meal_type"] == "DINNER"
+    assert body["description"] == "Chicken rice"
+    assert body["remarks"] is None
+    assert body["status"] == "PLANNED"
+    assert body["created_at"] == created_meal["created_at"]
+    assert body["updated_at"] == created_meal["updated_at"]
 
 @pytest.mark.parametrize("meal_case", ["missing", "another_household"])
 async def test_get_meal_not_found(
     client,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     another_household_meal,
     meal_case
 ):
@@ -257,8 +192,8 @@ async def test_get_meal_not_found(
         meal_id = another_household_meal["meal_id"]
 
     response = await client.get(
-        f"/households/{created_household['household_id']}/meals/{meal_id}",
-        headers = { "Authorization": f"Bearer {authenticated_user['token']}" }
+        f"/households/{created_household.household_id}/meals/{meal_id}",
+        headers = authenticated_user.headers
     )
 
     assert response.status_code == 404

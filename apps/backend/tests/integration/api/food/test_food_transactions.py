@@ -3,6 +3,8 @@ from uuid import UUID
 import pytest
 
 from app.repositories.food import history as food_history
+from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
@@ -14,8 +16,8 @@ async def test_reduce_food_storage_rolls_back_when_history_fails(
     client,
     db_connection,
     monkeypatch,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage,
     action
 ):
@@ -25,7 +27,7 @@ async def test_reduce_food_storage_rolls_back_when_history_fails(
     2. Quantity history already inserted in the transaction is also rolled back
     """
 
-    household_id = created_household["household_id"]
+    household_id = str(created_household.household_id)
     storage_id = UUID(created_food_storage["storage_id"])
 
     storage_before = await db_connection.fetchrow(
@@ -57,9 +59,7 @@ async def test_reduce_food_storage_rolls_back_when_history_fails(
 
         await client.post(
             f"/households/{household_id}/food/storage/{storage_id}/{action}",
-            headers = {
-                "Authorization": f"Bearer {authenticated_user['token']}"
-            },
+            headers = authenticated_user.headers,
             json = { "quantity": "500.25" }
         )
 
@@ -83,8 +83,8 @@ async def test_food_storage_write_rolls_back_when_history_fails(
     client,
     db_connection,
     monkeypatch,
-    authenticated_user,
-    created_household,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
     created_food_storage,
     operation
 ):
@@ -94,7 +94,7 @@ async def test_food_storage_write_rolls_back_when_history_fails(
     2. Existing storage and history remain unchanged
     """
 
-    household_id = UUID(created_household["household_id"])
+    household_id = created_household.household_id
     storage_id = created_food_storage["storage_id"]
 
     storage_before = await db_connection.fetch(
@@ -126,9 +126,7 @@ async def test_food_storage_write_rolls_back_when_history_fails(
         fail_history
     )
 
-    headers = {
-        "Authorization": f"Bearer {authenticated_user['token']}"
-    }
+    headers = authenticated_user.headers
 
     with pytest.raises(RuntimeError, match = "History write failed"):
 

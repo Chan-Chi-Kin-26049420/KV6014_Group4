@@ -1,19 +1,17 @@
 from datetime import date
 from uuid import UUID
 
-from asyncpg import Connection, Record
+from asyncpg import Record
 from fastapi import HTTPException
 
 from app.repositories.meals import meals, recipes
-from app.services.households.permissions import require_active_membership
+from app.services.households.access import HouseholdAccess
 
 # Create
 
 async def create_meal(
-    connection: Connection,
+    household: HouseholdAccess,
     *,
-    household_id: UUID,
-    user_id: UUID,
     meal_date: date,
     meal_type: str,
     description: str,
@@ -21,17 +19,11 @@ async def create_meal(
     remarks: str | None = None
 ) -> Record:
 
-    await require_active_membership(
-        connection,
-        household_id = household_id,
-        user_id = user_id
-    )
-
     if recipe_id is not None:
 
         recipe = await recipes.get_recipe_by_id(
-            connection,
-            household_id = household_id,
+            household.connection,
+            household_id = household.household_id,
             recipe_id = recipe_id
         )
 
@@ -42,8 +34,8 @@ async def create_meal(
             )
 
     return await meals.create_meal(
-        connection,
-        household_id = household_id,
+        household.connection,
+        household_id = household.household_id,
         meal_date = meal_date,
         meal_type = meal_type,
         description = description,
@@ -54,40 +46,23 @@ async def create_meal(
 # Read
 
 async def get_meals_by_household_id(
-    connection: Connection,
-    *,
-    household_id: UUID,
-    user_id: UUID
+    household: HouseholdAccess,
 ) -> list[Record]:
 
-    await require_active_membership(
-        connection,
-        household_id = household_id,
-        user_id = user_id
-    )
-
     return await meals.get_meals_by_household_id(
-        connection,
-        household_id
+        household.connection,
+        household.household_id
     )
 
 async def get_meal_by_id(
-    connection: Connection,
+    household: HouseholdAccess,
     *,
-    household_id: UUID,
-    user_id: UUID,
     meal_id: UUID
 ) -> Record:
 
-    await require_active_membership(
-        connection,
-        household_id = household_id,
-        user_id = user_id
-    )
-
     record = await meals.get_meal_by_id(
-        connection,
-        household_id = household_id,
+        household.connection,
+        household_id = household.household_id,
         meal_id = meal_id
     )
 

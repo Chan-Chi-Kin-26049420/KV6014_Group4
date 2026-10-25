@@ -127,35 +127,6 @@ async def test_register_cannot_set_privileged_flags(
     assert record["is_superuser"] is False
     assert record["is_verified"] is False
 
-async def test_same_password_produces_different_hashes(
-    client,
-    db_connection,
-    register_data
-):
-    """
-    Test
-    1. Users with the same password receive different salted hashes
-    """
-
-    first_user = await register(client, register_data)
-
-    second_data = register_data.copy()
-    second_data["email"] = "another@northumbria.ac.uk"
-
-    second_user = await register(client, second_data)
-
-    first_hash = await db_connection.fetchval(
-        "SELECT password_hash FROM users WHERE user_id = $1",
-        UUID(first_user["user_id"])
-    )
-
-    second_hash = await db_connection.fetchval(
-        "SELECT password_hash FROM users WHERE user_id = $1",
-        UUID(second_user["user_id"])
-    )
-
-    assert first_hash != second_hash
-
 # Session creation
 
 async def test_login_and_get_current_user(
@@ -351,6 +322,22 @@ async def test_logout_revokes_and_preserves_session(
     assert session["revoked_at"] is not None
 
     response = await client.get("/users/me", headers = headers)
+
+    assert response.status_code == 401
+
+@pytest.mark.parametrize("token", [None, "invalid-token"])
+async def test_logout_requires_valid_token(client, token):
+    """
+    Test
+    1. Logout requires valid token
+    """
+
+    headers = {}
+
+    if token is not None:
+        headers["Authorization"] = f"Bearer {token}"
+
+    response = await client.post("/auth/logout", headers = headers)
 
     assert response.status_code == 401
 

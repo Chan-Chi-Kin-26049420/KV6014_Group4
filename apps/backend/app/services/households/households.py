@@ -5,6 +5,8 @@ from fastapi import HTTPException
 from asyncpg import Connection, Record
 
 from app.repositories.households import households, memberships
+from app.services.households.access import HouseholdAccess
+from app.services.households.permissions import require_household_owner
 
 # Create
 
@@ -34,46 +36,16 @@ async def create_household(
 # Update
 
 async def update_household_display_name(
-    connection: Connection,
+    household: HouseholdAccess,
     *,
-    household_id: UUID,
-    user_id: UUID,
     display_name: str
 ) -> Record:
 
-    # Get household and check if user has permission to edit the display name
-
-    household = await households.get_household_by_id(
-        connection,
-        household_id
-    )
-
-    if household is None:
-        raise HTTPException(
-            status_code = 404,
-            detail = "Household not found"
-        )
-
-    membership = await memberships.get_membership(
-        connection,
-        household_id = household_id,
-        user_id = user_id
-    )
-
-    if (membership is None
-        or membership["status"] != "ACTIVE"
-        or membership["role"] != "OWNER"
-    ):
-        raise HTTPException(
-            status_code = 403,
-            detail = "Only active household owners can update the household"
-        )
-        
-    # Update household display name
+    require_household_owner(household)
 
     updated_household = await households.update_household_display_name(
-        connection,
-        household_id = household_id,
+        household.connection,
+        household_id = household.household_id,
         display_name = display_name
     )
 

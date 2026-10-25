@@ -12,7 +12,12 @@ from app.api.router import api_router
 from app.core.config import Settings
 from app.db.dependencies import get_connection
 from tests.integration.fixtures.users import authenticated_user, another_user
-from tests.integration.fixtures.households import created_household, another_household
+from tests.integration.fixtures.households import (
+    created_household,
+    another_household,
+    household_access,
+    concurrent_household_access,
+)
 from tests.integration.fixtures.food import (
     created_food_item,
     storage_data,

@@ -141,18 +141,14 @@ def test_user_update_invalid_email():
         for detail in error.value.errors()
     )
 
-@pytest.mark.parametrize(
-    "display_name",
-    ["   "]
-)
-def test_user_update_invalid_display_name(display_name):
+def test_user_update_invalid_display_name():
     """
     Test
     1. Invalid display names fail schema validation during updates
     """
 
     with pytest.raises(ValidationError) as error:
-        UserUpdate(display_name = display_name)
+        UserUpdate(display_name = "   ")
 
     assert any(
         detail["loc"] == ("display_name",)
