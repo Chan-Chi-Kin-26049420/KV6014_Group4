@@ -3,7 +3,7 @@ import { API_BASE_URL } from "../config.js";
 export let state = emptyState();
 export let route = { name: "login", params: {} };
 export const ui = {
-  mealFilter: "Breakfast", pantryFilter: "All", search: "", addTab: "name",
+  mealFilter: "Breakfast", inventoryFilter: "All", search: "", addTab: "name",
   selectedMealType: "LUNCH", loading: false, snackOpen: false, busy: false
 };
 
@@ -20,7 +20,7 @@ export function clearSession() {
   state = emptyState();
   ui.loading = false;
   ui.search = "";
-  ui.pantryFilter = "All";
+  ui.inventoryFilter = "All";
 }
 
 export function setToken(token) {

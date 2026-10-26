@@ -1,18 +1,18 @@
 :root {
-  --bg: #f4f7f4;
+  --bg: #f5f6f3;
   --card: #ffffff;
-  --ink: #1d2a22;
-  --muted: #7d8b82;
+  --ink: #283126;
+  --muted: #7b8477;
   --line: #e4ece5;
-  --green: #2f7d4c;
-  --green-dark: #24633c;
-  --green-soft: #e8f4eb;
-  --green-mid: #3f8f58;
-  --banner: #3d8c55;
+  --green: #456f38;
+  --green-dark: #35572c;
+  --green-soft: #e5eee1;
+  --green-mid: #648454;
+  --banner: #456f38;
   --danger: #c45c3e;
-  --shadow: 0 10px 28px rgba(28, 43, 34, 0.07);
-  --radius: 22px;
-  --tab-h: 76px;
+  --shadow: 0 2px 8px rgba(28, 43, 34, 0.025);
+  --radius: 12px;
+  --tab-h: 68px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -66,7 +66,7 @@ img { max-width: 100%; display: block; }
 .screen {
   flex: 1;
   overflow: auto;
-  padding: 18px 18px calc(var(--tab-h) + 16px);
+  padding: 16px 16px calc(var(--tab-h) + var(--safe-bottom) + 16px);
   scrollbar-width: none;
 }
 .screen::-webkit-scrollbar { display: none; }
@@ -105,11 +105,12 @@ img { max-width: 100%; display: block; }
 .mt12 { margin-top: 12px; }
 .mt16 { margin-top: 16px; }
 .mb8 { margin-bottom: 8px; }
+.mb12 { margin-bottom: 12px; }
 .mb16 { margin-bottom: 16px; }
 .mb20 { margin-bottom: 20px; }
 
 h1 {
-  font-size: 30px;
+  font-size: 23px;
   letter-spacing: -0.045em;
   font-weight: 800;
 }
@@ -150,9 +151,9 @@ h2 {
 }
 
 .banner {
-  background: linear-gradient(165deg, #41945b 0%, #2f7046 100%);
+  background: linear-gradient(135deg, #4c763f, #3c6331);
   color: #fff;
-  border-radius: 24px;
+  border-radius: 12px;
   padding: 18px 16px 16px;
   position: relative;
   overflow: hidden;
@@ -166,7 +167,7 @@ h2 {
 }
 .banner .stats strong {
   display: block;
-  font-size: 28px;
+  font-size: 25px;
   font-weight: 800;
   letter-spacing: -0.03em;
 }
@@ -199,7 +200,7 @@ h2 {
 
 .card {
   background: var(--card);
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 12px 12px;
   box-shadow: var(--shadow);
 }
@@ -216,10 +217,10 @@ h2 {
 .thumb {
   width: 54px;
   height: 54px;
-  border-radius: 16px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
-  font-size: 28px;
+  font-size: 25px;
   background: var(--green-soft);
   overflow: hidden;
   background-size: cover;
@@ -260,7 +261,7 @@ h2 {
 
 .hero-card {
   background: var(--card);
-  border-radius: 22px;
+  border-radius: 12px;
   overflow: hidden;
   box-shadow: var(--shadow);
   text-align: left;
@@ -325,7 +326,7 @@ h2 {
 }
 .food-tile {
   background: #fff;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 12px;
   box-shadow: var(--shadow);
   text-align: left;
@@ -333,7 +334,7 @@ h2 {
 .food-tile .thumb {
   width: 100%;
   height: 92px;
-  border-radius: 16px;
+  border-radius: 10px;
   margin-bottom: 10px;
   font-size: 42px;
   position: relative;
@@ -384,7 +385,7 @@ h2 {
   gap: 8px;
   width: 100%;
   border-radius: 999px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   font-weight: 700;
   font-size: 15px;
 }
@@ -406,12 +407,12 @@ h2 {
   font-weight: 700;
   margin-bottom: 8px;
 }
-.field input, .field select {
+.field input, .field select, .field textarea {
   width: 100%;
   border: 0;
   background: #fff;
-  border-radius: 16px;
-  padding: 14px 14px;
+  border-radius: 10px;
+  padding: 12px 14px;
   font-size: 14px;
   box-shadow: var(--shadow);
   outline: none;
@@ -446,7 +447,7 @@ h2 {
 }
 .nutrition div {
   background: #fff;
-  border-radius: 16px;
+  border-radius: 10px;
   padding: 12px 6px;
   box-shadow: var(--shadow);
 }
@@ -455,7 +456,7 @@ h2 {
 
 .tip {
   background: var(--green-soft);
-  border-radius: 16px;
+  border-radius: 10px;
   padding: 12px 14px;
   font-size: 13px;
   line-height: 1.45;
@@ -534,7 +535,7 @@ h2 {
 .sheet {
   width: 100%;
   background: #fff;
-  border-radius: 24px;
+  border-radius: 12px;
   padding: 18px 16px 16px;
   animation: up .22s ease;
   max-height: 78%;
@@ -547,8 +548,8 @@ h2 {
 .choice {
   width: 100%;
   text-align: left;
-  padding: 14px 14px;
-  border-radius: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
   margin-bottom: 8px;
   background: #f4f7f4;
   font-weight: 700;
@@ -562,7 +563,7 @@ h2 {
   background: linear-gradient(90deg, #e7eee8 25%, #f4f7f4 50%, #e7eee8 75%);
   background-size: 200% 100%;
   animation: shine 1.2s infinite;
-  border-radius: 16px;
+  border-radius: 10px;
 }
 @keyframes shine {
   from { background-position: 200% 0; }
@@ -582,7 +583,7 @@ h2 {
 .hero-img {
   width: 100%;
   height: 196px;
-  border-radius: 22px;
+  border-radius: 12px;
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -596,7 +597,7 @@ h2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   background: var(--green-soft);
-  border-radius: 16px;
+  border-radius: 10px;
   padding: 4px;
   margin-bottom: 16px;
 }
@@ -665,12 +666,12 @@ h2 {
   margin-bottom: 16px;
   gap: 8px;
 }
-.topbar h2 { text-align: center; font-size: 18px; }
+.topbar h2 { text-align: left; font-size: 18px; }
 
 .photo-fallback { filter: saturate(0.9); }
 
 .qty-block .amount {
-  font-size: 28px;
+  font-size: 25px;
   font-weight: 800;
   letter-spacing: -0.04em;
 }
@@ -696,7 +697,7 @@ h2 {
   width: 100%;
   text-align: left;
   padding: 12px 12px;
-  border-radius: 16px;
+  border-radius: 10px;
   margin-bottom: 8px;
   background: #f4f7f4;
   font-weight: 700;
@@ -775,7 +776,7 @@ h2 {
 }
 
 /* Account and household controls reuse the existing card, colour and form styles. */
-.household-switch { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 4px 0 18px; color: var(--green-dark); font-size: 12px; text-align: left; }
+.household-switch { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 0 0 10px; color: var(--green-dark); font-size: 12px; text-align: left; }
 .household-switch span:first-child { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .household-switch span:last-child { flex-shrink: 0; }
 .account-intro { padding: 36px 0 28px; }
@@ -793,3 +794,65 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .check-row input { width: auto; }
 .recipe-instructions { white-space: pre-wrap; }
 textarea, select { max-width: 100%; }
+
+.list-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 4px; text-align: left; }
+.list-row + .list-row { border-top: 1px solid var(--line); }
+.list-row > div { min-width: 0; overflow-wrap: anywhere; }
+.list-row > .pill { flex-shrink: 0; }
+
+/* Compact cards and calendar follow the preliminary screen layouts. */
+.tab-icon { display: grid; place-items: center; width: 46px; height: 28px; border-radius: 999px; }
+.tab-icon svg { width: 20px; height: 20px; }
+.tab.active .tab-icon { background: var(--green-soft); }
+.tab { gap: 3px; font-size: 10px; }
+h1 { line-height: 1.2; }
+h2 { font-size: 14px; }
+.banner h3 { font-size: 14px; font-weight: 600; }
+.banner .stats { text-align: left; gap: 8px; margin-top: 12px; }
+.banner .stats strong { font-size: 25px; }
+.banner .stats span { display: block; line-height: 1.35; }
+.banner .leaf { width: 26px; height: 26px; opacity: .6; }
+.section-head { margin: 16px 0 8px; gap: 8px; }
+.section-head .link { font-size: 11px; }
+.food-list, .meal-list, .recipe-list { display: grid; gap: 8px; }
+.food-list .food-row { background: var(--card); border: 0; padding: 10px; border-radius: var(--radius); gap: 10px; grid-template-columns: 44px minmax(0, 1fr) auto; }
+.food-list .thumb { width: 44px; height: 44px; border-radius: 8px; }
+.food-name { font-size: 14px; overflow-wrap: anywhere; }
+.food-meta { font-size: 11px; line-height: 1.5; }
+.food-row .pill { font-size: 10px; padding: 4px 7px; }
+.next-meal { display: flex; width: 100%; gap: 12px; align-items: center; text-align: left; }
+.next-meal > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.next-meal > span:last-child { margin-left: auto; }
+.meal-symbol { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: var(--green-soft); color: var(--green); flex-shrink: 0; }
+.meal-symbol svg { width: 22px; height: 22px; }
+.recipe-day { background: #f7f0d9; border: 0; }
+.recipe-day .body { padding: 12px 14px; font-size: 13px; }
+.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.food-tile { padding: 10px; }
+.tile-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; margin-bottom: 8px; }
+.food-tile .thumb { width: 44px; height: 44px; margin: 0; border-radius: 8px; font-size: 26px; flex-shrink: 0; }
+.food-tile .tag { font-size: 9px; padding: 3px 5px; margin: 0; }
+.food-tile .tiny { margin-top: 4px; overflow-wrap: anywhere; }
+.empty { padding-top: 28px; }
+.empty .fridge { width: 180px; height: 150px; }
+.week-heading { display: flex; align-items: center; justify-content: space-between; text-align: center; font-size: 13px; }
+.week-heading .icon-btn { font-size: 24px; }
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; overflow: visible; margin: 6px 0 10px; }
+.day { min-width: 0; height: 68px; gap: 3px; }
+.day span { font-size: 9px; }
+.date-filter { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 8px 0 12px; }
+.date-filter .field { margin: 0; min-width: 0; flex: 1; }
+.date-filter .field label { font-size: 11px; margin-bottom: 4px; color: var(--muted); }
+.date-filter input { padding: 8px 10px; min-width: 0; }
+.date-filter .link { flex-shrink: 0; }
+.meal-card, .recipe-list .list-row { padding: 14px 12px; border: 0; align-items: flex-start; }
+.meal-type { color: var(--green); margin-bottom: 6px; }
+.meal-card strong { font-size: 14px; }
+.meal-card .pill { font-size: 10px; padding: 4px 7px; }
+.account-card { display: flex; align-items: center; gap: 12px; }
+.account-card > div { min-width: 0; overflow-wrap: anywhere; }
+.profile-link { display: flex; width: 100%; text-align: left; justify-content: space-between; gap: 12px; padding: 16px 0 4px; font-size: 13px; }
+.profile-link + .profile-link { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.qty-block { margin: 0 0 8px; }
+.card .field input, .card .field select, .card .field textarea { background: var(--bg); }
+.recipe-instructions { overflow-wrap: anywhere; line-height: 1.6; }

@@ -11,7 +11,7 @@ $("#phone").addEventListener("click", onClick);
 
 // Handle back button and session expiration
 window.addEventListener("popstate", event => {
-  setRoute(event.state || { name: "plan", params: {} });
+  setRoute(event.state || { name: "home", params: {} });
   render();
 });
 

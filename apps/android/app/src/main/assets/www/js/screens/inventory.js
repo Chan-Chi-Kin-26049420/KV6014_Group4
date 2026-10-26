@@ -1,38 +1,56 @@
 import { route, state, ui } from "../data/state.js";
-import { availableStorage, nameOf, storageById, updateStorage, reduceStorage } from "../services/food.js";
+import { availableStorage, itemById, nameOf, storageById, updateStorage, reduceStorage } from "../services/food.js";
 import { apiRequest, householdPath } from "../services/api.js";
-import { header, topbar, tabbar, foodRow, householdSwitcher, toast } from "../ui/components.js";
-import { ICONS } from "../ui/assets.js";
+import { header, topbar, tabbar, foodImage, householdSwitcher, toast } from "../ui/components.js";
+import { ICONS, emoji, photoImg, photoStyle } from "../ui/assets.js";
 import { $, screenElement } from "../ui/dom.js";
 import { go } from "../ui/navigation.js";
 import { submitForm } from "../ui/forms.js";
-import { escapeHtml, qtyLabel } from "../utils/format.js";
+import { escapeHtml, qtyLabel, mealLabel } from "../utils/format.js";
 
-export function renderPantry() {
-  tabbar("pantry");
+export function renderInventory() {
+  tabbar("inventory");
   const query = ui.search.trim().toLowerCase();
-  const stock = availableStorage().filter(item => nameOf(item).toLowerCase().includes(query));
-  screenElement.innerHTML = `${header("Inventory", `<button class="icon-btn green" data-go="add-food">${ICONS.plus}</button>`)}
-    <div class="search mb16">${ICONS.search}<input id="search" value="${escapeHtml(ui.search)}" placeholder="Search food"></div>
-    <div class="card">${stock.map(foodRow).join("") || '<p class="muted">No matching food. Add a food record to get started.</p>'}</div>`;
+  const allStock = availableStorage();
+  const categories = ["All", ...new Set(allStock.map(storage => itemById(storage.fooditem_id)?.category).filter(Boolean))];
+  if (!categories.includes(ui.inventoryFilter)) ui.inventoryFilter = "All";
+  const stock = allStock.filter(storage => nameOf(storage).toLowerCase().includes(query)
+    && (ui.inventoryFilter === "All" || itemById(storage.fooditem_id)?.category === ui.inventoryFilter));
+  screenElement.innerHTML = `${header("Inventory", `<button class="icon-btn" data-go="add-food">${ICONS.plus}</button>`)}
+    <p class="kicker">Know what you have, plan what you eat.</p>
+    <div class="search mb16">${ICONS.search}<input id="search" value="${escapeHtml(ui.search)}" placeholder="Search your food"></div>
+    <div class="chips mb16">${categories.map(category => `<button class="chip ${ui.inventoryFilter === category ? "active" : ""}" data-category="${escapeHtml(category)}">${escapeHtml(category)}</button>`).join("")}</div>
+    ${allStock.length ? `<div class="section-head"><h2>Your food</h2><span class="tiny">${stock.length} records</span></div>
+      <div class="grid-2">${stock.map(storage => `<button class="food-tile" data-go="food" data-id="${storage.storage_id}">
+        <div class="tile-top">${foodImage(nameOf(storage))}<span class="tag ${storage.is_leftover || storage.is_opened ? "soon" : "ok"}">${storage.is_leftover ? "Leftover" : storage.is_opened ? "Opened" : mealLabel(storage.food_state)}</span></div>
+        <div class="food-name">${escapeHtml(nameOf(storage))}</div><p class="food-meta">${qtyLabel(storage.current_quantity, storage.unit)}</p><p class="tiny">${escapeHtml(storage.storage_location || "No location")}</p>
+      </button>`).join("")}</div>
+      ${stock.length ? "" : '<p class="card muted">No matching food. Try another search or category.</p>'}` : `<div class="empty"><div class="fridge">${ICONS.fridge}</div><h2>Start with your first pantry item</h2><p class="muted mt8 mb20">Keep track of what you have and reduce waste.</p><button class="btn btn-primary" data-go="add-food">＋ Add your first pantry item</button></div>`}`;
   $("#search").oninput = event => {
     ui.search = event.target.value;
-    renderPantry();
+    renderInventory();
     screenElement.insertAdjacentHTML("afterbegin", householdSwitcher());
     const search = $("#search");
     search.focus();
     search.setSelectionRange(ui.search.length, ui.search.length);
   };
+  screenElement.querySelectorAll("[data-category]").forEach(button => {
+    button.onclick = () => {
+      ui.inventoryFilter = button.dataset.category;
+      go("inventory", {}, false);
+    };
+  });
 }
 
 export function renderFood() {
-  tabbar("pantry");
+  tabbar("inventory");
   const storage = storageById(route.params.id);
-  if (!storage) return go("pantry", {}, false);
+  if (!storage) return go("inventory", {}, false);
   const householdId = state.household.household_id;
   const editable = storage.status === "AVAILABLE";
   screenElement.innerHTML = `${topbar(escapeHtml(nameOf(storage)))}
-    <section class="banner compact"><h3>${qtyLabel(storage.current_quantity, storage.unit)}</h3><p class="banner-note">${escapeHtml(storage.status)} · ${escapeHtml(storage.food_state)}</p></section>
+    <div class="hero-img" style="${photoStyle(nameOf(storage))}">${photoImg(nameOf(storage))}${emoji(nameOf(storage))}</div>
+    <section class="card mt12"><div class="qty-block"><div><p class="tiny">In your inventory</p><strong class="amount">${qtyLabel(storage.current_quantity, storage.unit)}</strong></div><span class="pill">${mealLabel(storage.food_state)}</span></div><p class="muted">${escapeHtml(storage.storage_location || "No location")} · ${mealLabel(storage.status)}</p></section>
     <div class="card mt16 mb16" id="availability"><p class="muted">Loading availability…</p></div>
     ${editable ? `<form id="edit-stock" class="card mb16"><h2 class="mb16">Update food</h2>
       <div class="field"><label for="current-quantity">Current quantity (${escapeHtml(storage.unit)})</label><input id="current-quantity" name="quantity" type="number" min="0" step="0.01" required value="${escapeHtml(storage.current_quantity)}"></div>

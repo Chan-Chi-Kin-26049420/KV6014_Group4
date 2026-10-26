@@ -11,7 +11,7 @@ export function renderAddFood() {
   tabbarElement.hidden = true;
   screenElement.classList.add("no-tabs");
   screenElement.innerHTML = `${topbar("Add food")}
-    <form id="add-form" class="card">
+    <form id="add-form">
       <div class="field"><label for="food-name">Food name</label><input id="food-name" name="foodName" list="food-names" maxlength="100" required><datalist id="food-names">${state.items.map(item => `<option value="${escapeHtml(item.name)}">`).join("")}</datalist></div>
       <div class="qty-row"><div class="field"><label for="quantity">Quantity</label><input id="quantity" name="quantity" type="number" min="0.01" step="0.01" required></div><div class="field"><label for="unit">Unit</label><select id="unit" name="unit">${UNITS.map(unit => `<option>${unit}</option>`).join("")}</select></div></div>
       <div class="field"><label for="category">Category</label><select id="category" name="category">${CATEGORIES.filter(category => category !== "All").map(category => `<option>${category}</option>`).join("")}</select></div>
@@ -32,7 +32,7 @@ export function renderAddFood() {
         unit: form.unit.value, category: form.category.value, location: form.location.value.trim(),
         food_state: form.foodState.value, is_opened: form.opened.checked, is_leftover: form.leftover.checked });
       toast("Food added.");
-      go("pantry");
+      go("inventory");
     });
   };
 }

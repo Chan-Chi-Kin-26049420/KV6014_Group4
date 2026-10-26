@@ -1,39 +1,44 @@
-import { MEAL_TYPES } from "../config.js";
 import { route, state } from "../data/state.js";
-import { createMeal, allocateFood } from "../services/meals.js";
+import { allocateFood } from "../services/meals.js";
 import { nameOf } from "../services/food.js";
 import { apiRequest, householdPath } from "../services/api.js";
-import { header, tabbar, householdSwitcher } from "../ui/components.js";
+import { header, tabbar, mealNavigation } from "../ui/components.js";
 import { $, screenElement } from "../ui/dom.js";
 import { submitForm } from "../ui/forms.js";
 import { go } from "../ui/navigation.js";
-import { escapeHtml, mealLabel, qtyLabel, todayISO } from "../utils/format.js";
+import { escapeHtml, mealLabel, todayISO } from "../utils/format.js";
 
-export function renderMealPlan() {
+export function renderMeals() {
   tabbar("meals");
-  const selected = route.params.date || todayISO();
-  const meals = state.meals.filter(meal => meal.meal_date === selected);
-  screenElement.innerHTML = `${header("Meal plan")}
-    <div class="field"><label for="meal-date">Date</label><input id="meal-date" type="date" value="${escapeHtml(selected)}"></div>
-    <div class="card mb16">${meals.map(meal => `<button class="food-row food-link" data-go="meal" data-id="${meal.meal_id}"><div><strong>${escapeHtml(meal.description)}</strong><p class="tiny">${mealLabel(meal.meal_type)} · ${escapeHtml(meal.status)}</p></div><span class="pill">View</span></button>`).join("") || '<p class="muted">No meals planned for this date.</p>'}</div>
-    <form id="meal-form" class="card"><h2 class="mb16">Plan a meal</h2>
-      <div class="field"><label for="meal-description">Meal name</label><input id="meal-description" name="description" maxlength="200" required></div>
-      <div class="field"><label for="meal-type">Meal</label><select id="meal-type" name="mealType">${MEAL_TYPES.map(type => `<option value="${type}">${mealLabel(type)}</option>`).join("")}</select></div>
-      <div class="field"><label for="meal-recipe">Recipe (optional)</label><select id="meal-recipe" name="recipe"><option value="">No recipe</option>${state.recipes.map(recipe => `<option value="${recipe.recipe_id}">${escapeHtml(recipe.name)}</option>`).join("")}</select></div>
-      <div class="field"><label for="meal-remarks">Remarks (optional)</label><textarea id="meal-remarks" name="remarks"></textarea></div>
-      <p class="error mt12" hidden></p><button class="btn btn-primary mt16" type="submit">Create meal</button></form>
-      <button class="btn btn-soft mt16" data-go="recipes">Household recipes</button>`;
+  const selectedDate = route.params.date || "";
+  const meals = state.meals
+    .filter(meal => !selectedDate || meal.meal_date === selectedDate)
+    .sort((first, second) => first.meal_date.localeCompare(second.meal_date));
+
+  const weekStart = new Date(`${selectedDate || todayISO()}T12:00:00`);
+  weekStart.setDate(weekStart.getDate() - (weekStart.getDay() + 6) % 7);
+  const dateKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(weekStart);
+    date.setDate(date.getDate() + index);
+    return { date, key: dateKey(date) };
+  });
+  const previousWeek = new Date(weekStart);
+  previousWeek.setDate(previousWeek.getDate() - 7);
+  const nextWeek = new Date(weekStart);
+  nextWeek.setDate(nextWeek.getDate() + 7);
+  const dates = [...new Set(meals.map(meal => meal.meal_date))];
+  const dateLabel = date => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+
+  screenElement.innerHTML = `${header("Meals", `<button class="pill" data-go="add-meal" data-date="${escapeHtml(selectedDate || todayISO())}">＋ Add meal</button>`)}
+    ${mealNavigation("meals")}
+    <div class="week-heading"><button class="icon-btn ghost" data-go="meals" data-date="${dateKey(previousWeek)}">‹</button><div><strong>Plan once, eat well</strong><p class="tiny">${weekStart.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p></div><button class="icon-btn ghost" data-go="meals" data-date="${dateKey(nextWeek)}">›</button></div>
+    <div class="calendar">${days.map(({ date, key }) => `<button class="day ${selectedDate === key ? "active" : ""} ${state.meals.some(meal => meal.meal_date === key) ? "has" : ""}" data-go="meals" data-date="${key}"><span>${date.toLocaleDateString(undefined, { weekday: "short" })}</span>${date.getDate()}<span>${key === todayISO() ? "Today" : "·"}</span></button>`).join("")}</div>
+    <div class="date-filter"><div class="field"><label for="meal-date">Choose date</label><input id="meal-date" type="date" value="${escapeHtml(selectedDate)}"></div><button class="link" data-go="meals">All dates</button></div>
+    <div class="tip">${selectedDate ? dateLabel(selectedDate) : "All planned dates"} · ${meals.length} ${meals.length === 1 ? "meal" : "meals"}</div>
+    ${dates.map(date => `<div class="section-head"><h2>${dateLabel(date)}</h2></div><div class="meal-list">${meals.filter(meal => meal.meal_date === date).map(meal => `<button class="card list-row meal-card" data-go="meal" data-id="${meal.meal_id}"><div><p class="tiny meal-type">${mealLabel(meal.meal_type)}</p><strong>${escapeHtml(meal.description)}</strong><p class="tiny mt8">${meal.recipe_id ? escapeHtml(state.recipes.find(recipe => recipe.recipe_id === meal.recipe_id)?.name || "Linked recipe") : "View meal and reserved food"}</p></div><span class="pill">${mealLabel(meal.status)}</span></button>`).join("")}</div>`).join("") || `<p class="card muted mt16">${selectedDate ? "No meals for this date." : "No meals yet. Add a meal to get started."}</p>`}`;
+
   $("#meal-date").onchange = event => go("meals", { date: event.target.value }, false);
-  const form = $("#meal-form");
-  form.onsubmit = event => {
-    event.preventDefault();
-    submitForm(form, async () => {
-      const meal = await createMeal({ meal_date: selected, meal_type: form.mealType.value,
-        description: form.description.value.trim(), recipe_id: form.recipe.value || null,
-        remarks: form.remarks.value.trim() || null });
-      go("meal", { id: meal.meal_id });
-    });
-  };
 }
 
 export function renderMeal() {
@@ -44,14 +49,19 @@ export function renderMeal() {
   const current = () => state.household?.household_id === householdId && route.name === "meal" && route.params.id === meal.meal_id;
   const base = householdPath(`/meals/${meal.meal_id}`);
   const editable = meal.status === "PLANNED";
+  const recipe = state.recipes.find(item => item.recipe_id === meal.recipe_id);
   screenElement.innerHTML = `${header(escapeHtml(meal.description))}<p class="muted mb16">${meal.meal_date} · ${mealLabel(meal.meal_type)} · ${meal.status}</p>
+    ${recipe || meal.remarks ? `<section class="card mb16">
+      ${recipe ? `<button class="link" data-go="recipe" data-id="${recipe.recipe_id}">Recipe: ${escapeHtml(recipe.name)}</button>` : ""}
+      ${meal.remarks ? `<p class="recipe-instructions mt8">${escapeHtml(meal.remarks)}</p>` : ""}
+    </section>` : ""}
     <div class="card mb16"><h2 class="mb8">Attendance</h2><div id="attendance">Loading responses…</div></div>
     <div class="card mb16"><h2 class="mb8">Reserved food</h2><div id="allocations">Loading reservations…</div></div>
     ${editable ? `<form id="allocation-form" class="card"><h2 class="mb16">Reserve food</h2>
       <div class="field"><label for="allocation-storage">Food</label><select id="allocation-storage" name="storage" required><option value="">Choose food</option>${state.storage.map(storage => `<option value="${storage.storage_id}">${escapeHtml(nameOf(storage))} (${escapeHtml(storage.unit)})</option>`).join("")}</select></div>
       <div class="field"><label for="allocation-quantity">Quantity in the selected food’s unit</label><input id="allocation-quantity" name="quantity" type="number" min="0.01" step="0.01" required></div>
       <p class="error mt12" hidden></p><button class="btn btn-primary mt16" type="submit">Reserve food</button></form>` : ""}
-    <button class="btn btn-soft mt16" data-go="meals" data-date="${meal.meal_date}">Back to meal plan</button>`;
+    <button class="btn btn-soft mt16" data-go="meals" data-date="${meal.meal_date}">Back to meals</button>`;
   apiRequest(`${base}/allocations`).then(allocations => {
     if (!current()) return;
     $("#allocations").innerHTML = allocations.map(allocation => {
@@ -64,7 +74,7 @@ export function renderMeal() {
     const mine = responses.find(response => response.user_id === state.user.user_id);
     const attending = responses.filter(response => response.attendance_status === "ATTENDING").length;
     $("#attendance").innerHTML = `<p class="muted mb12">${attending} attending · Your response: ${mine ? mine.attendance_status === "ATTENDING" ? "Attending" : "Not attending" : "No response"}</p>
-      ${editable ? '<form id="attendance-form"><label for="attendance-status">Your attendance</label><select id="attendance-status" name="status"><option value="ATTENDING">Attending</option><option value="NOT_ATTENDING">Not attending</option></select><p class="error mt12" hidden></p><button class="btn btn-soft mt12" type="submit">Save attendance</button></form>' : ""}`;
+      ${editable ? '<form id="attendance-form"><div class="field"><label for="attendance-status">Your attendance</label><select id="attendance-status" name="status"><option value="ATTENDING">Attending</option><option value="NOT_ATTENDING">Not attending</option></select></div><p class="error mt12" hidden></p><button class="btn btn-soft mt12" type="submit">Save attendance</button></form>' : ""}`;
     const form = $("#attendance-form");
     if (form) {
       if (mine) form.status.value = mine.attendance_status;

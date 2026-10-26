@@ -41,7 +41,7 @@ export async function onClick(event) {
     } else if (action?.dataset.act === "back") {
 
       if (history.state && history.length > 1) history.back();
-      else go(state.household ? "plan" : "households", {}, false);
+      else go(state.household ? "home" : "households", {}, false);
       
     }
 

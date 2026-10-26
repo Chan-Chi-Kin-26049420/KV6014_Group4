@@ -1,5 +1,5 @@
 import { clearSession, setToken, state, ui } from "../data/state.js";
-import { apiRequest } from "./api.js";
+import { apiRequest, householdPath } from "./api.js";
 
 export async function login(email, password) {
 
@@ -60,7 +60,7 @@ export async function selectHousehold(householdId) {
   for (const key of ["items", "storage", "unplanned", "recipes", "meals"]) state[key] = [];
   
   ui.search = "";
-  ui.pantryFilter = "All";
+  ui.inventoryFilter = "All";
   ui.loading = true;
 
   try {
@@ -91,4 +91,24 @@ export async function logout() {
   await apiRequest("/auth/logout", { method: "POST" });
   latestHouseholdRequestId += 1;
   clearSession();
+}
+
+export async function renameHousehold(displayName) {
+
+  const householdId = state.household.household_id;
+  const token = state.settings.token;
+
+  const updated = await apiRequest(householdPath(), {
+    method: "PATCH",
+    body: { display_name: displayName }
+  });
+
+  if (token === state.settings.token) {
+    const household = state.households.find(item => item.household_id === householdId);
+    if (household) Object.assign(household, updated);
+    if (state.household?.household_id === householdId) Object.assign(state.household, updated);
+  }
+
+  return updated;
+  
 }

@@ -19,17 +19,17 @@ export function topbar(title, right = "") {
 export function tabbar(active) {
 
   const tabs = [
-    ["plan", "Home", ICONS.plan], 
-    ["pantry", "Inventory", ICONS.recipes],
-    ["meals", "Plan", ICONS.meals], 
+    ["home", "Home", ICONS.home], 
+    ["inventory", "Inventory", ICONS.inventory],
+    ["meals", "Meals", ICONS.meals], 
     ["shopping", "Shopping", ICONS.shopping], 
-    ["family", "Profile", ICONS.profile]
+    ["profile", "Profile", ICONS.profile]
   ];
 
   tabbarElement.hidden = false;
   tabbarElement.innerHTML = tabs.map(([id, label, icon]) => 
     `<button class="tab ${id === active ? "active" : ""}" 
-      data-go="${id}">${icon}
+      data-go="${id}"><span class="tab-icon">${icon}</span>
       <span>${label}</span>
      </button>`).join("");
   
@@ -46,7 +46,7 @@ export function foodRow(storage) {
         <div class="food-name">${escapeHtml(nameOf(storage))}</div>
         <div class="food-meta">${qtyLabel(storage.current_quantity, storage.unit)} · ${escapeHtml(storage.storage_location || "No location")}</div>
       </div>
-      <span class="pill ghost">Details</span>
+      <span class="pill">Details</span>
     </button>`;
 }
 
@@ -55,4 +55,11 @@ export function toast(message) {
   toastElement.textContent = message;
   clearTimeout(toastElement._timer);
   toastElement._timer = setTimeout(() => { toastElement.hidden = true; }, 3500);
+}
+
+export function mealNavigation(active) {
+  return `<div class="tabs-mini">
+    <button class="${active === "meals" ? "on" : ""}" data-go="meals">Meals</button>
+    <button class="${active === "recipes" ? "on" : ""}" data-go="recipes">Recipes</button>
+  </div>`;
 }

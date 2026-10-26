@@ -46,6 +46,7 @@ export function renderLogin(register = false) {
 
     });
   };
+}
 
 export function renderHouseholds() {
   tabbarElement.hidden = true;
@@ -66,14 +67,14 @@ export function renderHouseholds() {
   screenElement.querySelectorAll("[data-household]").forEach(button => {
     button.onclick = async () => submitForm(button, async () => {
       if (!await selectHousehold(button.dataset.household)) return;
-      go("plan", {}, false);
+      go("home", {}, false);
     });
   });
   screenElement.querySelectorAll("[data-invitation]").forEach(button => {
     button.onclick = async () => submitForm(button, async () => {
       const household = await apiRequest(`/users/me/invitations/${button.dataset.invitation}/accept`, { method: "POST" });
       await loadHouseholds();
-      if (await selectHousehold(household.household_id)) go("plan", {}, false);
+      if (await selectHousehold(household.household_id)) go("home", {}, false);
     });
   });
   const refresh = $("#refresh-households");
@@ -84,7 +85,7 @@ export function renderHouseholds() {
     submitForm(form, async () => {
       const household = await apiRequest("/households", { method: "POST", body: { display_name: form.displayName.value.trim() } });
       await loadHouseholds();
-      if (await selectHousehold(household.household_id)) go("plan", {}, false);
+      if (await selectHousehold(household.household_id)) go("home", {}, false);
     });
   };
 }
@@ -97,7 +98,7 @@ export function renderInvite() {
       <div class="field"><label for="invite-email">Registered email</label><input id="invite-email" name="email" type="email" required></div>
       <div class="field"><label for="invite-days">Valid for (days)</label><input id="invite-days" name="days" type="number" min="1" max="30" value="7" required></div>
       <p class="error mb16" id="account-error" hidden></p><button class="btn btn-primary" type="submit">Create invitation</button></form>
-      <button class="btn btn-soft mt16" data-go="family">Back to profile</button>`;
+      <button class="btn btn-soft mt16" data-go="manage-household">Back to manage household</button>`;
   const form = $("#invite-form");
   form.onsubmit = event => {
     event.preventDefault();

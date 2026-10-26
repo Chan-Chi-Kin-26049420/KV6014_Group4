@@ -1,10 +1,13 @@
 import { route, state } from "../data/state.js";
 import { renderHouseholds, renderInvite, renderLogin } from "../screens/account.js";
 import { renderAddFood } from "../screens/add-food.js";
-import { renderPlan } from "../screens/home.js";
-import { renderFood, renderPantry } from "../screens/inventory.js";
-import { renderMeal, renderMealPlan } from "../screens/meals.js";
-import { renderFamily } from "../screens/profile.js";
+import { renderAddMeal } from "../screens/add-meal.js";
+import { renderAddRecipe } from "../screens/add-recipe.js";
+import { renderManageHousehold } from "../screens/manage-household.js";
+import { renderHome } from "../screens/home.js";
+import { renderFood, renderInventory } from "../screens/inventory.js";
+import { renderMeal, renderMeals } from "../screens/meals.js";
+import { renderProfile } from "../screens/profile.js";
 import { renderRecipe, renderRecipes } from "../screens/recipes.js";
 import { renderShopping } from "../screens/shopping.js";
 import { householdSwitcher } from "./components.js";
@@ -21,20 +24,23 @@ export function render() {
   if (route.name === "households" || !state.household) return renderHouseholds();
 
   const screens = {
-    plan: renderPlan,
-    pantry: renderPantry,
+    home: renderHome,
+    inventory: renderInventory,
     food: renderFood,
     "add-food": renderAddFood,
-    meals: renderMealPlan,
+    meals: renderMeals,
+    "add-meal": renderAddMeal,
+    "add-recipe": renderAddRecipe,
     meal: renderMeal,
     recipes: renderRecipes,
     recipe: renderRecipe,
     shopping: renderShopping,
-    family: renderFamily,
+    "manage-household": renderManageHousehold,
+    profile: renderProfile,
     invite: renderInvite
   };
 
-  (screens[route.name] || renderPlan)();
+  (screens[route.name] || renderHome)();
 
   // Add household switcher to the top of the screen
   screenElement.insertAdjacentHTML("afterbegin", householdSwitcher());
