@@ -62,6 +62,6 @@ export const photoStyle = (name) => `background:${tint(name)};position:relative;
 
 export const photoImg = (name) => {
   const url = PHOTOS[name];
-  return url ? `<img alt="" src="${url}" onerror="this.remove()">` : "";
+  return url ? `<img src="${url}" onerror="this.remove()">` : "";
 };
 

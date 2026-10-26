@@ -8,17 +8,35 @@ import { renderFamily } from "../screens/profile.js";
 import { renderRecipe, renderRecipes } from "../screens/recipes.js";
 import { renderShopping } from "../screens/shopping.js";
 import { householdSwitcher } from "./components.js";
-import { screenEl } from "./dom.js";
+import { screenElement } from "./dom.js";
 
 export function render() {
-  screenEl.classList.remove("no-tabs");
+
+  // Restore default spacing
+  screenElement.classList.remove("no-tabs");
+
   if (!state.user) return renderLogin();
+
+  // Display household selection when either navigated to households or no household selected yet
   if (route.name === "households" || !state.household) return renderHouseholds();
+
   const screens = {
-    plan: renderPlan, pantry: renderPantry, food: renderFood, "add-food": renderAddFood,
-    meals: renderMealPlan, meal: renderMeal, recipes: renderRecipes, recipe: renderRecipe,
-    shopping: renderShopping, family: renderFamily, invite: renderInvite
+    plan: renderPlan,
+    pantry: renderPantry,
+    food: renderFood,
+    "add-food": renderAddFood,
+    meals: renderMealPlan,
+    meal: renderMeal,
+    recipes: renderRecipes,
+    recipe: renderRecipe,
+    shopping: renderShopping,
+    family: renderFamily,
+    invite: renderInvite
   };
+
   (screens[route.name] || renderPlan)();
-  screenEl.insertAdjacentHTML("afterbegin", householdSwitcher());
+
+  // Add household switcher to the top of the screen
+  screenElement.insertAdjacentHTML("afterbegin", householdSwitcher());
+
 }

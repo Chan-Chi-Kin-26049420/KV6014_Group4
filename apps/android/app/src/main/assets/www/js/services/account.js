@@ -2,21 +2,28 @@ import { clearSession, setToken, state, ui } from "../data/state.js";
 import { apiRequest } from "./api.js";
 
 export async function login(email, password) {
+
   clearSession();
+
   const session = await apiRequest("/auth/login", {
     method: "POST", authenticated: false,
     body: new URLSearchParams({ username: email, password })
   });
+
   setToken(session.access_token);
   await loadAccount();
+
 }
 
 export async function registerAccount(displayName, email, password) {
+  
   await apiRequest("/auth/register", {
     method: "POST", authenticated: false,
     body: { display_name: displayName, email, password }
   });
+
   await login(email, password);
+
 }
 
 export async function loadAccount() {
@@ -29,34 +36,59 @@ export async function loadHouseholds() {
   state.invitations = await apiRequest("/users/me/invitations");
 }
 
-let householdLoad = 0;
+// Track the latest household request to avoid race conditions
+let latestHouseholdRequestId = 0;
 
 export async function selectHousehold(householdId) {
+
   const household = state.households.find(item => item.household_id === householdId);
   if (!household) throw new Error("This household is not available to your account.");
-  const generation = ++householdLoad;
+  
+  const requestId = ++latestHouseholdRequestId;
   const token = state.settings.token;
+
+  state.selectedHouseholdId = householdId;
+
+  // Apply results only for the latest request for the selected household and session
+  const isCurrentRequest = () =>
+    householdId === state.selectedHouseholdId &&
+    requestId === latestHouseholdRequestId &&
+    token === state.settings.token;
+
   state.household = null;
+  
   for (const key of ["items", "storage", "unplanned", "recipes", "meals"]) state[key] = [];
+  
   ui.search = "";
   ui.pantryFilter = "All";
   ui.loading = true;
+
   try {
+
     const base = `/households/${encodeURIComponent(householdId)}`;
     const [items, storage, unplanned, recipes, meals] = await Promise.all([
-      apiRequest(`${base}/food/items`), apiRequest(`${base}/food/storage`), apiRequest(`${base}/food/storage/unplanned`),
-      apiRequest(`${base}/recipes`), apiRequest(`${base}/meals`)
+      apiRequest(`${base}/food/items`), 
+      apiRequest(`${base}/food/storage`), 
+      apiRequest(`${base}/food/storage/unplanned`),
+      apiRequest(`${base}/recipes`), 
+      apiRequest(`${base}/meals`)
     ]);
-    if (generation !== householdLoad || token !== state.settings.token) return false;
+
+    if (!isCurrentRequest()) return false;
+
+    // TO DO: To be checked since this is not sync across all devices
+    // Update the state
     Object.assign(state, { household, items, storage, unplanned, recipes, meals });
     return true;
+
   } finally {
-    if (generation === householdLoad) ui.loading = false;
+    if (isCurrentRequest()) ui.loading = false;
   }
+
 }
 
 export async function logout() {
   await apiRequest("/auth/logout", { method: "POST" });
-  householdLoad += 1;
+  latestHouseholdRequestId += 1;
   clearSession();
 }

@@ -355,14 +355,6 @@ h2 {
 .pill.soon { background: #f7efd6; color: #9a6b12; }
 .pill.warn { background: #f8e4de; color: var(--danger); }
 
-.screen.fade-in {
-  animation: screen-in 0.22s ease;
-}
-@keyframes screen-in {
-  from { opacity: 0.35; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 .recipe-day {
   background: linear-gradient(160deg, #f7f1d8 0%, #eef6ea 100%);
   box-shadow: none;
@@ -795,7 +787,6 @@ h2 {
 button:disabled { opacity: .55; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 .screen { min-height: 0; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 .food-link { width: 100%; text-align: left; }
 .check-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }

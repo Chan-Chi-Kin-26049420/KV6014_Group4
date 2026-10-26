@@ -3,7 +3,7 @@ import { availableStorage, nameOf, storageById, updateStorage, reduceStorage } f
 import { apiRequest, householdPath } from "../services/api.js";
 import { header, topbar, tabbar, foodRow, householdSwitcher, toast } from "../ui/components.js";
 import { ICONS } from "../ui/assets.js";
-import { $, screenEl } from "../ui/dom.js";
+import { $, screenElement } from "../ui/dom.js";
 import { go } from "../ui/navigation.js";
 import { submitForm } from "../ui/forms.js";
 import { escapeHtml, qtyLabel } from "../utils/format.js";
@@ -12,13 +12,13 @@ export function renderPantry() {
   tabbar("pantry");
   const query = ui.search.trim().toLowerCase();
   const stock = availableStorage().filter(item => nameOf(item).toLowerCase().includes(query));
-  screenEl.innerHTML = `${header("Inventory", `<button class="icon-btn green" data-go="add-food" aria-label="Add food">${ICONS.plus}</button>`)}
-    <div class="search mb16">${ICONS.search}<input id="search" aria-label="Search inventory" value="${escapeHtml(ui.search)}" placeholder="Search food"></div>
+  screenElement.innerHTML = `${header("Inventory", `<button class="icon-btn green" data-go="add-food">${ICONS.plus}</button>`)}
+    <div class="search mb16">${ICONS.search}<input id="search" value="${escapeHtml(ui.search)}" placeholder="Search food"></div>
     <div class="card">${stock.map(foodRow).join("") || '<p class="muted">No matching food. Add a food record to get started.</p>'}</div>`;
   $("#search").oninput = event => {
     ui.search = event.target.value;
     renderPantry();
-    screenEl.insertAdjacentHTML("afterbegin", householdSwitcher());
+    screenElement.insertAdjacentHTML("afterbegin", householdSwitcher());
     const search = $("#search");
     search.focus();
     search.setSelectionRange(ui.search.length, ui.search.length);
@@ -31,7 +31,7 @@ export function renderFood() {
   if (!storage) return go("pantry", {}, false);
   const householdId = state.household.household_id;
   const editable = storage.status === "AVAILABLE";
-  screenEl.innerHTML = `${topbar(escapeHtml(nameOf(storage)))}
+  screenElement.innerHTML = `${topbar(escapeHtml(nameOf(storage)))}
     <section class="banner compact"><h3>${qtyLabel(storage.current_quantity, storage.unit)}</h3><p class="banner-note">${escapeHtml(storage.status)} · ${escapeHtml(storage.food_state)}</p></section>
     <div class="card mt16 mb16" id="availability"><p class="muted">Loading availability…</p></div>
     ${editable ? `<form id="edit-stock" class="card mb16"><h2 class="mb16">Update food</h2>
@@ -40,12 +40,12 @@ export function renderFood() {
       <div class="field"><label for="food-state">Food state</label><select id="food-state" name="foodState"><option value="RAW" ${storage.food_state === "RAW" ? "selected" : ""}>Raw</option><option value="COOKED" ${storage.food_state === "COOKED" ? "selected" : ""}>Cooked</option></select></div>
       <label class="check-row"><input name="opened" type="checkbox" ${storage.is_opened ? "checked" : ""}> Opened</label>
       <label class="check-row"><input name="leftover" type="checkbox" ${storage.is_leftover ? "checked" : ""}> Leftover</label>
-      <p class="error mt12" role="alert" hidden></p><button class="btn btn-primary mt16" type="submit">Save changes</button></form>
+      <p class="error mt12" hidden></p><button class="btn btn-primary mt16" type="submit">Save changes</button></form>
       <form id="reduce-stock" class="card mb16"><h2 class="mb16">Record food used</h2>
         <div class="field"><label for="reduction">Quantity (${escapeHtml(storage.unit)})</label><input id="reduction" name="quantity" type="number" min="0.01" step="0.01" max="${escapeHtml(storage.current_quantity)}" required></div>
         <div class="field"><label for="stock-action">Action</label><select id="stock-action" name="action"><option value="consume">Consumed</option><option value="discard">Discarded</option></select></div>
         <p class="muted">Enter the amount used. Remaining food stays available.</p>
-        <p class="error mt12" role="alert" hidden></p><button class="btn btn-outline mt16" type="submit">Record quantity</button>
+        <p class="error mt12" hidden></p><button class="btn btn-outline mt16" type="submit">Record quantity</button>
       </form>` : '<p class="muted mt16 mb16">This food record is closed. Its history remains available.</p>'}
     <h2 class="mb8">History</h2><div class="card" id="food-history"><p class="muted">Loading history…</p></div>`;
   const current = () => state.household?.household_id === householdId && route.name === "food" && route.params.id === storage.storage_id;

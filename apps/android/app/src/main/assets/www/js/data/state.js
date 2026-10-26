@@ -9,7 +9,7 @@ export const ui = {
 
 function emptyState() {
   return {
-    user: null, household: null, households: [], invitations: [],
+    user: null, household: null, selectedHouseholdId: null, households: [], invitations: [],
     items: [], storage: [], unplanned: [], recipes: [], meals: [],
     settings: { apiBase: API_BASE_URL, token: sessionStorage.getItem("foodplan.token") || "" }
   };
