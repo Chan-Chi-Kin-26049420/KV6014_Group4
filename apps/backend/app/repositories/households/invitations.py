@@ -50,10 +50,11 @@ async def get_pending_invitations_by_invitee_id(
 
     return await connection.fetch(
         """
-        SELECT *
-        FROM household_invitations
+        SELECT invitations.*, households.display_name AS household_name
+        FROM household_invitations AS invitations
+        JOIN households ON households.household_id = invitations.household_id
         WHERE invitee_id = $1 AND status = 'PENDING' AND expires_at > CURRENT_TIMESTAMP
-        ORDER BY created_at, invitation_id
+        ORDER BY invitations.created_at, invitation_id
         """,
         invitee_id
     )
@@ -71,6 +72,25 @@ async def get_invitations_by_household_id(
         ORDER BY created_at, invitation_id
         """,
         household_id
+    )
+
+async def get_invitation_for_update(
+    connection: Connection,
+    *,
+    invitation_id: UUID,
+    invitee_id: UUID
+) -> Record | None:
+    """Lock an invitation addressed to the authenticated user."""
+
+    return await connection.fetchrow(
+        """
+        SELECT *, expires_at > CURRENT_TIMESTAMP AS is_valid
+        FROM household_invitations
+        WHERE invitation_id = $1 AND invitee_id = $2
+        FOR UPDATE
+        """,
+        invitation_id,
+        invitee_id
     )
 
 # Update

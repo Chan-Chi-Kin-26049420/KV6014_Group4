@@ -2,6 +2,13 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// Optional machine-local output path for builds from a long or shared source path.
+val foodplanAppBuildDirectory = providers.gradleProperty("foodplanAppBuildDirectory")
+
+if (foodplanAppBuildDirectory.isPresent) {
+    layout.buildDirectory.set(file(foodplanAppBuildDirectory.get()))
+}
+
 android {
     namespace = "com.kv6014.group4.foodplan"
     compileSdk {
@@ -14,7 +21,6 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
-
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -38,6 +44,7 @@ dependencies {
     implementation(libs.appcompat)
     implementation(libs.constraintlayout)
     implementation(libs.material)
+    implementation(libs.webkit)
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)

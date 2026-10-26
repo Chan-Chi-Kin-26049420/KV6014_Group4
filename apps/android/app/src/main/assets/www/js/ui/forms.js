@@ -1,0 +1,17 @@
+import { ui } from "../data/state.js";
+
+export async function submitForm(form, operation) {
+  if (ui.busy) return;
+  ui.busy = true;
+  const buttons = [...form.querySelectorAll('button[type="submit"]')];
+  const error = form.querySelector('[role="alert"]');
+  buttons.forEach(button => button.disabled = true);
+  if (error) error.hidden = true;
+  try { await operation(); }
+  catch (failure) {
+    if (error) { error.textContent = failure.message; error.hidden = false; }
+  } finally {
+    ui.busy = false;
+    buttons.forEach(button => button.disabled = false);
+  }
+}

@@ -9,6 +9,7 @@ from app.api.dependencies import (
 from app.schemas.households.households import (
     HouseholdCreate,
     HouseholdResponse,
+    HouseholdSummaryResponse,
     HouseholdUpdate,
 )
 from app.services.households import households as household_service
@@ -38,6 +39,21 @@ async def create_household(
     )
 
     return HouseholdResponse.model_validate(dict(household))
+
+# Household: Read
+
+@router.get("", response_model = list[HouseholdSummaryResponse])
+async def get_my_households(
+    connection: DatabaseConnection,
+    user: CurrentUser
+):
+
+    records = await household_service.get_active_households_by_user_id(
+        connection,
+        user_id = user.user_id
+    )
+
+    return [HouseholdSummaryResponse.model_validate(dict(record)) for record in records]
 
 # Household: Update
 

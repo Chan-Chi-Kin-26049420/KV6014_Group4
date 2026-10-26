@@ -107,11 +107,27 @@ def test_user_update_empty():
 def test_user_update_null(field):
     """
     Test
-    1. Explicit null values fail schema validation
+    1. Explicit null is rejected even when other valid update fields are present
+    2. Rejection comes from the model's null rule, not empty-update or field-format validation
     """
 
-    with pytest.raises(ValidationError):
-        UserUpdate(**{field: None})
+    data = {
+        "email": "noel@northumbria.ac.uk",
+        "display_name": "Noel",
+        "password": "new-password"
+    }
+    data[field] = None
+
+    with pytest.raises(ValidationError) as error:
+        UserUpdate(**data)
+
+    errors = error.value.errors()
+
+    assert len(errors) == 1
+    assert errors[0]["loc"] == ()
+    assert errors[0]["type"] == "value_error"
+    assert errors[0]["msg"] == "Value error, Update fields cannot be null"
+    assert errors[0]["input"][field] is None
 
 def test_user_update_unexpected_field():
     """

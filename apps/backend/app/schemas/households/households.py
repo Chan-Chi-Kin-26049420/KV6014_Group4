@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
@@ -31,6 +31,11 @@ class HouseholdResponse(BaseModel):
     display_name: str
     created_at: datetime
     updated_at: datetime
+
+class HouseholdSummaryResponse(HouseholdResponse):
+    """ Response: A household and the current user's role """
+
+    role: Literal["OWNER", "MEMBER"]
 
 # Update
 

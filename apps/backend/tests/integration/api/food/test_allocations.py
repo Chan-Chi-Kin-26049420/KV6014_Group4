@@ -346,6 +346,7 @@ async def test_food_allocation_rolls_back_when_insert_fails(
 
 async def test_get_active_food_allocations_by_meal_id(
     client,
+    db_connection,
     authenticated_user: AuthenticatedUser,
     created_household: HouseholdResponse,
     created_meal,
@@ -354,7 +355,50 @@ async def test_get_active_food_allocations_by_meal_id(
     """
     Test
     1. Active allocations for the requested meal can be read
+    2. Released and consumed allocations for that meal are excluded
+    3. Active allocations for another meal in the same household are excluded
     """
+
+    household_id = created_household.household_id
+    storage_id = UUID(created_food_allocation["storage_id"])
+    meal_id = UUID(created_meal["meal_id"])
+
+    async with db_connection.transaction():
+
+        other_meal_id = await db_connection.fetchval(
+            """
+            INSERT INTO meals (household_id, meal_date, meal_type, description)
+            VALUES ($1, DATE '2026-10-22', 'LUNCH', 'Another meal')
+            RETURNING meal_id
+            """,
+            household_id
+        )
+
+        await db_connection.execute(
+            """
+            INSERT INTO food_allocations (
+                household_id, storage_id, meal_id, allocated_quantity, status
+            )
+            VALUES
+                ($1, $2, $3, 25.00, 'RELEASED'),
+                ($1, $2, $3, 25.00, 'CONSUMED'),
+                ($1, $2, $4, 50.00, 'ACTIVE')
+            """,
+            household_id,
+            storage_id,
+            meal_id,
+            other_meal_id
+        )
+
+        await db_connection.execute(
+            """
+            UPDATE food_storage
+            SET current_quantity = 475.25, allocated_quantity = 250.00
+            WHERE household_id = $1 AND storage_id = $2
+            """,
+            household_id,
+            storage_id
+        )
 
     response = await client.get(
         f"/households/{created_household.household_id}"

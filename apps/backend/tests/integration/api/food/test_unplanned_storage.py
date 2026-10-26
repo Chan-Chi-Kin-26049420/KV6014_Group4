@@ -19,8 +19,8 @@ pytestmark = pytest.mark.anyio
         ("500.25", "500.25", "AVAILABLE", False),
         ("100.00", "200.00", "AVAILABLE", False),
         ("0.00", "0.00", "AVAILABLE", False),
-        ("0.00", "0.00", "CONSUMED", False),
-        ("0.00", "0.00", "DISCARDED", False)
+        ("500.25", "0.00", "CONSUMED", False),
+        ("500.25", "0.00", "DISCARDED", False)
     ]
 )
 async def test_get_unplanned_food_storage(
@@ -39,7 +39,7 @@ async def test_get_unplanned_food_storage(
     Test
     1. Available storage with positive unallocated quantity is listed
     2. Fully allocated, overallocated and zero stock are excluded
-    3. Consumed and discarded storage are excluded
+    3. Consumed and discarded storage are excluded even with positive unallocated quantity
     4. Listed storage includes quantity and food state information
     """
 
@@ -60,6 +60,7 @@ async def test_get_unplanned_food_storage(
 
         assert response.status_code == 201
 
+    # SQL permits positive quantity with a closed status
     await db_connection.execute(
         """
         UPDATE food_storage

@@ -30,7 +30,7 @@ Do not commit `.env` or the actual password file.
 
 ```bash
 docker compose \
---env-file deploy/docker/.env.example \
+--env-file deploy/docker/.env \
 -f deploy/docker/compose.yaml \
 up --build
 ```
@@ -41,7 +41,7 @@ up --build
 
 ```bash
 docker compose \
---env-file deploy/docker/.env.example \
+--env-file deploy/docker/.env \
 -f deploy/docker/compose.yaml \
 down
 ```
@@ -50,7 +50,7 @@ down
 
 ```bash
 docker compose \
---env-file deploy/docker/.env.example \
+--env-file deploy/docker/.env \
 -f deploy/docker/compose.yaml \
 down --volumes
 ```
@@ -59,7 +59,7 @@ down --volumes
 
 ```bash
 docker compose \
---env-file deploy/docker/.env.example \
+--env-file deploy/docker/.env \
 -f deploy/docker/compose.yaml \
 logs --tail=30 backend
 ```
@@ -68,7 +68,7 @@ logs --tail=30 backend
 
 ```bash
 docker compose \
---env-file deploy/docker/.env.example \
+--env-file deploy/docker/.env \
 -f deploy/docker/compose.yaml \
 run --rm \
 -v "$PWD/apps/backend/tests:/app/tests:ro" \

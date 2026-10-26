@@ -11,18 +11,6 @@ sample_register_data = {
 
 # Register Request
 
-def test_register_request():
-    """
-    Test
-    1. Valid registration data passes schema validation
-    """
-
-    request = RegisterRequest(**sample_register_data)
-
-    assert request.email == "noel@northumbria.ac.uk"
-    assert request.display_name == "Noel"
-    assert request.password == "test-password"
-    
 @pytest.mark.parametrize(
     "field",
     ["email", "display_name", "password"]

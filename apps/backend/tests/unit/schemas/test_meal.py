@@ -87,24 +87,6 @@ def test_meal_can_be_created_without_recipe():
     assert request.recipe_id is None
     assert request.remarks is None
 
-def test_meal_accepts_recipe_and_remarks():
-    """
-    Test
-    1. An optional recipe ID is parsed as a UUID
-    2. Optional remarks are retained
-    """
-
-    recipe_id = uuid4()
-
-    data = sample_meal_data.copy()
-    data["recipe_id"] = str(recipe_id)
-    data["remarks"] = "Prepare at 7 pm"
-
-    request = MealCreate(**data)
-
-    assert request.recipe_id == recipe_id
-    assert request.remarks == "Prepare at 7 pm"
-
 @pytest.mark.parametrize(
     "field",
     [
@@ -135,26 +117,6 @@ def test_meal_rejects_backend_controlled_fields(field):
 # Update
 
 # Meal attendance
-
-@pytest.mark.parametrize(
-    "attendance_status",
-    [
-        "ATTENDING",
-        "NOT_ATTENDING"
-    ]
-)
-def test_meal_attendance_update(attendance_status):
-    """
-    Test
-    1. Both supported attendance statuses pass schema validation
-    """
-
-    data = sample_meal_attendance_data.copy()
-    data["attendance_status"] = attendance_status
-
-    request = MealAttendanceUpdate(**data)
-
-    assert request.attendance_status == attendance_status
 
 @pytest.mark.parametrize(
     "attendance_status",

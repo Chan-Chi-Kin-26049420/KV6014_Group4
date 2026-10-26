@@ -278,14 +278,15 @@ async def test_get_food_storage_not_found(
 # Update
 
 @pytest.mark.parametrize(
-    "field, value",
+    "field, value, change_type, change_value",
     [
-        ("current_quantity", "200.25"),
-        ("is_opened", False),
-        ("food_state", "COOKED"),
-        ("is_leftover", True),
-        ("storage_location", "Freezer"),
-        ("storage_location", None)
+        ("current_quantity", "200.25", "CURRENT_QUANTITY", "-300.00"),
+        ("current_quantity", "600.25", "CURRENT_QUANTITY", "100.00"),
+        ("is_opened", False, "IS_OPENED", "false"),
+        ("food_state", "COOKED", "FOOD_STATE", "COOKED"),
+        ("is_leftover", True, "IS_LEFTOVER", "true"),
+        ("storage_location", "Freezer", "STORAGE_LOCATION", "Freezer"),
+        ("storage_location", None, "STORAGE_LOCATION", None)
     ]
 )
 async def test_update_food_storage_selected_field(
@@ -296,7 +297,9 @@ async def test_update_food_storage_selected_field(
     created_food_storage,
     created_food_allocation,
     field,
-    value
+    value,
+    change_type,
+    change_value
 ):
     """
     Test
@@ -304,6 +307,8 @@ async def test_update_food_storage_selected_field(
     2. Omitted fields retain their existing values
     3. Allocated quantity and food identity remain unchanged
     4. Storage location can be explicitly cleared
+    5. Each update creates one history event identifying the field and acting user
+    6. Quantity history records the increase or decrease; other fields record the new value
     """
 
     storage_id = UUID(created_food_storage["storage_id"])
@@ -346,6 +351,29 @@ async def test_update_food_storage_selected_field(
     assert record["unit"] == "g"
     assert record["allocated_quantity"] == Decimal("200.00")
     assert record["status"] == "AVAILABLE"
+
+    # Check the history written by same update
+    history_records = await db_connection.fetch(
+        """
+        SELECT *
+        FROM food_history
+        WHERE household_id = $1 AND storage_id = $2 AND event_type = 'UPDATED'
+        """,
+        created_household.household_id,
+        storage_id
+    )
+
+    assert len(history_records) == 1
+
+    history = history_records[0]
+
+    assert history["household_id"] == created_household.household_id
+    assert history["storage_id"] == storage_id
+    assert history["event_type"] == "UPDATED"
+    assert history["change_type"] == change_type
+    assert history["change_value"] == change_value
+    assert history["user_id"] == authenticated_user.user_id
+    assert history["shopping_item_id"] is None
 
 async def test_active_member_can_update_food_storage(
     client,

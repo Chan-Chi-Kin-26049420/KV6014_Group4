@@ -63,22 +63,10 @@ img { max-width: 100%; display: block; }
   }
 }
 
-.status-bar {
-  height: 44px;
-  padding: 12px 22px 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 700;
-  font-size: 15px;
-  flex-shrink: 0;
-  z-index: 3;
-}
-
 .screen {
   flex: 1;
   overflow: auto;
-  padding: 4px 18px calc(var(--tab-h) + 16px);
+  padding: 18px 18px calc(var(--tab-h) + 16px);
   scrollbar-width: none;
 }
 .screen::-webkit-scrollbar { display: none; }
@@ -92,7 +80,7 @@ img { max-width: 100%; display: block; }
   background: #fff;
   border-top: 1px solid var(--line);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   z-index: 5;
 }
 .tabbar[hidden] { display: none !important; }
@@ -793,3 +781,24 @@ h2 {
   color: var(--muted);
   margin-top: 6px;
 }
+
+/* Account and household controls reuse the existing card, colour and form styles. */
+.household-switch { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 4px 0 18px; color: var(--green-dark); font-size: 12px; text-align: left; }
+.household-switch span:first-child { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.household-switch span:last-child { flex-shrink: 0; }
+.account-intro { padding: 36px 0 28px; }
+.brand-mark { display: block; font-size: 40px; margin-bottom: 12px; }
+.household-choice { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 14px 0; text-align: left; }
+.household-choice + .household-choice { border-top: 1px solid var(--line); }
+.household-choice .muted { display: block; font-size: 12px; margin-top: 4px; }
+.invitation-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 0; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.screen { min-height: 0; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.food-link { width: 100%; text-align: left; }
+.check-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.check-row input { width: auto; }
+.recipe-instructions { white-space: pre-wrap; }
+textarea, select { max-width: 100%; }

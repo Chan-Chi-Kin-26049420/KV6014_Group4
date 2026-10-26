@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 # Create
 
@@ -12,6 +12,14 @@ class HouseholdInvitationCreate(BaseModel):
     model_config = ConfigDict(extra = "forbid")
 
     invitee_id: UUID
+
+class HouseholdEmailInvitationCreate(BaseModel):
+    """Request: Invite a registered account by email."""
+
+    model_config = ConfigDict(extra = "forbid")
+
+    email: EmailStr
+    expires_in_days: int = Field(default = 7, ge = 1, le = 30)
 
 # Read
 
@@ -26,3 +34,8 @@ class HouseholdInvitationResponse(BaseModel):
     expires_at: datetime
     created_at: datetime
     updated_at: datetime
+
+class HouseholdInvitationSummary(HouseholdInvitationResponse):
+    """Response: An invitation with its household name."""
+
+    household_name: str

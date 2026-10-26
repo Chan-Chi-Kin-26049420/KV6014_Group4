@@ -1,0 +1,43 @@
+import { state } from "../data/state.js";
+import { nameOf } from "../services/food.js";
+import { ICONS, emoji, photoImg, photoStyle } from "./assets.js";
+import { tabbarEl, toastEl } from "./dom.js";
+import { escapeHtml, qtyLabel } from "../utils/format.js";
+
+export function toast(message) {
+  toastEl.hidden = false;
+  toastEl.textContent = message;
+  clearTimeout(toastEl._timer);
+  toastEl._timer = setTimeout(() => { toastEl.hidden = true; }, 3500);
+}
+
+export function header(title, right = "") {
+  return `<div class="row between mb16"><h1>${title}</h1><div class="row gap8">${right}</div></div>`;
+}
+
+export function topbar(title, right = "") {
+  return `<div class="topbar"><button class="icon-btn" data-act="back" aria-label="Back">${ICONS.back}</button><h2>${title}</h2>${right || '<span></span>'}</div>`;
+}
+
+export function tabbar(active) {
+  const tabs = [["plan", "Home", ICONS.plan], ["pantry", "Inventory", ICONS.recipes],
+    ["meals", "Plan", ICONS.meals], ["shopping", "Shopping", ICONS.shopping], ["family", "Profile", ICONS.profile]];
+  tabbarEl.hidden = false;
+  tabbarEl.innerHTML = tabs.map(([id, label, icon]) => `<button class="tab ${id === active ? "active" : ""}" data-go="${id}" ${id === active ? 'aria-current="page"' : ""}>${icon}<span>${label}</span></button>`).join("");
+}
+
+export function animateScreen() {}
+
+export function foodThumb(name) {
+  return `<div class="thumb" style="${photoStyle(name)}">${photoImg(name)}${emoji(name)}</div>`;
+}
+
+export function foodRow(storage) {
+  return `<button class="food-row food-link" data-go="food" data-id="${storage.storage_id}">
+    ${foodThumb(nameOf(storage))}<div><div class="food-name">${escapeHtml(nameOf(storage))}</div>
+    <div class="food-meta">${qtyLabel(storage.current_quantity, storage.unit)} · ${escapeHtml(storage.storage_location || "No location")}</div></div><span class="pill ghost">Details</span></button>`;
+}
+
+export function householdSwitcher() {
+  return `<button class="household-switch" data-go="households" aria-label="Switch household"><span>${escapeHtml(state.household.display_name)}</span><span>Switch ▾</span></button>`;
+}

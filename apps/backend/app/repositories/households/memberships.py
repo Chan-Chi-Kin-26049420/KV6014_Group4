@@ -24,6 +24,29 @@ async def create_membership(
         role
     )
 
+async def join_household(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    user_id: UUID
+) -> Record:
+    """Join once, reactivating inactive membership without demoting an active owner."""
+
+    return await connection.fetchrow(
+        """
+        INSERT INTO household_memberships (household_id, user_id, role)
+        VALUES ($1, $2, 'MEMBER')
+        ON CONFLICT (household_id, user_id) DO UPDATE
+        SET status = 'ACTIVE',
+            role = CASE WHEN household_memberships.status = 'ACTIVE'
+                THEN household_memberships.role ELSE 'MEMBER' END,
+            updated_at = CURRENT_TIMESTAMP
+        RETURNING *
+        """,
+        household_id,
+        user_id
+    )
+
 # Read
 
 async def get_membership(

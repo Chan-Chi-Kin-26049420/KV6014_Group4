@@ -33,6 +33,17 @@ async def create_household(
 
     return household
 
+# Read
+
+async def get_active_households_by_user_id(
+    connection: Connection,
+    *,
+    user_id: UUID
+) -> list[Record]:
+    """List only households with an active membership for this user."""
+
+    return await households.get_active_households_by_user_id(connection, user_id)
+
 # Update
 
 async def update_household_display_name(
