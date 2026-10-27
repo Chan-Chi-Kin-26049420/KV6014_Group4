@@ -1,23 +1,37 @@
 <!DOCTYPE html>
+<!--
+  FoodPlan WebView 入口頁。
+  Android 的 WebView 只負責載入這個頁面，真正的介面和邏輯都在 js/ 裡。
+  頁面本身幾乎是空殼：一個 #screen 容器 + 一個 #tabbar 底部導航 + 一個 #toast 提示。
+-->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <!-- viewport-fit=cover 讓頁面延伸到劉海屏/圓角屏的安全區域 -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f4f7f4" />
+  <meta name="description" content="FoodPlan helps your household track food, plan meals, and waste less." />
   <title>FoodPlan</title>
+  <!-- 字型：Manrope；載入失敗時 CSS 會回退到系統字型 -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- 所有介面樣式：設計變數、卡片、底部導航、表單、動畫等 -->
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- stage 負責在桌面上居中顯示手機外殼；在手機上會鋪滿全屏 -->
   <div class="stage">
     <div class="phone" id="phone">
+      <!-- 所有頁面都渲染進 #screen，切換頁面時直接替換它的 innerHTML -->
       <main class="screen" id="screen"></main>
+      <!-- 底部 5 個導航按鈕，由 components.js 的 tabbar() 動態生成 -->
       <nav class="tabbar" id="tabbar" hidden></nav>
     </div>
   </div>
+  <!-- 全域輕提示（例如 "Food added"），3.5 秒後自動隱藏 -->
   <div class="toast" id="toast" hidden></div>
+  <!-- 整個應用唯一入口；type="module" 讓各檔案可以用 import/export 拆分 -->
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

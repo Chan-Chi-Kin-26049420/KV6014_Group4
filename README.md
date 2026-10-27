@@ -35,6 +35,36 @@ docker compose \
 up --build
 ```
 
+## Demo test account
+
+The backend starts with an empty database apart from the shared food item
+dictionary. To create the demo account and give it a kitchen worth looking at:
+
+```bash
+python3 deploy/docker/seed_demo.py
+```
+
+This creates (or reuses, so it is safe to run again):
+
+| What | Details |
+| --- | --- |
+| Test user | `admin@example.com` / `12345678` |
+| Household | `Home` |
+| Stock | 20 records across Refrigerator, Freezer, Pantry and Counter |
+| Recipes | 5 household recipes |
+| Meals | 12 meals for the current week (Mon–Sun) |
+| Attendance | `I'm in` for every meal from today onwards |
+| Reservations | Food reserved for the upcoming meals |
+
+Override the target with environment variables if needed:
+
+```bash
+API_BASE=http://127.0.0.1:8000 \
+SEED_EMAIL=admin@example.com \
+SEED_PASSWORD=12345678 \
+python3 deploy/docker/seed_demo.py
+```
+
 ## Useful commands
 
 ### Stop and remove containers
