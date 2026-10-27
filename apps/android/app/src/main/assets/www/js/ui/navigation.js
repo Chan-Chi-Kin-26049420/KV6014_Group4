@@ -6,9 +6,12 @@ export function go(name, params = {}, push = true) {
 
   setRoute({ name, params });
 
+  const hash = `#/${name}${params.id ? "/" + params.id : ""}${params.date ? "?date=" + params.date : ""}`;
+
   if (push) {
-    const hash = `#/${name}${params.id ? "/" + params.id : ""}${params.date ? "?date=" + params.date : ""}`;
     window.history.pushState({ ...route }, "", hash);
+  } else {
+    window.history.replaceState({ ...route }, "", hash);
   }
 
   render();

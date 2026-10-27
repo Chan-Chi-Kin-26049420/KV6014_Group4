@@ -2,6 +2,7 @@ import { state, ui } from "../data/state.js";
 import { apiRequest, householdPath } from "../services/api.js";
 import { loadHouseholds, login, registerAccount, selectHousehold } from "../services/account.js";
 import { $, screenElement, tabbarElement } from "../ui/dom.js";
+import { loadingPlaceholder } from "../ui/components.js";
 import { go } from "../ui/navigation.js";
 import { escapeHtml } from "../utils/format.js";
 
@@ -19,7 +20,7 @@ export function renderLogin(register = false) {
         ${register ? '<div class="field"><label for="display-name">Your name</label><input id="display-name" name="displayName" autocomplete="name" required maxlength="100"></div>' : ""}
         <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required></div>
         <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" ${register ? 'minlength="8" maxlength="128"' : ""} required></div>
-        <p class="error mb16" id="account-error" hidden></p>
+        <p class="error mb16" role="alert" id="account-error" hidden></p>
         <button class="btn btn-primary" type="submit">${register ? "Create account" : "Log in"}</button>
       </form>
       <button class="link mt16" id="toggle-registration">${register ? "Already have an account? Log in" : "New to FoodPlan? Create an account"}</button>
@@ -53,6 +54,7 @@ export function renderHouseholds() {
   screenElement.classList.add("no-tabs");
   screenElement.innerHTML = `
     <h1 class="mb8">Your households</h1><p class="muted mb16">Choose who you are planning with.</p>
+    <div id="household-loading"></div>
     <div class="card mb16">
       ${state.households.map(household => `<button class="household-choice" data-household="${escapeHtml(household.household_id)}"><span><strong>${escapeHtml(household.display_name)}</strong><span class="muted">${household.role === "OWNER" ? "Owner" : "Member"}</span></span><span>›</span></button>`).join("") || '<p class="muted">Create a household or accept an invitation to get started.</p>'}
     </div>
@@ -62,19 +64,18 @@ export function renderHouseholds() {
       <button class="link mt12" id="refresh-households">Refresh invitations</button>
     </div>
     <form id="create-household" class="card"><h2 class="mb16">Create a household</h2><div class="field"><label for="household-name">Household name</label><input id="household-name" name="displayName" maxlength="100" required placeholder="e.g. Our home"></div><button class="btn btn-primary" type="submit">Create household</button></form>
-    <p class="error mt16" id="account-error" hidden></p>
+    <p class="error mt16" role="alert" id="account-error" hidden></p>
     <button class="btn btn-outline mt16" data-act="logout">Log out</button>`;
   screenElement.querySelectorAll("[data-household]").forEach(button => {
     button.onclick = async () => submitForm(button, async () => {
-      if (!await selectHousehold(button.dataset.household)) return;
-      go("home", {}, false);
+      await openHousehold(button.dataset.household);
     });
   });
   screenElement.querySelectorAll("[data-invitation]").forEach(button => {
     button.onclick = async () => submitForm(button, async () => {
       const household = await apiRequest(`/users/me/invitations/${button.dataset.invitation}/accept`, { method: "POST" });
       await loadHouseholds();
-      if (await selectHousehold(household.household_id)) go("home", {}, false);
+      await openHousehold(household.household_id);
     });
   });
   const refresh = $("#refresh-households");
@@ -85,9 +86,19 @@ export function renderHouseholds() {
     submitForm(form, async () => {
       const household = await apiRequest("/households", { method: "POST", body: { display_name: form.displayName.value.trim() } });
       await loadHouseholds();
-      if (await selectHousehold(household.household_id)) go("home", {}, false);
+      await openHousehold(household.household_id);
     });
   };
+}
+
+async function openHousehold(householdId) {
+  const loading = $("#household-loading");
+  if (loading) loading.innerHTML = loadingPlaceholder("Loading household food and meals…");
+  try {
+    if (await selectHousehold(householdId)) go("home", {}, false);
+  } finally {
+    if (loading) loading.replaceChildren();
+  }
 }
 
 export function renderInvite() {
@@ -97,7 +108,7 @@ export function renderInvite() {
     <form class="card" id="invite-form"><p class="muted mb16">They can accept the invitation from Your households.</p>
       <div class="field"><label for="invite-email">Registered email</label><input id="invite-email" name="email" type="email" required></div>
       <div class="field"><label for="invite-days">Valid for (days)</label><input id="invite-days" name="days" type="number" min="1" max="30" value="7" required></div>
-      <p class="error mb16" id="account-error" hidden></p><button class="btn btn-primary" type="submit">Create invitation</button></form>
+      <p class="error mb16" role="alert" id="account-error" hidden></p><button class="btn btn-primary" type="submit">Create invitation</button></form>
       <button class="btn btn-soft mt16" data-go="manage-household">Back to manage household</button>`;
   const form = $("#invite-form");
   form.onsubmit = event => {

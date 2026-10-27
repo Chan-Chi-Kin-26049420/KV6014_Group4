@@ -61,6 +61,7 @@ export async function selectHousehold(householdId) {
   
   ui.search = "";
   ui.inventoryFilter = "All";
+  ui.addFoodDefaults = null;
   ui.loading = true;
 
   try {
