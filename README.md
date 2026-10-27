@@ -1,3 +1,13 @@
+## Android setup
+
+### 1. Configure the environment
+
+```bash
+cp apps/android/app/src/main/assets/www/js/config.local.example.js apps/android/app/src/main/assets/www/js/config.local.js
+```
+
+Edit `config.local.js` to point to your backend.
+
 ## Backend setup
 
 Install Docker with Docker Compose.

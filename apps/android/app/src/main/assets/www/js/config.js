@@ -6,4 +6,4 @@ export const CATEGORIES = ["All", "Vegetables", "Meat", "Eggs", "Dairy", "Drinks
 
 export const MEAL_TYPES = ["BREAKFAST", "LUNCH", "DINNER", "SNACK"];
 
-export const API_BASE_URL = "http://192.168.8.4:8000";
+export { API_BASE_URL } from "./config.local.js";

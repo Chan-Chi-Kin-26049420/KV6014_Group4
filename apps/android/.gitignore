@@ -1,6 +1,7 @@
 *.iml
 .gradle
 /local.properties
+/app/src/main/assets/www/js/config.local.js
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
