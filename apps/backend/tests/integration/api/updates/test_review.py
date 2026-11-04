@@ -3,6 +3,7 @@ from json import loads
 from uuid import UUID
 
 import pytest
+from tests.dates import day
 
 pytestmark = pytest.mark.anyio
 
@@ -30,7 +31,7 @@ async def test_interpretation_resolves_quantity_in_backend(
     base = f"/households/{created_household.household_id}/updates"
     response = await client.post(
         f"{base}/interpret", headers = authenticated_user.headers,
-        json = {"text": "Use some rice", "local_date": "2026-10-20"}
+        json = {"text": "Use some rice", "local_date": day()}
     )
 
     assert response.status_code == 200, response.text
@@ -70,7 +71,7 @@ async def test_interpretation_asks_about_precision_and_package_size(
     response = await client.post(
         f"/households/{created_household.household_id}/updates/interpret",
         headers = authenticated_user.headers,
-        json = {"text": "Use half", "local_date": "2026-10-20"}
+        json = {"text": "Use half", "local_date": day()}
     )
 
     assert response.status_code == 200, response.text
@@ -97,7 +98,7 @@ async def test_clarification_keeps_original_update_and_answers(
         {"changes": proposed_changes, "questions": []}
     ]
     path = f"/households/{created_household.household_id}/updates/interpret"
-    data = {"text": "Bought carrots, used rice and changed dinner attendance", "local_date": "2026-10-20"}
+    data = {"text": "Bought carrots, used rice and changed dinner attendance", "local_date": day()}
     first = await client.post(path, headers = authenticated_user.headers, json = data)
     assert first.status_code == 200
     assert first.json()["changes"] == []
@@ -144,7 +145,7 @@ async def test_clarification_limits(
     response = await client.post(
         f"/households/{created_household.household_id}/updates/interpret",
         headers = authenticated_user.headers,
-        json = {"text": "Use rice", "local_date": "2026-10-20", "clarifications": clarifications}
+        json = {"text": "Use rice", "local_date": day(), "clarifications": clarifications}
     )
 
     assert response.status_code == 422
@@ -166,7 +167,7 @@ async def test_review_projects_fraction_after_earlier_changes(
         f"/households/{created_household.household_id}/updates/review",
         headers = authenticated_user.headers,
         json = {
-            "local_date": "2026-10-20",
+            "local_date": day(),
             "changes": [
                 {"action": "consume_food", "storage_id": storage_id, "quantity": "100"},
                 {"action": "discard_food", "storage_id": storage_id, "quantity_mode": "fraction", "quantity": "0.5"}
@@ -197,7 +198,7 @@ async def test_review_changed_target_recalculates_fraction(
     )
     assert second.status_code == 201
     data = {
-        "local_date": "2026-10-20",
+        "local_date": day(),
         "changes": [{"action": "consume_food", "storage_id": whole_food_storage["storage_id"], "quantity_mode": "fraction", "quantity": "0.5"}]
     }
     first = await client.post(f"{base}/updates/review", headers = authenticated_user.headers, json = data)
@@ -232,7 +233,7 @@ async def test_review_requires_membership_and_scoped_records(
     )
     assert other.status_code == 201
     path = f"/households/{created_household.household_id}/updates/review"
-    data = {"local_date": "2026-10-20", "changes": [{"action": "consume_food", "storage_id": created_food_storage["storage_id"], "quantity": "10"}]}
+    data = {"local_date": day(), "changes": [{"action": "consume_food", "storage_id": created_food_storage["storage_id"], "quantity": "10"}]}
 
     assert (await client.post(path, json = data)).status_code == 401
     assert (await client.post(path, headers = another_user.headers, json = data)).status_code == 403
@@ -246,7 +247,7 @@ async def test_review_requires_membership_and_scoped_records(
     clarification = await client.post(
         f"/households/{created_household.household_id}/updates/interpret", headers = authenticated_user.headers,
         json = {
-            "text": "Use rice", "local_date": "2026-10-20",
+            "text": "Use rice", "local_date": day(),
             "clarifications": [{"question": "Which rice?", "answer": "This record", "selected_storage_id": other.json()["storage_id"]}]
         }
     )
@@ -271,7 +272,7 @@ async def test_review_rejects_invalid_quantity_modes(
     response = await client.post(
         f"/households/{created_household.household_id}/updates/review",
         headers = authenticated_user.headers,
-        json = {"local_date": "2026-10-20", "changes": [{"action": "consume_food", "storage_id": created_food_storage["storage_id"], **fields}]}
+        json = {"local_date": day(), "changes": [{"action": "consume_food", "storage_id": created_food_storage["storage_id"], **fields}]}
     )
 
     assert response.status_code == 422
@@ -300,7 +301,7 @@ async def test_confirmation_rejects_unresolved_quantity(
     reviewed = await client.post(
         f"{base}/review",
         headers = authenticated_user.headers,
-        json = {"local_date": "2026-10-20", "changes": [change]}
+        json = {"local_date": day(), "changes": [change]}
     )
 
     assert reviewed.status_code == 200, reviewed.text
@@ -328,7 +329,7 @@ async def test_fraction_confirmation_requires_reviewed_version(
     base = f"/households/{created_household.household_id}"
     review = await client.post(
         f"{base}/updates/review", headers = authenticated_user.headers,
-        json = {"local_date": "2026-10-20", "changes": [{"action": "consume_food", "storage_id": whole_food_storage["storage_id"], "quantity_mode": "fraction", "quantity": "0.5"}]}
+        json = {"local_date": day(), "changes": [{"action": "consume_food", "storage_id": whole_food_storage["storage_id"], "quantity_mode": "fraction", "quantity": "0.5"}]}
     )
     assert review.status_code == 200
     changed = await client.patch(

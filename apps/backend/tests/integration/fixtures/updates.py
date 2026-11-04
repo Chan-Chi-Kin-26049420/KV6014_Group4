@@ -4,6 +4,7 @@ import pytest
 
 from app.integrations.qwen import QwenClient
 from app.integrations.dependencies import get_qwen_client
+from tests.dates import day
 
 @pytest.fixture
 def proposed_changes(created_food_storage, created_meal):
@@ -17,7 +18,7 @@ def proposed_changes(created_food_storage, created_meal):
         {"action": "consume_food", "storage_id": created_food_storage["storage_id"], "quantity": "100"},
         {
             "action": "add_meal",
-            "meal": {"meal_date": "2026-10-22", "meal_type": "DINNER", "description": "Rice and carrots"}
+            "meal": {"meal_date": day(2), "meal_type": "DINNER", "description": "Rice and carrots"}
         },
         {"action": "set_attendance", "meal_id": created_meal["meal_id"], "attendance_status": "NOT_ATTENDING"}
     ]
@@ -40,7 +41,7 @@ async def interpreted_update(client, authenticated_user, created_household, upda
     response = await client.post(
         f"/households/{created_household.household_id}/updates/interpret",
         headers = authenticated_user.headers,
-        json = {"text": "Bought two carrots, used 100 g rice, plan dinner and I will be out tomorrow.", "local_date": "2026-10-20"}
+        json = {"text": "Bought two carrots, used 100 g rice, plan dinner and I will be out tomorrow.", "local_date": day()}
     )
 
     assert response.status_code == 200, response.text

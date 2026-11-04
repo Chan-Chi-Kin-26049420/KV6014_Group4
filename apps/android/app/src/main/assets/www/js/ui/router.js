@@ -3,14 +3,19 @@ import { renderHouseholds } from "../screens/account/households.js";
 import { renderInvite } from "../screens/account/invite.js";
 import { renderLogin } from "../screens/account/login.js";
 import { renderManageHousehold } from "../screens/account/manage-household.js";
+import { renderMembers } from "../screens/account/members.js";
 import { renderProfile } from "../screens/account/profile.js";
 import { renderAddFood } from "../screens/food/add-food.js";
+import { renderEditFood } from "../screens/food/edit-food.js";
 import { renderFood } from "../screens/food/food-detail.js";
 import { renderInventory } from "../screens/food/inventory.js";
+import { renderUseFood } from "../screens/food/use-food.js";
 import { renderHome } from "../screens/home.js";
 import { renderAddMeal } from "../screens/meals/add-meal.js";
+import { renderFinishMeal } from "../screens/meals/finish-meal.js";
 import { renderMeal } from "../screens/meals/meal-detail.js";
 import { renderMeals } from "../screens/meals/meals.js";
+import { renderReserveFood } from "../screens/meals/reserve-food.js";
 import { renderAddRecipe } from "../screens/recipes/add-recipe.js";
 import { renderRecipe } from "../screens/recipes/recipe-detail.js";
 import { renderRecipes } from "../screens/recipes/recipes.js";
@@ -22,10 +27,14 @@ const SCREENS = {
   home: renderHome,
   inventory: renderInventory,
   food: renderFood,
+  "edit-food": renderEditFood,
+  "use-food": renderUseFood,
   "add-food": renderAddFood,
   meals: renderMeals,
   meal: renderMeal,
   "add-meal": renderAddMeal,
+  "reserve-food": renderReserveFood,
+  "finish-meal": renderFinishMeal,
   recipes: renderRecipes,
   recipe: renderRecipe,
   "add-recipe": renderAddRecipe,
@@ -33,6 +42,7 @@ const SCREENS = {
   updates: renderUpdates,
   profile: renderProfile,
   "manage-household": renderManageHousehold,
+  members: renderMembers,
   invite: renderInvite
 };
 

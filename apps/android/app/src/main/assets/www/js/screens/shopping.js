@@ -1,44 +1,39 @@
-import { getFoodStock, openedStorage } from "../services/food.js";
-import { getMeals, plannedMeals } from "../services/meals.js";
+import { getFoodStock, useFirstStorage, shortStorage } from "../services/food.js";
 import { ICONS } from "../ui/assets.js";
-import { emptyState, foodList, header, heroStats, mutedCard, sectionHead, tabbar } from "../ui/components.js";
+import { foodList, fridgeNote, header, mutedCard, sectionHead, tabbar } from "../ui/components.js";
 import { loadScreen, paint } from "../ui/screen.js";
+import { qtyLabel } from "../utils/format.js";
 
 export function renderShopping() {
 
   tabbar("shopping");
 
-  const frame = header("Shopping & pantry check");
+  const frame = header("Shopping");
 
-  loadScreen({ frame, label: "Checking your kitchen…" }, async () => {
+  loadScreen({ frame, label: "Checking your kitchen…" }, () => getFoodStock(), ({ available }) => {
 
-    const [stock, meals] = await Promise.all([getFoodStock({ unplanned: true }), getMeals()]);
-    return { stock, meals };
+    const short = shortStorage(available);
 
-  }, ({ stock, meals }) => paint(`
-    ${frame}
+    // The list is the note on the fridge: what planned meals still need
+    const lines = short.length
+      ? short.map(storage => ({
+        label: storage.name,
+        value: `Buy ${qtyLabel(storage.shortage_quantity, storage.unit)}. Meals need ${qtyLabel(storage.allocated_quantity, storage.unit)}, you have ${qtyLabel(storage.current_quantity, storage.unit)}.`,
+        tone: "buy",
+        go: "food",
+        id: storage.storage_id
+      }))
+      : [{ label: "All set", value: "Nothing to buy for your planned meals." }];
 
-    <section class="hero shopping-hero">
-      ${ICONS.leaf}
-      <div class="hero-kicker">${ICONS.shopping}<span>Before you buy</span></div>
-      <h2>Shop your kitchen first.</h2>
-      <p>Check quantities and planned meals before adding more.</p>
-      ${heroStats([
-        [stock.available.length, "at home"],
-        [stock.unplanned.length, "food to plan"],
-        [plannedMeals(meals).length, "meals planned"]
-      ])}
-    </section>
+    paint(`
+      ${frame}
+      ${fridgeNote("Shopping list", lines, "shopping")}
 
-    ${stock.available.length ? "" : emptyState("Start with what you have", "Record food at home before checking what to buy.", "Add food at home", "add-food")}
+      ${sectionHead("Use what you have first", `<button class="link" data-go="inventory">Inventory ${ICONS.chevron}</button>`)}
+      ${foodList(useFirstStorage(available).slice(0, 3), mutedCard("Nothing waiting to be used."))}
 
-    ${sectionHead("Opened & leftovers", '<button class="link" data-go="inventory">See all</button>')}
-    ${foodList(openedStorage(stock.available).slice(0, 3), mutedCard("No opened food or leftovers recorded."))}
+      <p class="tiny mt16">Shopping plans you can edit are coming later. This list only covers food reserved for meals.</p>`);
 
-    ${sectionHead("Food still to plan", '<button class="link" data-go="meals">Meals ›</button>')}
-    ${foodList(stock.unplanned.slice(0, 3), mutedCard("No unreserved food."))}
-
-    <button class="btn btn-primary mt16 mb16" data-go="inventory">Check inventory</button>
-    <p class="muted">Shopping lists are not available yet.</p>`));
+  });
 
 }

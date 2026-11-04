@@ -2,6 +2,7 @@ import pytest
 
 from app.schemas.households.households import HouseholdResponse
 from tests.integration.fixtures.types import AuthenticatedUser
+from tests.dates import day
 
 # Create
 
@@ -48,7 +49,8 @@ async def created_meal(client, authenticated_user: AuthenticatedUser, created_ho
         f"/households/{created_household.household_id}/meals",
         headers = authenticated_user.headers,
         json = {
-            "meal_date": "2026-10-21",
+            "meal_date": day(1),
+            "local_date": day(),
             "meal_type": "DINNER",
             "description": "Chicken rice"
         }
@@ -65,7 +67,8 @@ async def another_household_meal(client, another_user: AuthenticatedUser, anothe
         f"/households/{another_household.household_id}/meals",
         headers = another_user.headers,
         json = {
-            "meal_date": "2026-10-21",
+            "meal_date": day(1),
+            "local_date": day(),
             "meal_type": "DINNER",
             "description": "Vegetable rice"
         }

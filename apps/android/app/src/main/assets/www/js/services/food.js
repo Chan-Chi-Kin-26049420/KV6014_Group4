@@ -73,10 +73,27 @@ export function findItemByName(items, name) {
 
 }
 
-// Opened food and leftovers should be used first
-export function openedStorage(stock) {
+// Food that has been at home this many days counts as waiting a while
+const LONG_STORED_DAYS = 7;
 
-  return stock.filter(storage => storage.is_opened || storage.is_leftover);
+// Use first: leftovers, then opened food, then food that has been at home a while (oldest first)
+export function useFirstStorage(stock) {
+
+  const longStored = Date.now() - LONG_STORED_DAYS * 24 * 60 * 60 * 1000;
+  const rank = storage => storage.is_leftover ? 0 : storage.is_opened ? 1 : 2;
+
+  return stock
+    .filter(storage => storage.is_leftover || storage.is_opened || new Date(storage.created_at).getTime() <= longStored)
+    .sort((first, second) => rank(first) - rank(second) || new Date(first.created_at) - new Date(second.created_at));
+
+}
+
+// Meals reserve more than is in stock, so the difference needs buying
+export function shortStorage(stock) {
+
+  return stock
+    .map(storage => ({ ...storage, shortage_quantity: Number(storage.allocated_quantity) - Number(storage.current_quantity) }))
+    .filter(storage => storage.shortage_quantity > 0);
 
 }
 

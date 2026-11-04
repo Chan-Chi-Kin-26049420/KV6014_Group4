@@ -59,6 +59,7 @@ async def get_pending_invitations_by_invitee_id(
         invitee_id
     )
 
+# Invitations sent by a household, newest first; a pending invitation past its expiry reads as expired
 async def get_invitations_by_household_id(
     connection: Connection,
     household_id: UUID
@@ -66,10 +67,18 @@ async def get_invitations_by_household_id(
 
     return await connection.fetch(
         """
-        SELECT *
-        FROM household_invitations
-        WHERE household_id = $1
-        ORDER BY created_at, invitation_id
+        SELECT invitations.invitation_id, invitations.household_id, invitations.inviter_id,
+            invitations.invitee_id, invitations.expires_at, invitations.created_at, invitations.updated_at,
+            CASE
+                WHEN invitations.status = 'PENDING' AND invitations.expires_at <= CURRENT_TIMESTAMP THEN 'EXPIRED'
+                ELSE invitations.status
+            END AS status,
+            invitee.email AS invitee_email,
+            invitee.display_name AS invitee_name
+        FROM household_invitations AS invitations
+        JOIN users AS invitee ON invitee.user_id = invitations.invitee_id
+        WHERE invitations.household_id = $1
+        ORDER BY invitations.created_at DESC, invitations.invitation_id
         """,
         household_id
     )

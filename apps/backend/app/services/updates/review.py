@@ -85,13 +85,16 @@ async def review_update_changes(
                 # Warn when this change leaves less than the meals have reserved
                 shortage = food_storage.get_food_shortage(record)
 
-        elif change.action == "set_attendance":
+        elif change.action in ("set_attendance", "complete_meal"):
 
             meal_id = str(change.meal_id)
 
             record = await meals.get_meal_by_id(household, meal_id = change.meal_id)
 
-            meal_attendance.validate_meal_attendance(record, local_date = local_date)
+            if change.action == "set_attendance":
+                meal_attendance.validate_meal_attendance(record, local_date = local_date)
+            else:
+                meals.validate_meal_completion(record, local_date)
 
             snapshots["meals"][meal_id] = record["updated_at"].isoformat()
             current_attendance = await attendance_repository.get_meal_attendance_by_user_id(
@@ -104,6 +107,9 @@ async def review_update_changes(
 
         elif change.action == "add_food":
             food_storage.validate_food_units(change.item.default_unit, change.storage.unit)
+
+        elif change.action == "add_meal":
+            meals.validate_meal_date(change.meal.meal_date, local_date)
 
         resolved_changes.append(change)
         calculations.append(calculation)

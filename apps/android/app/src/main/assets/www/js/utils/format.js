@@ -26,13 +26,6 @@ export function addDaysISO(value, amount) {
 
 }
 
-export function startOfWeekISO(value) {
-
-  const date = dateFromISO(value);
-  return addDaysISO(value, -((date.getDay() + 6) % 7));
-
-}
-
 export function shortDateLabel(value) {
 
   return dateFromISO(value).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });

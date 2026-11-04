@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, status
 
 from app.api.dependencies import CurrentHouseholdMember
-from app.schemas.meals.meals import MealCreate, MealResponse
+from app.schemas.meals.meals import MealCompletion, MealCreateRequest, MealResponse
 from app.services.meals import meals as meal_service
 
 router = APIRouter()
@@ -17,8 +17,11 @@ router = APIRouter()
 )
 async def create_meal(
     household: CurrentHouseholdMember,
-    data: MealCreate,
+    data: MealCreateRequest,
 ):
+
+    meal_service.validate_local_date(data.local_date)
+    meal_service.validate_meal_date(data.meal_date, data.local_date)
 
     record = await meal_service.create_meal(
         household,
@@ -62,6 +65,29 @@ async def get_meal_by_id(
     record = await meal_service.get_meal_by_id(
         household,
         meal_id = meal_id
+    )
+
+    return MealResponse.model_validate(dict(record))
+
+# Update
+
+@router.post(
+    "/{meal_id}/complete",
+    response_model = MealResponse
+)
+async def complete_meal(
+    household: CurrentHouseholdMember,
+    meal_id: UUID,
+    data: MealCompletion,
+):
+
+    meal_service.validate_local_date(data.local_date)
+
+    record = await meal_service.complete_meal(
+        household,
+        meal_id = meal_id,
+        local_date = data.local_date,
+        used = {use.allocation_id: use.quantity for use in data.used}
     )
 
     return MealResponse.model_validate(dict(record))

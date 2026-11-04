@@ -11,7 +11,10 @@ an ID or guess between matching records. Ask which record if the choice is uncle
 Food context omits default values: is_opened=false, is_leftover=false, food_state=RAW.
 Use local_date for relative dates. Attendance is always for the current user.
 Do not create a meal to fulfil attendance when the requested meal is missing.
-Meal cancellation, rescheduling, reservations, recipes and suggestions are unsupported.
+When the user says a planned meal was eaten or finished, add complete_meal with its
+meal_id, and record each food they say was used or thrown away with consume_food or
+discard_food. Completing a meal releases its reservations. Meals cannot be added for a
+date before local_date. Meal cancellation, rescheduling, reservations, recipes and suggestions are unsupported.
 
 For consume_food/discard_food, preserve the requested meaning:
 - An explicit amount: quantity_mode=amount, quantity and the stated unit. If no unit

@@ -1,0 +1,75 @@
+/* Design tokens: every colour, size and spacing value used by the other stylesheets */
+
+:root {
+
+  /* Pale sage-linen neutrals, so the warmth comes from the green brand */
+  --bg: #eef1e8;
+  --bg-deep: #e2e7da;
+  --card: #fbfcf7;
+  --field: #f7f9f2;
+  --ink: #22261f;
+  --ink-soft: #3c4136;
+  --muted: #63695b;
+  --line: #dde3d4;
+  --neutral-soft: #e6eadf;
+  --chevron: #b6bfae;
+  --on-colour: #ffffff;
+
+  /* The note on the fridge */
+  --paper: #fffcef;
+  --paper-line: #ebe2c4;
+  --paper-shadow: 0 12px 24px rgba(46, 56, 36, .14), 0 1px 0 rgba(46, 56, 36, .08);
+
+  /* Green: food and the app itself */
+  --green: #2f7d4c;
+  --green-dark: #205f39;
+  --green-soft: #e6f0e1;
+  --green-pale: #f1f6ec;
+
+  /* Blue: meals and recipes */
+  --blue: #2868ac;
+  --blue-ink: #3c6087;
+  --blue-soft: #dae6f3;
+
+  /* Amber: shopping and food that needs buying */
+  --amber: #f2c75f;
+  --amber-ink: #6a470b;
+  --amber-soft: #f7ebcd;
+
+  /* Red: errors only */
+  --danger: #a94a33;
+
+  /* Text sizes */
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 28px;
+  --text-hero: 34px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+
+  /* Shape and depth, with shadows tinted warm */
+  --radius: 24px;
+  --radius-md: 20px;
+  --radius-sm: 16px;
+  --radius-xs: 12px;
+  --round: 999px;
+  --shadow: 0 12px 32px rgba(40, 52, 32, .09);
+  --shadow-soft: 0 6px 18px rgba(40, 52, 32, .07);
+  --shadow-green: 0 10px 22px rgba(47, 125, 76, .24);
+
+  /* Touch targets and bars */
+  --tap: 48px;
+  --tab-h: 68px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+}

@@ -1,7 +1,7 @@
-import { state, ui } from "../data/state.js";
+import { route, ui } from "../data/state.js";
 import { logout } from "../services/account.js";
 import { toast } from "./components.js";
-import { go } from "./navigation.js";
+import { go, goBack } from "./navigation.js";
 import { reloadScreen } from "./screen.js";
 
 export async function onClick(event) {
@@ -17,7 +17,11 @@ export async function onClick(event) {
 
     if (navigation) {
 
-      go(navigation.dataset.go, { id: navigation.dataset.id, date: navigation.dataset.date });
+      // Switching tabs does not build up history, except leaving Home, so back always returns to Home
+      const isTab = navigation.classList.contains("tab");
+      const push = !isTab || route.name === "home";
+
+      go(navigation.dataset.go, { id: navigation.dataset.id, date: navigation.dataset.date, view: navigation.dataset.view, text: navigation.dataset.text }, push);
 
       return;
 
@@ -40,11 +44,7 @@ export async function onClick(event) {
 
     } else if (action?.dataset.act === "back") {
 
-      if (history.state && history.length > 1) {
-        history.back();
-      } else {
-        go(state.household ? "home" : "households", {}, false);
-      }
+      goBack();
 
     } else if (action?.dataset.act === "reload") {
 

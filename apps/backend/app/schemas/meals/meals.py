@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -16,6 +17,11 @@ class MealCreate(BaseModel):
     description: str = Field(min_length = 1, max_length = 200)
     recipe_id: UUID | None = None
     remarks: str | None = None
+
+class MealCreateRequest(MealCreate):
+    """ Request: Create a meal, with the user's local date so past dates can be rejected """
+
+    local_date: date
 
 # Read
 
@@ -40,3 +46,26 @@ class MealSummary(BaseModel):
     date: date
     type: str
     description: str
+
+# Update
+
+class MealFoodUse(BaseModel):
+    """ Request: How much of one reserved food the meal actually used """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    allocation_id: UUID
+    quantity: Decimal = Field(
+        ge = 0,
+        max_digits = 12,
+        decimal_places = 2,
+        allow_inf_nan = False
+    )
+
+class MealCompletion(BaseModel):
+    """ Request: Mark a meal finished and record the reserved food it used """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    local_date: date
+    used: list[MealFoodUse] = Field(max_length = 100)

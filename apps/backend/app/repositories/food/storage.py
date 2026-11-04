@@ -151,6 +151,27 @@ async def increase_allocated_quantity(
         allocated_quantity
     )
 
+# Reservations are released even for stock that has since been used up
+async def decrease_allocated_quantity(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    storage_id: UUID,
+    allocated_quantity: Decimal
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        UPDATE food_storage
+        SET allocated_quantity = GREATEST(allocated_quantity - $3::numeric, 0), updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND storage_id = $2
+        RETURNING *
+        """,
+        household_id,
+        storage_id,
+        allocated_quantity
+    )
+
 async def update_food_storage(
     connection: Connection,
     *,

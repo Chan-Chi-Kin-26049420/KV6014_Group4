@@ -7,10 +7,13 @@ import { go } from "./navigation.js";
 // Track the latest screen load so a slow response cannot replace a newer screen
 let latestLoad = 0;
 
-// Draw a screen, with the household switcher on screens inside a household
+// The household switcher sits only on the main tab screens; detail and form screens have a back button
+const TAB_SCREENS = ["home", "inventory", "meals", "recipes", "shopping", "profile"];
+
 export function paint(html, { switcher = true } = {}) {
 
-  screenElement.innerHTML = `${switcher && state.household ? householdSwitcher() : ""}${html}`;
+  const showSwitcher = switcher && state.household && TAB_SCREENS.includes(route.name);
+  screenElement.innerHTML = `${showSwitcher ? householdSwitcher() : ""}${html}`;
 
 }
 

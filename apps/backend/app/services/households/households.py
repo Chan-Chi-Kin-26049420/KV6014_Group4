@@ -46,6 +46,10 @@ async def get_active_households_by_user_id(
 
 # Update
 
+async def get_household_members(household: HouseholdAccess) -> list[Record]:
+
+    return await memberships.get_active_memberships_by_household_id(household.connection, household.household_id)
+
 async def update_household_display_name(
     household: HouseholdAccess,
     *,

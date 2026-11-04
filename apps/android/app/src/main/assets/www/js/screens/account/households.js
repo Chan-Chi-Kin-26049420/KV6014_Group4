@@ -1,12 +1,13 @@
 import { state } from "../../data/state.js";
 import { acceptInvitation, createHousehold, getHouseholds, getInvitations, selectHousehold } from "../../services/households.js";
-import { header, hideTabbar, tabbar, topbar } from "../../ui/components.js";
+import { ICONS } from "../../ui/assets.js";
+import { header, hideTabbar, sectionHead, tabbar, topbar } from "../../ui/components.js";
 import { $, screenElement } from "../../ui/dom.js";
 import { formError, inputField } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
 import { go } from "../../ui/navigation.js";
 import { loadScreen, paint } from "../../ui/screen.js";
-import { escapeHtml } from "../../utils/format.js";
+import { escapeHtml, initials } from "../../utils/format.js";
 
 export function renderHouseholds() {
 
@@ -38,15 +39,15 @@ function showHouseholds({ households, invitations }) {
     ${hasHouseholds ? householdList(households) : ""}
     ${invitationList(invitations)}
 
-    <details class="card household-details" ${hasHouseholds || invitations.length ? "" : "open"}>
-      <summary>Create a household</summary>
+    <details class="list-card household-details mt16" ${hasHouseholds || invitations.length ? "" : "open"}>
+      <summary>Start a new household</summary>
       <form id="create-household" class="mt16">
         ${inputField("Household name", { id: "household-name", name: "displayName", required: true, attributes: 'maxlength="100" placeholder="e.g. Our home"' })}
         <button class="btn btn-primary" type="submit">Create household</button>
       </form>
     </details>
 
-    ${state.household ? '<button class="btn btn-outline mt16" data-go="home">Back to home</button>' : '<button class="btn btn-outline mt16" data-act="logout">Log out</button>'}`, { switcher: false });
+    ${state.household ? "" : '<button class="btn btn-outline mt16" data-act="logout">Log out</button>'}`, { switcher: false });
 
   bindHouseholds(households);
 
@@ -55,11 +56,13 @@ function showHouseholds({ households, invitations }) {
 function householdList(households) {
 
   return `
-    <section class="card mb16" aria-label="Available households">
+    ${sectionHead("Your households")}
+    <section class="list-card" aria-label="Your households">
       ${households.map(household => `
         <button class="household-choice" data-household="${escapeHtml(household.household_id)}">
-          <span class="grow"><strong>${escapeHtml(household.display_name)}</strong><span class="muted">${household.role === "OWNER" ? "Owner" : "Member"}</span></span>
-          ${state.household?.household_id === household.household_id ? '<span class="tag ok">Current</span>' : '<span aria-hidden="true">›</span>'}
+          <span class="household-badge" aria-hidden="true">${escapeHtml(initials(household.display_name))}</span>
+          <span class="grow"><strong>${escapeHtml(household.display_name)}</strong><span class="tiny">${household.role === "OWNER" ? "Owner" : "Member"}</span></span>
+          ${state.household?.household_id === household.household_id ? '<span class="tag ok">Open now</span>' : `<span class="chev">${ICONS.chevron}</span>`}
         </button>`).join("")}
     </section>`;
 
@@ -68,15 +71,15 @@ function householdList(households) {
 function invitationList(invitations) {
 
   return `
-    <section class="card mb16 household-invitations">
-      <h2 class="mb12">Invitations${invitations.length ? ` (${invitations.length})` : ""}</h2>
+    ${sectionHead("Invitations", '<button class="link" data-act="reload">Refresh</button>')}
+    <section class="list-card household-invitations">
       ${invitations.map(invitation => `
         <div class="invitation-row">
-          <strong>${escapeHtml(invitation.household_name)}</strong>
-          <button class="btn btn-soft" data-invitation="${escapeHtml(invitation.invitation_id)}">Accept invitation</button>
-        </div>`).join("") || '<p class="muted">No invitations yet.</p>'}
+          <span class="household-badge" aria-hidden="true">${escapeHtml(initials(invitation.household_name))}</span>
+          <strong class="grow">${escapeHtml(invitation.household_name)}</strong>
+          <button class="btn btn-soft" data-invitation="${escapeHtml(invitation.invitation_id)}">Join</button>
+        </div>`).join("") || '<p class="muted">No invitations right now.</p>'}
       <p class="tiny mt12">To join a household, ask its owner to invite <strong>${escapeHtml(state.user.email)}</strong>.</p>
-      <button class="link mt12" data-act="reload">Refresh invitations</button>
     </section>`;
 
 }

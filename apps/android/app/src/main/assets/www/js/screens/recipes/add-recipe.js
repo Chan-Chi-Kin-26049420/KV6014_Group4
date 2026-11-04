@@ -21,8 +21,7 @@ export function renderAddRecipe() {
       ${inputField("Servings", { id: "recipe-servings", name: "servings", type: "number", value: 2, required: true, attributes: 'min="1" step="1"' })}
       ${formError()}
       <button class="btn btn-primary mt16" type="submit">Save recipe</button>
-    </form>
-    <button class="btn btn-soft mt16" data-go="recipes">Back to recipes</button>`);
+    </form>`);
 
   const form = $("#recipe-form");
   form.onsubmit = event => {
@@ -38,7 +37,7 @@ export function renderAddRecipe() {
       });
 
       if (isCurrent()) {
-        go("recipe", { id: recipe.recipe_id });
+        go("recipe", { id: recipe.recipe_id }, false);
       }
 
     });

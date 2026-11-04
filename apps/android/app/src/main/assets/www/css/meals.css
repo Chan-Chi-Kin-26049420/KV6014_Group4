@@ -1,0 +1,134 @@
+/* Meals, meal detail and recipes, in blue */
+
+/* [<] date range [>] [calendar] */
+.week-heading { display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap) var(--tap); align-items: center; gap: var(--space-2); margin: var(--space-4) 0 var(--space-3); }
+.week-heading strong { text-align: center; font-size: var(--text-md); }
+.week-heading .icon-btn.ghost { background: var(--blue-soft); color: var(--blue-ink); }
+
+.calendar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-4); }
+.day {
+  width: 100%;
+  min-width: 0;
+  min-height: 88px;
+  padding: var(--space-2) var(--space-1);
+  border-radius: 17px;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-shadow: var(--shadow-soft);
+  color: var(--muted);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.day span { font-size: var(--text-sm); font-weight: 600; }
+.day.has { border-bottom: 3px solid var(--blue); }
+.day.active { background: var(--blue); color: var(--on-colour); box-shadow: 0 8px 18px rgba(40, 104, 172, .26); }
+
+.date-picker { display: flex; align-items: end; gap: var(--space-3); margin-bottom: var(--space-4); }
+.date-picker .field { flex: 1; min-width: 0; margin-bottom: 0; }
+
+.meal-view { margin-bottom: var(--space-1); }
+.meal-view strong { font-size: var(--text-md); }
+.meal-list { display: block; }
+.meal-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  background: var(--blue-soft);
+  box-shadow: var(--shadow-soft);
+}
+.meal-card + .meal-card { margin-top: 14px; }
+.meal-card strong { display: block; }
+.meal-card > .pill { flex-shrink: 0; background: var(--card); color: var(--blue-ink); }
+.meal-emoji {
+  width: 42px; height: 42px;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--blue-ink);
+  display: grid; place-items: center;
+  flex-shrink: 0;
+}
+.meal-card-body { flex: 1; min-width: 0; }
+.meal-type-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 5px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--round);
+  background: var(--card);
+  color: var(--blue-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.recipe-list { background: var(--card); border-radius: var(--radius); padding: var(--space-1) 14px; box-shadow: var(--shadow); }
+.recipe-list:has(.empty-state) { padding: 0; }
+.recipe-card {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+  text-align: left;
+  padding: 13px 0;
+}
+.recipe-card + .recipe-card { border-top: 1px solid var(--line); }
+.recipe-card .grow { overflow-wrap: anywhere; }
+.recipe-card .food-name { white-space: normal; display: block; }
+.recipe-card .chev { align-self: center; }
+.recipe-thumb {
+  width: 62px; height: 62px;
+  border-radius: 17px;
+  background: var(--blue-soft);
+  display: grid; place-items: center;
+  font-size: var(--text-3xl);
+  flex-shrink: 0;
+}
+.recipe-instructions { white-space: pre-wrap; font-size: var(--text-lg); line-height: 1.6; color: var(--ink-soft); overflow-wrap: anywhere; }
+
+@media (max-width: 350px) {
+  .day { border-radius: var(--radius-xs); }
+  .meal-card { flex-wrap: wrap; }
+}
+
+/* One row per food on the reserve and finish pages: what there is, an amount, what is left */
+.portion-list { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 var(--space-4); }
+.portion { padding: var(--space-4) 0; }
+.portion + .portion { border-top: 1px solid var(--line); }
+.portion-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-2); }
+.portion-head span { color: var(--muted); font-weight: 600; font-size: var(--text-md); text-align: right; }
+.portion-input {
+  width: 100%;
+  min-height: var(--tap);
+  border: 1.5px solid var(--line);
+  background: var(--field);
+  border-radius: 14px;
+  padding: 12px 13px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  outline: none;
+}
+.portion-input:focus { border-color: var(--green); background: var(--card); }
+.portion-input:disabled { opacity: .55; }
+.portion-after { margin-top: 6px; font-size: var(--text-md); font-weight: 700; color: var(--green-dark); }
+.portion-after.short { color: var(--amber-ink); }
+
+/* Am I eating at home? Two clear answers that save straight away */
+.attendance-choices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.attendance-choice {
+  min-height: var(--tap);
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.attendance-choice.on { background: var(--blue); border-color: var(--blue); color: var(--on-colour); }
+.attendance-choice:active { transform: scale(.98); }

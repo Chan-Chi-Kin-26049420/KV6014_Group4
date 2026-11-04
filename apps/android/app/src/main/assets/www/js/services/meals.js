@@ -4,9 +4,10 @@ import { apiRequest, householdPath } from "./api.js";
 
 // Create
 
+// The local date lets the backend reject meals planned for a past day
 export async function createMeal(data) {
 
-  return apiRequest(householdPath("/meals"), { method: "POST", body: data });
+  return apiRequest(householdPath("/meals"), { method: "POST", body: { ...data, local_date: todayISO() } });
 
 }
 
@@ -44,7 +45,7 @@ export async function getMealAttendance(mealId) {
 
 }
 
-export function plannedMeals(meals) {
+function plannedMeals(meals) {
 
   return meals.filter(meal => meal.status === "PLANNED");
 
@@ -65,6 +66,15 @@ export function compareMeals(first, second) {
 }
 
 // Update
+
+// Mark a meal finished with how much of each reserved food was actually used
+export async function completeMeal(mealId, used) {
+
+  return apiRequest(householdPath(`/meals/${mealId}/complete`), {
+    method: "POST", body: { local_date: todayISO(), used }
+  });
+
+}
 
 export async function saveMyAttendance(mealId, attendanceStatus) {
 

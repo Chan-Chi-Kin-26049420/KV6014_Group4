@@ -3,18 +3,16 @@ import { rememberCurrentView } from "../../data/state.js";
 import { createStorage, findItemByName, getFoodItems, getFoodStock } from "../../services/food.js";
 import { ICONS } from "../../ui/assets.js";
 import { hideTabbar, toast, topbar } from "../../ui/components.js";
-import { $, screenElement } from "../../ui/dom.js";
+import { $ } from "../../ui/dom.js";
 import { formError, inputField } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
-import { go } from "../../ui/navigation.js";
+import { goBack } from "../../ui/navigation.js";
 import { loadScreen, paint } from "../../ui/screen.js";
-import { escapeHtml } from "../../utils/format.js";
 import { readStorageFields, storageFields } from "./storage-fields.js";
 
 const FRAME = `
   ${topbar("Add food")}
-  <section class="mini-hero">${ICONS.leaf}<h2>Put your food in the plan.</h2><p class="muted">Record what you have for your next household meal.</p></section>
-  <button class="btn btn-soft mb16" data-go="updates">Describe several changes at once</button>`;
+  <section class="mini-hero">${ICONS.leaf}<h2>Add food you have at home</h2><p class="muted">It goes into your household's shared stock, ready to plan meals with.</p></section>`;
 
 export function renderAddFood() {
 
@@ -32,7 +30,6 @@ export function renderAddFood() {
 
 function showAddFood({ items, available }) {
 
-  const suggestions = [...new Set(items.map(item => item.name))].slice(0, 6);
   const units = unitOptions([...items.map(item => item.default_unit), ...available.map(storage => storage.unit)]);
   const categories = categoryOptions(items.map(item => item.category));
   const locations = available.map(storage => storage.storage_location);
@@ -41,14 +38,9 @@ function showAddFood({ items, available }) {
     ${FRAME}
     <form id="add-form">
       <section class="card food-form-section">
-        ${inputField("Food name", {
-          id: "food-name", name: "foodName", required: true, options: items.map(item => item.name), attributes: 'maxlength="100"',
-          after: `<div class="chips mt8">${suggestions.map(name => `<button class="chip" type="button" data-suggestion="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join("")}</div>`
-        })}
-        <div class="qty-row">
-          ${inputField("Quantity", { id: "quantity", name: "quantity", type: "number", required: true, attributes: 'min="0.01" step="0.01"' })}
-          ${inputField("Unit", { id: "unit", name: "unit", required: true, options: units, attributes: 'maxlength="20" placeholder="e.g. g"' })}
-        </div>
+        ${inputField("Food name", { id: "food-name", name: "foodName", required: true, options: [...new Set(items.map(item => item.name))], attributes: 'maxlength="100"' })}
+        ${inputField("Quantity", { id: "quantity", name: "quantity", type: "number", required: true, attributes: 'min="0.01" step="0.01"' })}
+        ${inputField("Unit", { id: "unit", name: "unit", required: true, options: units, attributes: 'maxlength="20" placeholder="e.g. g"' })}
         ${inputField("Category (optional)", { id: "category", name: "category", options: categories, attributes: 'maxlength="50"' })}
       </section>
 
@@ -59,6 +51,7 @@ function showAddFood({ items, available }) {
 
       ${formError()}
       <button class="btn btn-primary mt16" type="submit">Save food</button>
+      <button class="btn btn-text mt8" type="button" data-go="updates">Or tell AI Helper several changes at once</button>
     </form>`);
 
   bindAddFood(items);
@@ -87,13 +80,6 @@ function bindAddFood(items) {
 
   };
 
-  screenElement.querySelectorAll("[data-suggestion]").forEach(button => {
-    button.onclick = () => {
-      form.foodName.value = button.dataset.suggestion;
-      form.foodName.onchange();
-    };
-  });
-
   form.onsubmit = event => {
 
     event.preventDefault();
@@ -118,7 +104,7 @@ function bindAddFood(items) {
       }
 
       toast("Food added.");
-      go("inventory");
+      goBack("inventory");
 
     });
 

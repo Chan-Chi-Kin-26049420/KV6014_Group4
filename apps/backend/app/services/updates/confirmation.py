@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -116,7 +117,17 @@ async def apply_update_change(household: HouseholdAccess, change: UpdateConfirma
 
     elif change.action == "add_meal":
 
+        meals.validate_meal_date(change.meal.meal_date, meals.earliest_local_date())
         await meals.create_meal(household, **change.meal.model_dump())
+
+    elif change.action == "complete_meal":
+
+        # Food used is recorded by the batch's own food changes, so reservations are released
+        await meals.complete_meal(
+            household,
+            meal_id = change.meal_id,
+            local_date = date.today() + timedelta(days = 1)
+        )
 
     elif change.action == "set_attendance":
 

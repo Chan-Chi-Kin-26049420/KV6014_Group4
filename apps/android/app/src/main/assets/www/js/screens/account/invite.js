@@ -17,7 +17,6 @@ export function renderInvite() {
       ${topbar("Invite a member")}
       <section class="card">
         <p class="muted">Only the household owner can invite members.</p>
-        <button class="btn btn-soft mt16" data-go="manage-household">Back to household</button>
       </section>`);
     return;
   }
@@ -32,9 +31,7 @@ export function renderInvite() {
       ${inputField("Valid for (days)", { id: "invite-days", name: "days", type: "number", value: 7, required: true, attributes: 'min="1" max="30"' })}
       ${formError("mb16")}
       <button class="btn btn-primary" type="submit">Create invitation</button>
-    </form>
-
-    <button class="btn btn-outline mt16" data-go="manage-household">Back to household</button>`);
+    </form>`);
 
   const form = $("#invite-form");
   form.onsubmit = event => {

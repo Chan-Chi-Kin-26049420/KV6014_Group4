@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, status
 
 from app.api.dependencies import (
+    CurrentHouseholdMember,
     CurrentUser,
     DatabaseConnection,
     CurrentHouseholdOwner,
+    get_household_member,
     get_household_owner
 )
 from app.schemas.households.households import (
@@ -12,6 +14,7 @@ from app.schemas.households.households import (
     HouseholdSummaryResponse,
     HouseholdUpdate,
 )
+from app.schemas.households.memberships import HouseholdMemberResponse
 from app.services.households import households as household_service
 
 router = APIRouter(
@@ -54,6 +57,16 @@ async def get_my_households(
     )
 
     return [HouseholdSummaryResponse.model_validate(dict(record)) for record in records]
+
+@router.get(
+    "/{household_id}/members",
+    response_model = list[HouseholdMemberResponse],
+    dependencies = [Depends(get_household_member)]
+)
+async def get_household_members(household: CurrentHouseholdMember):
+
+    records = await household_service.get_household_members(household)
+    return [HouseholdMemberResponse.model_validate(dict(record)) for record in records]
 
 # Household: Update
 

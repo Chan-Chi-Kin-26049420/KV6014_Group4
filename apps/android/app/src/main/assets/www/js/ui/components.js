@@ -1,6 +1,6 @@
 import { state } from "../data/state.js";
 import { escapeHtml, qtyLabel } from "../utils/format.js";
-import { ICONS, emoji, photoImg, photoStyle } from "./assets.js";
+import { ICONS, emoji, tintStyle } from "./assets.js";
 import { screenElement, tabbarElement, toastElement } from "./dom.js";
 
 // Page layout
@@ -62,12 +62,6 @@ export function sectionHead(title, action = "") {
 
 }
 
-export function heroStats(stats) {
-
-  return `<div class="hero-stats ${stats.length === 3 ? "three" : ""}">${stats.map(([value, label]) => `<div class="hero-stat"><strong>${value}</strong><span>${label}</span></div>`).join("")}</div>`;
-
-}
-
 export function mealNavigation(active) {
 
   return `
@@ -88,30 +82,33 @@ export function addFoodButton() {
 
 export function foodImage(name) {
 
-  return `<div class="thumb" style="${photoStyle(name)}">${photoImg(name)}<span class="thumb-emoji" aria-hidden="true">${emoji(name)}</span></div>`;
+  return `<div class="thumb" style="${tintStyle(name)}"><span class="thumb-emoji" aria-hidden="true">${emoji(name)}</span></div>`;
 
 }
 
-export function statusTag(storage) {
+// Every state that applies is shown, such as both "Leftover" and "Cooked"
+export function statusTags(storage) {
 
-  let label = storage.food_state === "COOKED" ? "Cooked" : "Raw";
-  let tone = "ok";
+  const tags = [];
 
-  // Show the state that most needs attention
-  if (storage.status === "CONSUMED") {
-    label = "Consumed";
-  } else if (storage.status === "DISCARDED") {
-    label = "Discarded";
-    tone = "warn";
-  } else if (storage.is_leftover) {
-    label = "Leftover";
-    tone = "soon";
-  } else if (storage.is_opened) {
-    label = "Opened";
-    tone = "soon";
+  if (storage.status !== "AVAILABLE") {
+    tags.push(["", storage.status === "CONSUMED" ? "Used up" : "Discarded"]);
+  } else {
+    if (storage.is_leftover) {
+      tags.push(["soon", "Leftover"]);
+    }
+    if (storage.is_opened) {
+      tags.push(["soon", "Opened"]);
+    }
+    if (storage.food_state === "COOKED") {
+      tags.push(["ok", "Cooked"]);
+    }
+    if (!tags.length) {
+      tags.push(["ok", "Unopened"]);
+    }
   }
 
-  return `<span class="tag ${tone}">${label}</span>`;
+  return `<span class="tags">${tags.map(([tone, label]) => `<span class="tag ${tone}">${label}</span>`).join("")}</span>`;
 
 }
 
@@ -123,11 +120,36 @@ function foodRow(storage) {
     <button class="food-row food-link" data-go="food" data-id="${storage.storage_id}">
       ${foodImage(storage.name)}
       <span class="food-row-body">
-        <span class="row between gap8"><span class="food-name">${name}</span>${statusTag(storage)}</span>
-        <span class="food-meta">${qtyLabel(storage.current_quantity, storage.unit)} · ${escapeHtml(storage.storage_location || "No location")}</span>
+        <span class="row between gap8"><span class="food-name">${name}</span>${statusTags(storage)}</span>
+        <span class="food-meta">${qtyLabel(storage.current_quantity, storage.unit)}</span>
+        <span class="tiny">${escapeHtml(storage.storage_location || "No location")}</span>
       </span>
       <span class="chev" aria-hidden="true">${ICONS.chevron}</span>
     </button>`;
+
+}
+
+// The note on the fridge: the one place on screen with its own character
+// Lines are { label, value, tone, go, id }; a line with go opens that screen
+export function fridgeNote(title, lines, tone = "") {
+
+  return `
+    <section class="fridge-note ${tone}" aria-label="${escapeHtml(title)}">
+      <h2>${escapeHtml(title)}</h2>
+      <ul>${lines.map(noteLine).join("")}</ul>
+    </section>`;
+
+}
+
+function noteLine({ label, value, tone = "", go = "", id = "" }) {
+
+  const content = `<span class="note-label">${escapeHtml(label)}</span><span class="note-value">${escapeHtml(value)}</span>`;
+
+  if (!go) {
+    return `<li class="${tone}"><span class="note-line">${content}</span></li>`;
+  }
+
+  return `<li class="${tone}"><button class="note-line" data-go="${go}" ${id ? `data-id="${escapeHtml(id)}"` : ""}>${content}</button></li>`;
 
 }
 

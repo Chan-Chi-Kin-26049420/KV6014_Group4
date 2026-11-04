@@ -44,6 +44,12 @@ async def create_invitation(
 
 # Read
 
+async def get_household_invitations(household: HouseholdAccess) -> list[Record]:
+    """List the invitations an owner's household has sent."""
+
+    require_household_owner(household)
+    return await invitations.get_invitations_by_household_id(household.connection, household.household_id)
+
 async def get_my_invitations(connection: Connection, *, user_id: UUID) -> list[Record]:
     """List pending, unexpired invitations addressed to this account."""
 

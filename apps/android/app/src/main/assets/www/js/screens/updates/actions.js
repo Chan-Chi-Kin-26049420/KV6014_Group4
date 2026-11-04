@@ -1,6 +1,6 @@
 import { confirmUpdateChanges, interpretUpdate, reviewUpdateChanges } from "../../services/updates.js";
 import { screenElement } from "../../ui/dom.js";
-import { go } from "../../ui/navigation.js";
+import { goBack } from "../../ui/navigation.js";
 import { drawDraft } from "./updates.js";
 import { acceptReview, changesForReview, clearDraft, isCurrentDraft, resetConversation } from "./draft.js";
 
@@ -129,7 +129,7 @@ export function discardReview(draft, returnHome) {
 
   if (returnHome) {
     clearDraft();
-    go("home");
+    goBack();
   } else {
     showDraft(draft);
   }
@@ -144,6 +144,6 @@ export function finishUpdate(draft) {
   }
 
   clearDraft();
-  go("home");
+  goBack();
 
 }

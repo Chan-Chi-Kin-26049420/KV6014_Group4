@@ -8,17 +8,17 @@ from app.schemas.food.intents import (
     FoodReductionIntent,
     FoodReductionConfirmation,
 )
-from app.schemas.meals.intents import MealAdditionIntent, MealAttendanceIntent
+from app.schemas.meals.intents import MealAdditionIntent, MealAttendanceIntent, MealCompletionIntent
 
 UpdateIntent = Annotated[
     FoodAdditionIntent | FoodChangeIntent | FoodReductionIntent | 
-    MealAdditionIntent | MealAttendanceIntent,
+    MealAdditionIntent | MealAttendanceIntent | MealCompletionIntent,
     Field(discriminator = "action")
 ]
 
 UpdateConfirmationChange = Annotated[
     FoodAdditionIntent | FoodChangeIntent | FoodReductionConfirmation | 
-    MealAdditionIntent | MealAttendanceIntent,
+    MealAdditionIntent | MealAttendanceIntent | MealCompletionIntent,
     Field(discriminator = "action")
 ]
 

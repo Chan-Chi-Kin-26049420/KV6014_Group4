@@ -37,6 +37,20 @@ export async function getInvitations() {
 
 }
 
+// Everyone in the current household; any member can see this
+export async function getMembers() {
+
+  return apiRequest(householdPath("/members"));
+
+}
+
+// Invitations this household has sent; only the owner can see them
+export async function getSentInvitations() {
+
+  return apiRequest(householdPath("/invitations"));
+
+}
+
 // Open a remembered household, or the only household available to this account
 export async function selectPreferredHousehold() {
 

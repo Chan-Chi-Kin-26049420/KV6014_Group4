@@ -11,10 +11,13 @@ export function renderLogin(register = false) {
   hideTabbar();
 
   paint(`
+    <div class="login-page">
     <section class="account-intro">
-      <span class="brand-mark" aria-hidden="true"><img src="images/foodplan-leaf.png" alt="" width="58" height="58"></span>
-      <h1>FoodPlan</h1>
-      <p class="muted mt8">One household. Less food waste.</p>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><img src="images/foodplan-leaf.png" alt="" width="48" height="48"></span>
+        <h1>FoodPlan</h1>
+      </div>
+      <p class="muted">Share your kitchen and meal plans with the people you live with.</p>
     </section>
 
     <section class="card">
@@ -30,7 +33,8 @@ export function renderLogin(register = false) {
         <button class="btn btn-primary" type="submit">${register ? "Create account" : "Log in"}</button>
       </form>
       <button class="link mt16" id="toggle-registration">${register ? "Already have an account? Log in" : "New to FoodPlan? Create an account"}</button>
-    </section>`, { switcher: false });
+    </section>
+    </div>`, { switcher: false });
 
   $("#toggle-registration").onclick = () => renderLogin(!register);
 

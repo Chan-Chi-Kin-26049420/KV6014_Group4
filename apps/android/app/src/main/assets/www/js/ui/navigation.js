@@ -45,3 +45,14 @@ export function go(name, params = {}, push = true) {
   screenElement.scrollTop = 0;
 
 }
+
+// Return to the previous screen, which reloads its data; with no history, open the fallback instead
+export function goBack(fallback = state.household ? "home" : "households") {
+
+  if (history.state && history.length > 1) {
+    history.back();
+  } else {
+    go(fallback, {}, false);
+  }
+
+}

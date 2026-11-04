@@ -15,3 +15,9 @@ class HouseholdMembershipResponse(BaseModel):
     status: Literal["ACTIVE", "INACTIVE"]
     created_at: datetime
     updated_at: datetime
+
+class HouseholdMemberResponse(HouseholdMembershipResponse):
+    """ Response: An active member of the household, with their name """
+
+    display_name: str
+    email: str

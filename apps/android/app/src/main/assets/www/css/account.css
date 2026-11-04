@@ -1,0 +1,111 @@
+/* Login, households and profile */
+
+/* The login page sits in the middle of the screen */
+.login-page { min-height: calc(100dvh - 60px - var(--safe-bottom) - env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; justify-content: center; }
+
+/* Logo and name on one line, with the tagline centred below */
+.account-intro { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 0 28px; }
+.brand { display: flex; align-items: center; gap: var(--space-3); }
+.account-intro h1 { font-size: var(--text-hero); }
+.account-intro p { margin-top: var(--space-3); max-width: 300px; }
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 52px; height: 52px;
+  border-radius: 16px;
+  background: var(--green);
+  box-shadow: 0 10px 22px rgba(47, 125, 76, .26);
+}
+
+.household-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 13px 0;
+  text-align: left;
+}
+.household-choice + .household-choice { border-top: 1px solid var(--line); }
+
+.household-details > summary {
+  cursor: pointer;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+.invitation-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: 14px 0;
+}
+.invitation-row .btn { width: auto; min-width: 0; }
+.invitation-row + .invitation-row { border-top: 1px solid var(--line); }
+
+.profile-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+}
+.profile-card > div { min-width: 0; }
+.avatar {
+  width: 50px; height: 50px;
+  border-radius: 18px;
+  background: var(--green);
+  color: var(--on-colour);
+  display: grid; place-items: center;
+  font-weight: 800;
+  font-size: var(--text-lg);
+  letter-spacing: -.02em;
+  flex-shrink: 0;
+}
+.profile-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-3) 0;
+  text-align: left;
+  font-weight: 700;
+  border-bottom: 1px solid var(--line);
+}
+.profile-link:last-child { border-bottom: 0; }
+
+@media (max-width: 350px) {
+    }
+
+/* Lists of households, links and invitations share one quiet card */
+.list-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-1) var(--space-4); }
+.list-card > .muted { padding: 14px 0 var(--space-1); }
+.list-card > .tiny { padding-bottom: 14px; }
+
+.household-badge {
+  width: 40px; height: 40px;
+  flex-shrink: 0;
+  border-radius: var(--radius-xs);
+  background: var(--green-soft);
+  color: var(--green-dark);
+  display: grid; place-items: center;
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.household-choice .tiny { display: block; }
+.household-details form { padding-bottom: var(--space-4); }
+
+.invitation-sent { display: flex; align-items: center; gap: var(--space-3); padding: 14px 0; }
+.invitation-sent + .invitation-sent { border-top: 1px solid var(--line); }
+
+/* Profile: room between the sections */
+.profile-card + .section-head { margin-top: var(--space-7); }
+.profile-logout { margin-top: var(--space-7); }
+.household-details { margin-top: var(--space-4); }

@@ -39,3 +39,9 @@ class HouseholdInvitationSummary(HouseholdInvitationResponse):
     """Response: An invitation with its household name."""
 
     household_name: str
+
+class HouseholdSentInvitation(HouseholdInvitationResponse):
+    """ Response: An invitation the household sent, with who it was for """
+
+    invitee_email: str
+    invitee_name: str

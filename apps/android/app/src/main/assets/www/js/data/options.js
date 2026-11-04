@@ -4,8 +4,6 @@ export const MEAL_TYPES = ["BREAKFAST", "LUNCH", "DINNER", "SNACK"];
 
 export const FOOD_STATES = ["RAW", "COOKED"];
 
-export const ATTENDANCE_STATUSES = ["ATTENDING", "NOT_ATTENDING"];
-
 export const STOCK_ACTIONS = ["CONSUMED", "DISCARDED"];
 
 // Suggested units, categories and locations

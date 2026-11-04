@@ -23,3 +23,11 @@ class MealAttendanceIntent(MealAttendanceUpdate):
 
     action: Literal["set_attendance"]
     meal_id: UUID
+
+class MealCompletionIntent(BaseModel):
+    """ Intent: Mark a planned meal finished; food used is recorded by separate food changes """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    action: Literal["complete_meal"]
+    meal_id: UUID

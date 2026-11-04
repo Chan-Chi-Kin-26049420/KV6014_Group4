@@ -1,0 +1,59 @@
+/* Home and shopping: the note on the fridge */
+
+/* More room around the greeting on Home */
+.home-greeting { padding: var(--space-5) 0 var(--space-3); }
+
+.fridge-note {
+  position: relative;
+  background: var(--paper);
+  border: 1px solid var(--paper-line);
+  border-radius: 6px 6px 22px 6px;
+  padding: 34px var(--space-6) var(--space-5);
+  box-shadow: var(--paper-shadow);
+  transform: rotate(-1deg);
+  margin: var(--space-4) var(--space-1) var(--space-7);
+}
+
+/* The magnet holding it up: green on Home, amber on the shopping list */
+.fridge-note::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18), 0 3px 6px rgba(0, 0, 0, .2);
+  transform: translateX(-50%);
+}
+.fridge-note.shopping::before { background: var(--amber); }
+
+.fridge-note h2 { font-size: var(--text-2xl); margin-bottom: var(--space-3); }
+.fridge-note ul { list-style: none; }
+.fridge-note li { border-top: 1px dashed var(--paper-line); }
+.fridge-note li:first-child { border-top: 0; }
+
+/* Each line: what it is on the left, the detail on the right */
+.note-line {
+  display: grid;
+  grid-template-columns: 7.5em 1fr;
+  gap: var(--space-3);
+  align-items: baseline;
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-4) 0;
+  text-align: left;
+  font-size: var(--text-lg);
+  line-height: 1.45;
+}
+
+.note-label { color: var(--muted); font-weight: 600; }
+.note-value { font-weight: 700; overflow-wrap: anywhere; }
+
+/* Food to buy is marked like a highlighter on the note */
+.fridge-note li.buy .note-value { color: var(--amber-ink); background: linear-gradient(transparent 58%, var(--amber-soft) 58%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fridge-note { transform: none; }
+}

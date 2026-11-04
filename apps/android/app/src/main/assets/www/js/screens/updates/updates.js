@@ -1,3 +1,4 @@
+import { route } from "../../data/state.js";
 import { hideTabbar } from "../../ui/components.js";
 import { renderUpdateChat } from "./chat.js";
 import { startDraft } from "./draft.js";
@@ -9,7 +10,7 @@ import { renderUpdateReview } from "./review.js";
 // Written update flow: write, chat with AI Helper, answer questions, review, then save
 export function renderUpdates() {
 
-  drawDraft(startDraft());
+  drawDraft(startDraft(route.params.text || ""));
 
 }
 

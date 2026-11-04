@@ -110,13 +110,26 @@ function attendanceChange(change, index, review) {
 
 }
 
+function completeMealChange(change, index, review) {
+
+  const meal = review.meal_options.find(option => option.meal_id === change.meal_id);
+
+  return {
+    title: "Mark meal finished",
+    description: meal ? "Its reservations are released. Food you said you used is recorded in the other changes." : "Meal unavailable. Please submit your update again.",
+    fields: changeSelect(index, "meal_id", "Meal", change.meal_id, review.meal_options.map(option => [option.meal_id, mealOptionLabel(option)]))
+  };
+
+}
+
 const CHANGE_VIEWS = {
   add_food: addFoodChange,
   update_food: storageChange,
   consume_food: storageChange,
   discard_food: storageChange,
   add_meal: addMealChange,
-  set_attendance: attendanceChange
+  set_attendance: attendanceChange,
+  complete_meal: completeMealChange
 };
 
 export function changeFields(change, index, review, calculation, shortage) {
@@ -128,7 +141,7 @@ export function changeFields(change, index, review, calculation, shortage) {
       <h2 class="mb16">${index + 1}. ${title}</h2>
       ${description ? `<p class="muted mb16" data-record-description>${escapeHtml(description)}</p>` : ""}
       ${calculation ? `<p class="mb16" data-calculation>${escapeHtml(calculationText(change, calculation))}</p>` : ""}
-      ${shortage ? `<p class="update-warning mb16" data-shortage><strong>Shortage</strong>${escapeHtml(shortageText(shortage))}</p>` : ""}
+      ${shortage ? `<p class="notice mb16" data-shortage><strong>Shortage</strong>${escapeHtml(shortageText(shortage))}</p>` : ""}
       ${fields}
       <button class="btn btn-outline" type="button" data-remove-change="${index}">Remove this change</button>
     </section>`;
@@ -163,6 +176,11 @@ export function readChangeFields(form, changes) {
     const change = edited[Number(section.dataset.change)];
 
     section.querySelectorAll("[data-field]").forEach(input => {
+
+      // Choice buttons hold one value per option; only the chosen one counts
+      if (input.type === "radio" && !input.checked) {
+        return;
+      }
 
       const path = input.dataset.field.split(".");
       const key = path.pop();

@@ -1,5 +1,7 @@
+import { ICONS } from "../../ui/assets.js";
 import { topbar } from "../../ui/components.js";
 import { $ } from "../../ui/dom.js";
+import { formError } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
 import { paint } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
@@ -12,9 +14,7 @@ export function renderUpdateChat(draft) {
     ${topbar("AI Helper")}
     ${updateConversation(draft)}
     ${draft.chatStatus === "error" ? '<form id="retry-update"><button class="btn btn-primary" type="submit">Try again</button></form>' : ""}
-    ${draft.pending ? "" : `
-      <button class="btn btn-outline mt12" type="button" id="revise-update">Revise written update</button>
-      <button class="btn btn-text mt8" type="button" id="cancel-update">Cancel update</button>`}`);
+    ${draft.pending ? "" : draftExits()}`);
 
   if (!draft.pending) {
     bindDraftExits(draft);
@@ -30,6 +30,51 @@ export function renderUpdateChat(draft) {
 
 }
 
+// The message box fixed at the bottom of the chat; it leaves room for a hold-to-talk button later
+export function composer(id, { value = "", placeholder = "Type a message", disabled = false } = {}) {
+
+  return `
+    <form id="${id}" class="composer">
+      ${formError("")}
+      <fieldset class="composer-box" ${disabled ? "disabled" : ""}>
+        <label class="sr-only" for="${id}-text">Message to AI Helper</label>
+        <textarea id="${id}-text" rows="1" maxlength="4000" required placeholder="${placeholder}">${escapeHtml(value)}</textarea>
+        <button class="composer-send" type="submit" aria-label="Send to AI Helper">${ICONS.send}</button>
+      </fieldset>
+    </form>`;
+
+}
+
+// Keep what is typed and let the box grow with longer messages
+export function bindComposer(id, onText, onSend) {
+
+  const form = $(`#${id}`);
+  const text = $(`#${id}-text`);
+
+  text.oninput = () => {
+    onText(text.value);
+    text.style.height = "auto";
+    text.style.height = `${text.scrollHeight}px`;
+  };
+
+  form.onsubmit = event => {
+    event.preventDefault();
+    submitForm(form, () => onSend(text.value.trim()));
+  };
+
+}
+
+// Revise or cancel, shown at the end of the conversation
+export function draftExits() {
+
+  return `
+    <div class="chat-exits">
+      <button class="btn btn-text" type="button" id="revise-update">Start again</button>
+      <button class="btn btn-text" type="button" id="cancel-update">Cancel update</button>
+    </div>`;
+
+}
+
 export function bindDraftExits(draft) {
 
   $("#revise-update").onclick = () => discardReview(draft, false);
@@ -37,9 +82,16 @@ export function bindDraftExits(draft) {
 
 }
 
+// AI Helper's first message explains what it can do
+export function helperIntro() {
+
+  return message("assistant", "Tell me what changed in your kitchen, for example \u201cI bought 500 g rice and we finished the milk\u201d or \u201cI won\u2019t be home for dinner on Friday\u201d. I will turn it into changes for you to check. Nothing is saved until you confirm.");
+
+}
+
 export function updateConversation(draft) {
 
-  let messages = message("user", draft.text);
+  let messages = helperIntro() + message("user", draft.text);
 
   for (const answer of draft.requestedClarifications) {
     messages += message("assistant", answer.question) + message("user", answer.answer);

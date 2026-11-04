@@ -24,7 +24,7 @@ export function renderUpdateReview(draft) {
         ${formError("mt16")}
         <p class="muted mt16" id="review-needed" ${draft.needsReview ? "" : "hidden"}>Check your edits to refresh the quantities and record details before confirming.</p>
         <button class="btn btn-primary mt16" type="submit" ${count ? "" : "disabled"}>${draft.needsReview ? "Check changes" : `Confirm and save ${plural(count, "change")}`}</button>
-        <button class="btn btn-outline mt12" type="button" id="revise-update">Revise written update</button>
+        <button class="btn btn-outline mt12" type="button" id="revise-update">Start again</button>
         <button class="btn btn-text mt8" type="button" id="cancel-update">Cancel update</button>
       </fieldset>
       <p class="muted mt16" role="status" ${draft.pending ? "" : "hidden"}>Saving your changes…</p>

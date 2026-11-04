@@ -4,18 +4,17 @@ import { todayISO } from "../../utils/format.js";
 // The draft lives only while the update screen is open; leaving the screen discards it
 let openDraft = null;
 
-function createDraft() {
+function createDraft(text = "") {
 
   return {
     // Written update
-    text: "",
+    text,
     localDate: todayISO(),
 
     // Conversation: answered questions, the latest request, and replies still being typed
     clarifications: [],
     requestedClarifications: [],
     answers: [],
-    answerRecords: [],
     chatStatus: null,
     chatError: "",
 
@@ -35,9 +34,9 @@ function createDraft() {
 }
 
 // Opening the update screen always starts a new draft
-export function startDraft() {
+export function startDraft(text = "") {
 
-  openDraft = createDraft();
+  openDraft = createDraft(text);
   return openDraft;
 
 }
@@ -62,7 +61,6 @@ export function acceptReview(draft, review) {
   draft.calculations = review.calculations;
   draft.shortages = review.shortages;
   draft.answers = [];
-  draft.answerRecords = [];
   draft.needsReview = false;
 
 }
@@ -79,7 +77,6 @@ export function resetConversation(draft) {
     clarifications: [],
     requestedClarifications: [],
     answers: [],
-    answerRecords: [],
     chatStatus: null,
     chatError: ""
   });

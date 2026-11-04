@@ -66,6 +66,7 @@ async def get_membership(
         user_id
     )
 
+# Active members with their names, owner first, then in the order they joined
 async def get_active_memberships_by_household_id(
     connection: Connection,
     household_id: UUID
@@ -73,10 +74,11 @@ async def get_active_memberships_by_household_id(
 
     return await connection.fetch(
         """
-        SELECT *
-        FROM household_memberships
-        WHERE household_id = $1 AND status = 'ACTIVE'
-        ORDER BY created_at, user_id
+        SELECT memberships.*, users.display_name, users.email
+        FROM household_memberships AS memberships
+        JOIN users ON users.user_id = memberships.user_id
+        WHERE memberships.household_id = $1 AND memberships.status = 'ACTIVE'
+        ORDER BY memberships.role = 'OWNER' DESC, memberships.created_at, memberships.user_id
         """,
         household_id
     )

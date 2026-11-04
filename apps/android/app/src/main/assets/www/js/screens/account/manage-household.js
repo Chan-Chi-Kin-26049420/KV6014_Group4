@@ -7,7 +7,9 @@ import { submitForm } from "../../ui/forms.js";
 import { go } from "../../ui/navigation.js";
 import { paint } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
+import { linkRow } from "./profile.js";
 
+// The current household: its name, and the way to its members and invitations
 export function renderManageHousehold() {
 
   tabbar("profile");
@@ -17,27 +19,25 @@ export function renderManageHousehold() {
   const isCurrent = rememberCurrentView("manage-household");
 
   paint(`
-    ${topbar("Manage household")}
-    <section class="card mb16">
-      <h2>${escapeHtml(household.display_name)}</h2>
-      <p class="muted mt8">${isOwner ? "You manage this household." : "You are a member of this household."}</p>
-      ${isOwner ? '<button class="btn btn-primary mt16" data-go="invite">Invite a member</button>' : '<p class="tiny mt12">Ask the owner to invite anyone else who shares your home.</p>'}
-    </section>
+    ${topbar(escapeHtml(household.display_name))}
+    <p class="muted mb16">${isOwner ? "You own this household." : "You are a member of this household."}</p>
+
+    <div class="list-card">
+      ${linkRow("members", isOwner ? "Members and invitations" : "Members")}
+    </div>
 
     ${isOwner ? `
-      <details class="card household-details mb16">
+      <details class="list-card household-details">
         <summary>Rename household</summary>
-        <form id="rename-household" class="mt16">
+        <form id="rename-household">
           ${inputField("Household name", { id: "household-name", name: "displayName", value: household.display_name, required: true, attributes: 'maxlength="100"' })}
           ${formError()}
           <button class="btn btn-primary mt16" type="submit">Save name</button>
         </form>
-      </details>` : ""}
-
-    <button class="btn btn-soft mb16" data-go="households">Households & invitations</button>
-    <button class="btn btn-outline" data-go="profile">Back to profile</button>`);
+      </details>` : ""}`);
 
   const form = $("#rename-household");
+
   if (form) {
     form.onsubmit = event => {
 

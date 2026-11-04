@@ -1,14 +1,14 @@
-import { ATTENDANCE_STATUSES } from "../../data/options.js";
 import { route, state } from "../../data/state.js";
 import { getFoodStock } from "../../services/food.js";
-import { allocateFood, getMeal, getMealAllocations, getMealAttendance, saveMyAttendance } from "../../services/meals.js";
+import { getMeal, getMealAllocations, getMealAttendance, saveMyAttendance } from "../../services/meals.js";
 import { getRecipe } from "../../services/recipes.js";
-import { header, tabbar } from "../../ui/components.js";
+import { sectionHead, tabbar, topbar } from "../../ui/components.js";
 import { $ } from "../../ui/dom.js";
-import { formError, inputField, selectField } from "../../ui/fields.js";
+import { formError } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
+import { mealWhenLabel } from "../../ui/labels.js";
 import { loadScreen, paint, reloadScreen } from "../../ui/screen.js";
-import { enumLabel, escapeHtml, qtyLabel } from "../../utils/format.js";
+import { enumLabel, escapeHtml, qtyLabel, todayISO } from "../../utils/format.js";
 
 export function renderMeal() {
 
@@ -16,7 +16,7 @@ export function renderMeal() {
 
   const mealId = route.params.id;
 
-  loadScreen({ frame: header("Meal"), label: "Loading meal…" }, async () => {
+  loadScreen({ frame: topbar("Meal"), label: "Loading meal…" }, async () => {
 
     const [meal, allocations, attendance, stock] = await Promise.all([
       getMeal(mealId),
@@ -35,11 +35,19 @@ export function renderMeal() {
 function showMeal({ meal, recipe, allocations, attendance, stock }, isCurrent) {
 
   // Attendance and reservations can only change while the meal is planned
-  const editable = meal.status === "PLANNED";
+  const planned = meal.status === "PLANNED";
+  const canFinish = planned && meal.meal_date <= todayISO();
 
   paint(`
-    ${header(escapeHtml(meal.description))}
-    <p class="muted mb16">${meal.meal_date} · ${enumLabel(meal.meal_type)} · ${meal.status}</p>
+    ${topbar(escapeHtml(meal.description))}
+    <div class="row between gap8 mb16"><p class="muted">${escapeHtml(mealWhenLabel(meal.meal_date, meal.meal_type))}</p><span class="tag blue">${enumLabel(meal.status)}</span></div>
+
+    ${planned ? `
+      <div class="food-actions">
+        <button class="btn btn-soft" data-go="reserve-food" data-id="${meal.meal_id}">Reserve food</button>
+        <button class="btn ${canFinish ? "btn-primary" : "btn-soft"}" data-go="finish-meal" data-id="${meal.meal_id}" ${canFinish ? "" : "disabled"}>Mark finished</button>
+      </div>
+      ${canFinish ? "" : '<p class="tiny mb16">You can mark the meal finished on its day.</p>'}` : ""}
 
     ${recipe || meal.remarks ? `
       <section class="card mb16">
@@ -47,33 +55,34 @@ function showMeal({ meal, recipe, allocations, attendance, stock }, isCurrent) {
         ${meal.remarks ? `<p class="recipe-instructions mt8">${escapeHtml(meal.remarks)}</p>` : ""}
       </section>` : ""}
 
-    <div class="card mb16"><h2 class="mb8">Attendance</h2>${attendanceSection(attendance, editable)}</div>
-    <div class="card mb16"><h2 class="mb8">Reserved food</h2>${allocationList(allocations, stock)}</div>
-    ${editable ? allocationForm(stock) : ""}
+    ${sectionHead("Who is eating")}
+    <div class="card">${attendanceSection(attendance, planned)}</div>
 
-    <button class="btn btn-soft mt16" data-go="meals" data-date="${meal.meal_date}">Back to meals</button>`);
+    ${sectionHead("Reserved food")}
+    <div class="card">${allocationList(allocations, stock)}</div>`);
 
-  if (editable) {
-    bindMealForms(meal, isCurrent);
+  if (planned) {
+    bindAttendance(meal, isCurrent);
   }
 
 }
 
+// Two clear answers that save straight away; the chosen one is highlighted
 function attendanceSection(responses, editable) {
 
-  const mine = responses.find(response => response.user_id === state.user.user_id);
+  const mine = responses.find(response => response.user_id === state.user.user_id)?.attendance_status;
   const attending = responses.filter(response => response.attendance_status === "ATTENDING").length;
-  const myResponse = mine ? enumLabel(mine.attendance_status) : "No response";
+  const answer = (status, label) => `<button class="attendance-choice ${mine === status ? "on" : ""}" type="button" data-attendance="${status}" aria-pressed="${mine === status}">${label}</button>`;
 
   return `
     <div id="attendance">
-      <p class="muted mb12">${attending} attending · Your response: ${myResponse}</p>
+      <p class="muted mb12">${attending === 1 ? "1 person" : `${attending} people`} eating at home${mine ? "" : ". You have not answered yet."}</p>
       ${editable ? `
-        <form id="attendance-form">
-          ${selectField("Your attendance", { id: "attendance-status", name: "status", value: mine?.attendance_status, options: ATTENDANCE_STATUSES })}
-          ${formError()}
-          <button class="btn btn-soft mt12" type="submit">Save attendance</button>
-        </form>` : ""}
+        <div class="attendance-choices" role="group" aria-label="Are you eating at home?">
+          ${answer("ATTENDING", "Eating at home")}
+          ${answer("NOT_ATTENDING", "Not eating at home")}
+        </div>
+        ${formError()}` : `<p class="muted">Your answer: ${mine ? enumLabel(mine) : "No answer"}</p>`}
     </div>`;
 
 }
@@ -87,52 +96,21 @@ function allocationList(allocations, stock) {
     <div id="allocations">
       ${allocations.map(allocation => {
         const storage = stockById.get(allocation.storage_id);
-        return `<p class="mb8">${escapeHtml(storage?.name || "Food record")} · ${escapeHtml(qtyLabel(allocation.allocated_quantity, storage?.unit))}</p>`;
-      }).join("") || '<p class="muted">No food reserved.</p>'}
+        return `<p class="row between gap8 mb8"><span>${escapeHtml(storage?.name || "Food record")}</span><strong>${escapeHtml(qtyLabel(allocation.allocated_quantity, storage?.unit))}</strong></p>`;
+      }).join("") || '<p class="muted">No food reserved yet.</p>'}
     </div>`;
 
 }
 
-function allocationForm(stock) {
+function bindAttendance(meal, isCurrent) {
 
-  const storageOptions = stock.map(storage => [storage.storage_id, `${storage.name} (${storage.unit})`]);
+  const section = $("#attendance");
 
-  return `
-    <form id="allocation-form" class="card">
-      <h2 class="mb16">Reserve food</h2>
-      ${selectField("Food", { id: "allocation-storage", name: "storage", options: storageOptions, placeholder: "Choose food", required: true })}
-      ${inputField("Quantity in the selected food’s unit", { id: "allocation-quantity", name: "quantity", type: "number", required: true, attributes: 'min="0.01" step="0.01"' })}
-      ${formError()}
-      <button class="btn btn-primary mt16" type="submit">Reserve food</button>
-    </form>`;
-
-}
-
-function bindMealForms(meal, isCurrent) {
-
-
-  const attendance = $("#attendance-form");
-  attendance.onsubmit = event => {
-
-    event.preventDefault();
-
-    submitForm(attendance, async () => {
-      await saveMyAttendance(meal.meal_id, attendance.status.value);
+  section.querySelectorAll("[data-attendance]").forEach(button => {
+    button.onclick = () => submitForm(button, async () => {
+      await saveMyAttendance(meal.meal_id, button.dataset.attendance);
       reloadScreen(isCurrent);
-    });
-
-  };
-
-  const allocation = $("#allocation-form");
-  allocation.onsubmit = event => {
-
-    event.preventDefault();
-
-    submitForm(allocation, async () => {
-      await allocateFood(meal.meal_id, allocation.storage.value, allocation.quantity.value);
-      reloadScreen(isCurrent);
-    });
-
-  };
+    }, section.querySelector(".error"));
+  });
 
 }

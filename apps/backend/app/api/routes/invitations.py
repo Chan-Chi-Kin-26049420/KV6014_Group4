@@ -14,6 +14,7 @@ from app.schemas.households.invitations import (
     HouseholdEmailInvitationCreate,
     HouseholdInvitationResponse,
     HouseholdInvitationSummary,
+    HouseholdSentInvitation,
 )
 from app.services.households import invitations
 
@@ -41,6 +42,16 @@ async def invite_household_member(
     return HouseholdInvitationResponse.model_validate(dict(record))
 
 # Read
+
+@router.get(
+    "/households/{household_id}/invitations",
+    response_model = list[HouseholdSentInvitation],
+    dependencies = [Depends(get_household_member), Depends(get_household_owner)]
+)
+async def get_household_invitations(household: CurrentHouseholdOwner):
+
+    records = await invitations.get_household_invitations(household)
+    return [HouseholdSentInvitation.model_validate(dict(record)) for record in records]
 
 @router.get("/users/me/invitations", response_model = list[HouseholdInvitationSummary])
 async def get_my_invitations(connection: DatabaseConnection, user: CurrentUser):

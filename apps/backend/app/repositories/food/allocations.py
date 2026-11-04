@@ -62,3 +62,25 @@ async def get_food_allocation_by_id(
         household_id,
         allocation_id
     )
+
+# Update
+
+async def update_food_allocation_status(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    allocation_id: UUID,
+    status: str
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        UPDATE food_allocations
+        SET status = $3, updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND allocation_id = $2
+        RETURNING *
+        """,
+        household_id,
+        allocation_id,
+        status
+    )

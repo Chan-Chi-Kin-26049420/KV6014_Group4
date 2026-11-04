@@ -8,14 +8,14 @@ import { formError, inputField, selectField, textAreaField } from "../../ui/fiel
 import { submitForm } from "../../ui/forms.js";
 import { go } from "../../ui/navigation.js";
 import { loadScreen, paint } from "../../ui/screen.js";
-import { escapeHtml, todayISO } from "../../utils/format.js";
+import { todayISO } from "../../utils/format.js";
 
 export function renderAddMeal() {
 
   hideTabbar();
 
   // Opened from a date in the meal list or from a recipe
-  const selectedDate = route.params.date || todayISO();
+  const selectedDate = route.params.date && route.params.date >= todayISO() ? route.params.date : todayISO();
   const recipeId = route.params.id;
 
   loadScreen({ frame: topbar("Add meal"), label: "Loading recipes…" }, () => getRecipes(), (recipes, isCurrent) => {
@@ -23,15 +23,14 @@ export function renderAddMeal() {
     paint(`
       ${topbar("Add meal")}
       <form id="meal-form" class="card">
-        ${inputField("Date", { id: "new-meal-date", name: "mealDate", type: "date", value: selectedDate, required: true })}
+        ${inputField("Date", { id: "new-meal-date", name: "mealDate", type: "date", value: selectedDate, required: true, attributes: `min="${todayISO()}"` })}
         ${inputField("Meal name", { id: "meal-description", name: "description", required: true, attributes: 'maxlength="200"' })}
         ${selectField("Meal type", { id: "meal-type", name: "mealType", options: MEAL_TYPES })}
         ${selectField("Recipe (optional)", { id: "meal-recipe", name: "recipe", value: recipeId, options: recipes.map(recipe => [recipe.recipe_id, recipe.name]), placeholder: "No recipe" })}
         ${textAreaField("Remarks (optional)", { id: "meal-remarks", name: "remarks" })}
         ${formError()}
         <button class="btn btn-primary mt16" type="submit">Create meal</button>
-      </form>
-      <button class="btn btn-soft mt16" data-go="meals" data-date="${escapeHtml(selectedDate)}">Back to meals</button>`);
+      </form>`);
 
     bindAddMeal(isCurrent);
 
@@ -57,7 +56,7 @@ function bindAddMeal(isCurrent) {
       });
 
       if (isCurrent()) {
-        go("meal", { id: meal.meal_id });
+        go("meal", { id: meal.meal_id }, false);
       }
 
     });

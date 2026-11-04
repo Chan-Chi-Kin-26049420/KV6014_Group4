@@ -75,8 +75,11 @@ async def db_connection(
             f'SET search_path TO "{schema_name}"'
         )
 
-        # Execute SQL files in filename order
+        # Execute SQL files in filename order; demo data is for development databases only
         for sql_path in sorted(sql_directory.glob("*.sql")):
+
+            if "demo" in sql_path.name:
+                continue
 
             sql = sql_path.read_text(encoding = "utf-8")
 
