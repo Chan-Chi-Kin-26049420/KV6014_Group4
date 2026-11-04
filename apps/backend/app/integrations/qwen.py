@@ -85,7 +85,7 @@ class QwenClient:
 
             raise QwenError("Qwen could not complete the request. Please try again.") from error
 
-        # Reject empty or interrupted responses instead of using a partial proposal
+        # Reject empty or interrupted responses instead of using partial output
         if not response.choices:
             raise QwenError("Qwen returned no response.")
 

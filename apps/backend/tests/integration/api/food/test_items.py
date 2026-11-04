@@ -55,6 +55,63 @@ async def test_create_food_item(
     assert record["category"] == data["category"]
     assert record["default_unit"] == data["default_unit"]
 
+async def test_create_food_item_reuses_same_name(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. Creating a food item again with a different case returns the existing item
+    2. Only one item with that name exists in the household
+    """
+
+    path = f"/households/{created_household.household_id}/food/items"
+
+    first = await client.post(path, headers = authenticated_user.headers, json = {"name": "Custom rice", "category": "Grains", "default_unit": "g"})
+    second = await client.post(path, headers = authenticated_user.headers, json = {"name": " CUSTOM rice ", "category": None, "default_unit": "kg"})
+
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+    assert second.json() == first.json()
+
+    count = await db_connection.fetchval(
+        "SELECT count(*) FROM food_items WHERE scope_household_id = $1 AND lower(name) = 'custom rice'",
+        created_household.household_id
+    )
+
+    assert count == 1
+
+async def test_create_food_item_reuses_common_item(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. A name matching a common food item returns the common item
+    2. No household copy of the common item is created
+    """
+
+    response = await client.post(
+        f"/households/{created_household.household_id}/food/items",
+        headers = authenticated_user.headers,
+        json = {"name": "milk", "category": "Dairy", "default_unit": "ml"}
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["scope_household_id"] is None
+    assert response.json()["name"] == "Milk"
+
+    count = await db_connection.fetchval(
+        "SELECT count(*) FROM food_items WHERE scope_household_id = $1",
+        created_household.household_id
+    )
+
+    assert count == 0
+
 @pytest.mark.parametrize("membership_status", [None, "INACTIVE"])
 async def test_create_food_item_without_active_membership(
     client,
@@ -141,7 +198,7 @@ async def test_food_items_exclude_other_households(
     common_food_item = await food_items.create_food_item(
         db_connection,
         scope_household_id = None,
-        name = "Rice",
+        name = "Shared test grain",
         category = "Grains",
         default_unit = "g"
     )

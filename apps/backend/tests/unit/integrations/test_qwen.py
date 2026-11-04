@@ -25,7 +25,7 @@ def test_create_json_response(qwen_client):
 def test_create_json_response_rejects_invalid_content(qwen_client, content):
     """
     Test
-    1. Empty, malformed and non-object output cannot become a proposal
+    1. Empty, malformed and non-object output cannot become suggested changes
     """
 
     qwen_client.client.chat.completions.create.return_value.choices[0].message.content = content

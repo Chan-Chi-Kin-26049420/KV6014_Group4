@@ -54,7 +54,7 @@ async def test_update_interpretation_rejects_invalid_output(
     """
     Test
     1. Unsupported operations, unknown records and invalid fields are rejected
-    2. Invalid provider output creates no proposal or food changes
+    2. Invalid provider output makes no food changes
     """
 
     update_provider.create_json_response.return_value = {"changes": [invalid_change], "questions": []}
@@ -65,7 +65,6 @@ async def test_update_interpretation_rejects_invalid_output(
     )
 
     assert response.status_code == 502
-    assert await db_connection.fetchval("SELECT to_regclass('update_proposals')") is None
     assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("500.25")
 
 async def test_update_interpretation_requires_clarification(
@@ -93,8 +92,10 @@ async def test_update_provider_failure(
     """
     Test
     1. Provider failure returns a useful error without leaking provider details
-    2. No proposal is saved after failure
+    2. Nothing is written after the failure
     """
+
+    stock_before = await db_connection.fetch("SELECT storage_id, current_quantity FROM food_storage ORDER BY storage_id")
 
     update_provider.create_json_response.side_effect = QwenError("private provider details")
     response = await client.post(
@@ -105,7 +106,7 @@ async def test_update_provider_failure(
 
     assert response.status_code == 503
     assert "private provider details" not in response.text
-    assert await db_connection.fetchval("SELECT to_regclass('update_proposals')") is None
+    assert await db_connection.fetch("SELECT storage_id, current_quantity FROM food_storage ORDER BY storage_id") == stock_before
 
 async def test_update_interpretation_rejects_other_household_records(
     client, db_connection, authenticated_user, another_user, created_household,
@@ -113,7 +114,7 @@ async def test_update_interpretation_rejects_other_household_records(
 ):
     """
     Test
-    1. Another household's storage cannot be included in a proposal
+    1. Another household's storage cannot be included in the suggested changes
     2. Unauthenticated and non-member requests never reach the provider
     """
 
@@ -143,7 +144,10 @@ async def test_update_interpretation_rejects_other_household_records(
     response = await client.post(path, headers = authenticated_user.headers, json = data)
 
     assert response.status_code == 502
-    assert await db_connection.fetchval("SELECT to_regclass('update_proposals')") is None
+    assert await db_connection.fetchval(
+        "SELECT current_quantity FROM food_storage WHERE storage_id = $1",
+        UUID(storage.json()["storage_id"])
+    ) == Decimal("200")
 
 @pytest.mark.parametrize("action", ["update_food", "discard_food"])
 async def test_update_interpretation_preserves_food_change_fields(
@@ -278,11 +282,11 @@ async def test_update_interpretation_reads_database_after_provider(
     """
     Test
     1. Database changes while waiting for the provider are checked before review
-    2. A rejected proposal makes no additional writes
+    2. Rejected changes make no additional writes
     """
 
     base = f"/households/{created_household.household_id}"
-    proposal = deepcopy(update_provider.create_json_response.return_value)
+    provider_output = deepcopy(update_provider.create_json_response.return_value)
 
     async def return_after_change(**kwargs):
 
@@ -300,7 +304,7 @@ async def test_update_interpretation_reads_database_after_provider(
                 UUID(created_meal["meal_id"])
             )
 
-        return proposal
+        return provider_output
 
     update_provider.create_json_response.side_effect = return_after_change
     response = await client.post(

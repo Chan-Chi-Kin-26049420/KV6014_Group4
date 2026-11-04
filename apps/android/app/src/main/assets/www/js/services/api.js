@@ -1,12 +1,16 @@
+import { API_BASE_URL, REQUEST_TIMEOUT_MS } from "../config.js";
 import { state } from "../data/state.js";
 
-export async function apiRequest(path, { method = "GET", body, authenticated = true, timeoutMs = 15000 } = {}) {
-  
+export async function apiRequest(path, { method = "GET", body, authenticated = true, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
+
   const headers = new Headers();
-  const token = state.settings.token;
+  const token = state.token;
 
-  if (authenticated && token) headers.set("Authorization", `Bearer ${token}`);
+  if (authenticated && token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
 
+  // Form logins send URLSearchParams; everything else is JSON
   if (body && !(body instanceof URLSearchParams)) {
     headers.set("Content-Type", "application/json");
     body = JSON.stringify(body);
@@ -17,7 +21,7 @@ export async function apiRequest(path, { method = "GET", body, authenticated = t
 
   try {
 
-    const response = await fetch(`${state.settings.apiBase.replace(/\/$/, "")}${path}`, {
+    const response = await fetch(`${API_BASE_URL.replace(/\/$/, "")}${path}`, {
       method, headers, body, signal: controller.signal, credentials: "omit"
     });
 
@@ -27,17 +31,11 @@ export async function apiRequest(path, { method = "GET", body, authenticated = t
     if (!response.ok) {
 
       // Backend returns 401 Unauthorized when the token is invalid or expired
-      if (response.status === 401 && authenticated && state.settings.token === token) {
+      if (response.status === 401 && authenticated && state.token === token) {
         window.dispatchEvent(new Event("foodplan:session-expired"));
       }
 
-      const detail = data?.detail;
-      const message = Array.isArray(detail)
-        ? detail.map(item => `${item.loc?.slice(1).join(" ") || "Input"}: ${item.msg}`).join(". ")
-        : detail === "LOGIN_BAD_CREDENTIALS" ? "Check your email and password."
-        : typeof detail === "string" ? detail : "The request could not be completed.";
-
-      const error = new Error(message);
+      const error = new Error(errorMessage(data?.detail));
       error.status = response.status;
       throw error;
 
@@ -47,17 +45,41 @@ export async function apiRequest(path, { method = "GET", body, authenticated = t
 
   } catch (error) {
 
-    if (error.name === "AbortError") throw new Error("The request timed out. Please try again.");
-    if (error instanceof TypeError) throw new Error("Cannot reach FoodPlan. Check your connection and try again.");
-    
+    if (error.name === "AbortError") {
+      throw new Error("The request timed out. Please try again.");
+    }
+    if (error instanceof TypeError) {
+      throw new Error("Cannot reach FoodPlan. Check your connection and try again.");
+    }
+
     throw error;
-    
+
   } finally {
     clearTimeout(timeout);
   }
+
 }
 
 export function householdPath(resource = "") {
-  if (!state.household) throw new Error("Choose a household first.");
+
+  if (!state.household) {
+    throw new Error("Choose a household first.");
+  }
   return `/households/${encodeURIComponent(state.household.household_id)}${resource}`;
+
+}
+
+// Validation errors arrive as a list; other errors as a single message
+function errorMessage(detail) {
+
+  if (Array.isArray(detail)) {
+    return detail.map(item => `${item.loc?.slice(1).join(" ") || "Input"}: ${item.msg}`).join(". ");
+  }
+
+  if (detail === "LOGIN_BAD_CREDENTIALS") {
+    return "Check your email and password.";
+  }
+
+  return typeof detail === "string" ? detail : "The request could not be completed.";
+
 }

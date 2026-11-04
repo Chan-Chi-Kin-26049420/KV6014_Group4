@@ -1,8 +1,8 @@
 import { UPDATE_REQUEST_TIMEOUT_MS } from "../config.js";
-import { state } from "../data/state.js";
-import { apiRequest, householdPath } from "./api.js";
 import { todayISO } from "../utils/format.js";
+import { apiRequest, householdPath } from "./api.js";
 
+// Ask AI Helper to turn written text into changes for review; nothing is saved
 export async function interpretUpdate(text, clarifications = [], localDate = todayISO()) {
 
   return apiRequest(householdPath("/updates/interpret"), {
@@ -13,6 +13,7 @@ export async function interpretUpdate(text, clarifications = [], localDate = tod
 
 }
 
+// Recheck edited changes against the latest records; nothing is saved
 export async function reviewUpdateChanges(changes, localDate) {
 
   return apiRequest(householdPath("/updates/review"), {
@@ -21,28 +22,11 @@ export async function reviewUpdateChanges(changes, localDate) {
 
 }
 
+// Save all reviewed changes together
 export async function confirmUpdateChanges(changes, snapshots) {
 
   return apiRequest(householdPath("/updates/confirm"), {
     method: "POST", body: { changes, snapshots }
   });
-
-}
-
-export async function refreshUpdatedHousehold() {
-
-  const householdId = state.household.household_id;
-  const token = state.settings.token;
-  const base = householdPath();
-  const [items, storage, unplanned, meals] = await Promise.all([
-    apiRequest(`${base}/food/items`),
-    apiRequest(`${base}/food/storage`),
-    apiRequest(`${base}/food/storage/unplanned`),
-    apiRequest(`${base}/meals`)
-  ]);
-
-  if (state.household?.household_id === householdId && state.settings.token === token) {
-    Object.assign(state, { items, storage, unplanned, meals });
-  }
 
 }

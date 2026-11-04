@@ -25,7 +25,7 @@ window.addEventListener("foodplan:session-expired", () => {
 history.replaceState(route, "", "#/login");
 render();
 
-if (state.settings.token) {
+if (state.token) {
   loadAccount().then(goToAccountHome)
     .catch(error => {
       clearSession();

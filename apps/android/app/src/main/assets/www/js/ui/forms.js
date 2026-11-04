@@ -1,29 +1,40 @@
 import { ui } from "../data/state.js";
+import { toast } from "./components.js";
 
-export async function submitForm(form, operation) {
+// Run one form or button action at a time and show any failure next to it
+export async function submitForm(element, operation, errorElement = element.querySelector(".error")) {
 
-  if (ui.busy) return;
+  if (ui.busy) {
+    return;
+  }
 
   ui.busy = true;
 
-  const buttons = [...form.querySelectorAll('button[type="submit"]')]
+  const buttons = (element.matches("button") ? [element] : [...element.querySelectorAll('button[type="submit"]')])
     .map(button => ({ button, disabled: button.disabled }));
-  const error = form.querySelector('.error');
 
   buttons.forEach(({ button }) => button.disabled = true);
 
   // Hide any existing error message
-  if (error) error.hidden = true;
+  if (errorElement) {
+    errorElement.hidden = true;
+  }
 
-  try { 
-    await operation(); 
+  try {
+    await operation();
   } catch (failure) {
-    if (error) { 
-      error.textContent = failure.message; 
-      error.hidden = false; 
+
+    // Fall back to a toast when the screen has no error message or has been replaced
+    if (errorElement?.isConnected) {
+      errorElement.textContent = failure.message;
+      errorElement.hidden = false;
+    } else {
+      toast(failure.message);
     }
+
   } finally {
     ui.busy = false;
     buttons.forEach(({ button, disabled }) => button.disabled = disabled);
   }
+
 }

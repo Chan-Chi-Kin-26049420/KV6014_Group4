@@ -37,6 +37,7 @@ async def create_food_storage(
 
 # Read
 
+# Reads include the food item name and category for display
 async def get_food_storage_by_storage_id(
     connection: Connection,
     *,
@@ -46,9 +47,10 @@ async def get_food_storage_by_storage_id(
 
     return await connection.fetchrow(
         """
-        SELECT *
-        FROM food_storage
-        WHERE household_id = $1 AND storage_id = $2
+        SELECT storage.*, item.name, item.category
+        FROM food_storage AS storage
+        JOIN food_items AS item ON item.fooditem_id = storage.fooditem_id
+        WHERE storage.household_id = $1 AND storage.storage_id = $2
         """,
         household_id,
         storage_id
@@ -80,10 +82,11 @@ async def get_available_food_storage_by_household_id(
 
     return await connection.fetch(
         """
-        SELECT *
-        FROM food_storage
-        WHERE household_id = $1 AND status = 'AVAILABLE' AND current_quantity > 0
-        ORDER BY created_at, storage_id
+        SELECT storage.*, item.name, item.category
+        FROM food_storage AS storage
+        JOIN food_items AS item ON item.fooditem_id = storage.fooditem_id
+        WHERE storage.household_id = $1 AND storage.status = 'AVAILABLE' AND storage.current_quantity > 0
+        ORDER BY storage.created_at, storage.storage_id
         """,
         household_id
     )
@@ -114,11 +117,13 @@ async def get_unplanned_food_storage_by_household_id(
 
     return await connection.fetch(
         """
-        SELECT *,
-            current_quantity - allocated_quantity AS remaining_quantity
-        FROM food_storage
-        WHERE household_id = $1 AND status = 'AVAILABLE' AND current_quantity - allocated_quantity > 0
-        ORDER BY created_at, storage_id
+        SELECT storage.*, item.name, item.category,
+            storage.current_quantity - storage.allocated_quantity AS remaining_quantity
+        FROM food_storage AS storage
+        JOIN food_items AS item ON item.fooditem_id = storage.fooditem_id
+        WHERE storage.household_id = $1 AND storage.status = 'AVAILABLE'
+            AND storage.current_quantity - storage.allocated_quantity > 0
+        ORDER BY storage.created_at, storage.storage_id
         """,
         household_id
     )

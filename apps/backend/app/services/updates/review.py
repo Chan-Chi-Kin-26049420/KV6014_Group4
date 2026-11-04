@@ -3,10 +3,7 @@ from datetime import date
 from app.repositories.meals import attendance as attendance_repository
 from app.schemas.updates.intents import UpdateInterpretation
 from app.schemas.updates.updates import UpdateReviewResponse
-from app.services.food import (
-    items as food_items,
-    storage as food_storage,
-)
+from app.services.food import storage as food_storage
 from app.services.food.intents import FoodQuantityError, resolve_food_reduction_intent
 from app.services.households.access import HouseholdAccess
 from app.services.meals import attendance as meal_attendance, meals
@@ -24,10 +21,8 @@ async def review_update_changes(
     validate_update_actions(data.changes)
 
     # Read current records for review
-    items = await food_items.get_visible_food_items_by_household_id(household)
     storage = await food_storage.get_available_food_storage_by_household_id(household)
     planned_meals = await meals.get_meals_by_household_id(household)
-    item_names = {item["fooditem_id"]: item["name"] for item in items}
 
     snapshots = {"storage": {}, "meals": {}, "attendance": {}}
     reviewed_storage = {}
@@ -129,7 +124,7 @@ async def review_update_changes(
         food_options = [
             {
                 "storage_id": record["storage_id"],
-                "name": item_names.get(record["fooditem_id"], "Food"),
+                "name": record["name"],
                 "quantity": record["current_quantity"],
                 "unit": record["unit"],
                 "location": record["storage_location"],

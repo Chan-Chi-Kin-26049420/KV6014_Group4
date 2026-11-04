@@ -61,7 +61,13 @@ class FoodStorageResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-class UnplannedFoodStorageResponse(FoodStorageResponse):
+class FoodStorageDetailResponse(FoodStorageResponse):
+    """ Response: Food storage with its food item name and category """
+
+    name: str
+    category: str | None
+
+class UnplannedFoodStorageResponse(FoodStorageDetailResponse):
     """ Response: Food storage with remaining quantity """
 
     remaining_quantity: Decimal

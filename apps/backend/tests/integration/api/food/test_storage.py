@@ -64,7 +64,7 @@ async def test_create_food_storage(
         common_food_item = await food_items.create_food_item(
             db_connection,
             scope_household_id = None,
-            name = "Rice",
+            name = "Shared test grain",
             category = "Grains",
             default_unit = "g"
         )
@@ -151,7 +151,7 @@ async def test_get_food_storage_by_storage_id(
     """
     Test
     1. An active household member can retrieve a storage record
-    2. The response contains the correct storage information
+    2. The response contains the correct storage information and food item name
     """
 
     household_id = str(created_household.household_id)
@@ -169,6 +169,8 @@ async def test_get_food_storage_by_storage_id(
     assert body["storage_id"] == storage_id
     assert body["household_id"] == household_id
     assert body["fooditem_id"] == created_food_storage["fooditem_id"]
+    assert body["name"] == "Household rice"
+    assert body["category"] == "Grains"
     assert Decimal(body["current_quantity"]) == Decimal("500.25")
     assert Decimal(body["allocated_quantity"]) == Decimal("0.00")
     assert body["unit"] == "g"
@@ -189,7 +191,7 @@ async def test_get_available_food_storage_by_household_id(
     """
     Test
     1. An active household member can retrieve available storage
-    2. The list contains the newly created storage record
+    2. The list contains the newly created storage record with its food item name
     """
 
     household_id = str(created_household.household_id)
@@ -211,7 +213,9 @@ async def test_get_available_food_storage_by_household_id(
         "food_state": "RAW",
         "is_leftover": False,
         "storage_location": "Fridge",
-        "status": "AVAILABLE"
+        "status": "AVAILABLE",
+        "name": "Household rice",
+        "category": "Grains"
     }]
 
 async def test_food_storage_is_scoped_to_the_requested_household(

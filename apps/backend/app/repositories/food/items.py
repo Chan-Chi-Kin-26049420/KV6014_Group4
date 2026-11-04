@@ -41,6 +41,26 @@ async def get_food_item_by_id(
         fooditem_id
     )
 
+# Prefer the household's own item over a common item with the same name
+async def get_visible_food_item_by_name(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    name: str
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        SELECT *
+        FROM food_items
+        WHERE (scope_household_id IS NULL OR scope_household_id = $1) AND lower(name) = lower($2)
+        ORDER BY scope_household_id NULLS LAST
+        LIMIT 1
+        """,
+        household_id,
+        name
+    )
+
 async def get_visible_food_items_by_household_id(
     connection: Connection,
     household_id: UUID

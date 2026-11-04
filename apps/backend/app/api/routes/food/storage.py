@@ -6,6 +6,7 @@ from app.api.dependencies import CurrentHouseholdMember
 from app.schemas.food.storage import (
     FoodStorageAvailabilityResponse,
     FoodStorageCreate,
+    FoodStorageDetailResponse,
     FoodStorageUpdate,
     FoodStorageResponse,
     FoodStorageConsume,
@@ -45,7 +46,7 @@ async def create_food_storage(
 
 @router.get(
     "/storage",
-    response_model = list[FoodStorageResponse]
+    response_model = list[FoodStorageDetailResponse]
 )
 async def get_available_food_storage_by_household_id(
     household: CurrentHouseholdMember,
@@ -56,7 +57,7 @@ async def get_available_food_storage_by_household_id(
     )
 
     return [
-        FoodStorageResponse.model_validate(dict(record))
+        FoodStorageDetailResponse.model_validate(dict(record))
         for record in records
     ]
 
@@ -79,7 +80,7 @@ async def get_unplanned_food_storage_by_household_id(
 
 @router.get(
     "/storage/{storage_id}",
-    response_model = FoodStorageResponse,
+    response_model = FoodStorageDetailResponse,
     operation_id = "get_food_storage_by_id_households__household_id__food_storage__storage_id__get"
 )
 async def get_food_storage_by_storage_id(
@@ -92,7 +93,7 @@ async def get_food_storage_by_storage_id(
         storage_id = storage_id
     )
 
-    return FoodStorageResponse.model_validate(dict(record))
+    return FoodStorageDetailResponse.model_validate(dict(record))
 
 @router.get(
     "/storage/{storage_id}/availability",

@@ -1,36 +1,42 @@
-import { API_BASE_URL } from "../config.js";
+const TOKEN_KEY = "foodplan.token";
 
 export let state = emptyState();
 export let route = { name: "login", params: {} };
-export const ui = {
-  mealFilter: "Breakfast", inventoryFilter: "All", search: "", addTab: "name",
-  selectedMealType: "LUNCH", loading: false, snackOpen: false, busy: false,
-  addFoodDefaults: null, updateDraft: null
-};
+
+// Block a second action while one is still running
+export const ui = { busy: false };
 
 function emptyState() {
   return {
-    user: null, household: null, selectedHouseholdId: null, households: [], invitations: [],
-    items: [], storage: [], unplanned: [], recipes: [], meals: [],
-    settings: { apiBase: API_BASE_URL, token: sessionStorage.getItem("foodplan.token") || "" }
+    token: sessionStorage.getItem(TOKEN_KEY) || "",
+    user: null,
+    household: null
   };
 }
 
 export function clearSession() {
-  sessionStorage.removeItem("foodplan.token");
+  sessionStorage.removeItem(TOKEN_KEY);
   state = emptyState();
-  ui.loading = false;
-  ui.search = "";
-  ui.inventoryFilter = "All";
-  ui.addFoodDefaults = null;
-  ui.updateDraft = null;
 }
 
 export function setToken(token) {
-  state.settings.token = token;
-  sessionStorage.setItem("foodplan.token", token);
+  state.token = token;
+  sessionStorage.setItem(TOKEN_KEY, token);
 }
 
 export function setRoute(nextRoute) {
   route = nextRoute;
+}
+
+// Remember the current login, household and screen; the returned function checks the user is still there
+export function rememberCurrentView(routeName, recordId) {
+
+  const token = state.token;
+  const householdId = state.household?.household_id;
+
+  return () => state.token === token
+    && state.household?.household_id === householdId
+    && (!routeName || route.name === routeName)
+    && (recordId === undefined || route.params.id === recordId);
+
 }

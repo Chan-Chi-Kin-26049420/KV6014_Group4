@@ -6,10 +6,7 @@ from pydantic import ValidationError
 from app.integrations.qwen import QwenClient, QwenError
 from app.schemas.updates.intents import UpdateInterpretation
 from app.schemas.updates.updates import UpdateInterpretationRequest, UpdateReviewResponse
-from app.services.food import (
-    items as food_items,
-    storage as food_storage,
-)
+from app.services.food import storage as food_storage
 from app.services.households.access import HouseholdAccess
 from app.services.meals import meals
 from app.services.updates.prompts import update_system_prompt
@@ -25,10 +22,8 @@ async def interpret_update(
 ) -> UpdateReviewResponse:
 
     # Send only food and meal details needed to interpret this household's update
-    items = await food_items.get_visible_food_items_by_household_id(household)
     storage = await food_storage.get_available_food_storage_by_household_id(household)
     planned_meals = await meals.get_meals_by_household_id(household)
-    item_names = {item["fooditem_id"]: item["name"] for item in items}
     storage_by_id = {str(record["storage_id"]): record for record in storage}
     meals_by_id = {
         str(record["meal_id"]): record
@@ -42,7 +37,7 @@ async def interpret_update(
         "food": [
             {
                 "storage_id": str(record["storage_id"]),
-                "name": item_names.get(record["fooditem_id"], "Food"),
+                "name": record["name"],
                 "unit": record["unit"],
                 **({"is_opened": True} if record["is_opened"] else {}),
                 **({"food_state": "COOKED"} if record["food_state"] == "COOKED" else {}),

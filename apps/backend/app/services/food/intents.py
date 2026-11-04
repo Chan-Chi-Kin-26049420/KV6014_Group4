@@ -27,7 +27,7 @@ def resolve_food_quantity(record, data: FoodQuantity) -> Decimal:
 
     elif data.unit is not None and data.unit.casefold() != record["unit"].casefold():
 
-        # Convert known weight and volume units only
+        # Convert known weight and volume units only: unit -> (kind, size in g or ml)
         units = {
             "g": ("weight", Decimal("1")),
             "kg": ("weight", Decimal("1000")),
@@ -37,10 +37,16 @@ def resolve_food_quantity(record, data: FoodQuantity) -> Decimal:
         source = units.get(data.unit.casefold())
         target = units.get(record["unit"].casefold())
 
-        if source is None or target is None or source[0] != target[0]:
+        if source is None or target is None:
             raise FoodQuantityError(f"How much should be used or discarded in {record['unit']}? Package sizes and incompatible units cannot be inferred.")
 
-        quantity = quantity * source[1] / target[1]
+        source_kind, source_size = source
+        target_kind, target_size = target
+
+        if source_kind != target_kind:
+            raise FoodQuantityError(f"How much should be used or discarded in {record['unit']}? Package sizes and incompatible units cannot be inferred.")
+
+        quantity = quantity * source_size / target_size
 
     try:
 

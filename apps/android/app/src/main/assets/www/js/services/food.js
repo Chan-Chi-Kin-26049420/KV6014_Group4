@@ -1,111 +1,105 @@
-import { state } from "../data/state.js";
 import { apiRequest, householdPath } from "./api.js";
 
-export function itemById(id) { 
-  return state.items.find(item => item.fooditem_id === id); 
-}
-
-export function nameOf(storage) { 
-  return itemById(storage.fooditem_id)?.name || "Food"; 
-}
-
-export function storageById(id) { 
-  return state.storage.find(storage => storage.storage_id === id); 
-}
-
-export function availableStorage() { 
-  return state.storage.filter(storage => storage.status === "AVAILABLE"); 
-}
+// Create
 
 export async function createStorage(data) {
 
-  const householdId = state.household.household_id;
   const base = householdPath("/food");
 
-  let item = state.items.find(candidate => candidate.name.toLowerCase() === data.name.toLowerCase());
+  // The backend returns the existing item when the household already has this name
+  const item = await apiRequest(`${base}/items`, {
+    method: "POST",
+    body: { name: data.name, category: data.category || null, default_unit: data.unit }
+  });
 
-  if (!item) {
-
-    item = await apiRequest(`${base}/items`,
-       { method: "POST", 
-         body: {
-          name: data.name, 
-          category: data.category, 
-          default_unit: data.unit
-         } 
-       });
-
-    if (state.household?.household_id === householdId) state.items.push(item);
-
-  }
-
-  const storage = await apiRequest(`${base}/storage`, 
-    { method: "POST", 
-      body: {
-        fooditem_id: 
-        item.fooditem_id, 
-        current_quantity: data.quantity, 
-        unit: data.unit,
-        is_opened: data.is_opened, 
-        food_state: data.food_state, 
-        is_leftover: data.is_leftover,
-        storage_location: data.location || null
-      } 
-    });
-
-  await refreshFood(householdId, base);
-
-  return storage;
+  return apiRequest(`${base}/storage`, {
+    method: "POST",
+    body: {
+      fooditem_id: item.fooditem_id,
+      current_quantity: data.quantity,
+      unit: data.unit,
+      is_opened: data.is_opened,
+      food_state: data.food_state,
+      is_leftover: data.is_leftover,
+      storage_location: data.location || null
+    }
+  });
 
 }
 
-export async function updateStorage(storage, changes) {
+// Read
 
-  const base = householdPath("/food");
+export async function getFoodItems() {
 
-  const updated = await apiRequest(`${base}/storage/${storage.storage_id}`, 
-    { method: "PATCH",
-      body: changes
-    });
-
-  Object.assign(storage, updated);
-
-  await refreshFood(storage.household_id, base);
-
-  if (state.household?.household_id === storage.household_id && !storageById(storage.storage_id)) state.storage.push(updated);
-
-  return updated;
+  return apiRequest(householdPath("/food/items"));
 
 }
 
-export async function reduceStorage(storage, quantity, action) {
+// Available stock, plus unplanned stock when asked; records include the food item name and category
+export async function getFoodStock({ unplanned = false } = {}) {
 
-  if (!["consume", "discard"].includes(action)) throw new Error("Unknown stock action.");
-
-  const base = householdPath("/food");
-
-  const updated = await apiRequest(`${base}/storage/${storage.storage_id}/${action}`, 
-    { method: "POST", 
-      body: { quantity }
-    });
-
-  Object.assign(storage, updated);
-
-  await refreshFood(storage.household_id, base);
-
-  if (state.household?.household_id === storage.household_id && !storageById(storage.storage_id)) state.storage.push(updated);
-
-  return updated;
-
-}
-
-export async function refreshFood(householdId, base) {
-  
-  const [storage, unplanned] = await Promise.all([
-    apiRequest(`${base}/storage`), 
-    apiRequest(`${base}/storage/unplanned`)
+  const [available, unplannedStock] = await Promise.all([
+    apiRequest(householdPath("/food/storage")),
+    unplanned ? apiRequest(householdPath("/food/storage/unplanned")) : []
   ]);
 
-  if (state.household?.household_id === householdId) Object.assign(state, { storage, unplanned });
+  return { available, unplanned: unplannedStock };
+
+}
+
+// Closed records are included, so their history stays reachable
+export async function getStorage(storageId) {
+
+  return apiRequest(householdPath(`/food/storage/${storageId}`));
+
+}
+
+export async function getStorageAvailability(storageId) {
+
+  return apiRequest(householdPath(`/food/storage/${storageId}/availability`));
+
+}
+
+export async function getStorageHistory(storageId) {
+
+  return apiRequest(householdPath(`/food/storage/${storageId}/history`));
+
+}
+
+export function findItemByName(items, name) {
+
+  const key = name.trim().toLowerCase();
+  return items.find(item => item.name.toLowerCase() === key);
+
+}
+
+// Opened food and leftovers should be used first
+export function openedStorage(stock) {
+
+  return stock.filter(storage => storage.is_opened || storage.is_leftover);
+
+}
+
+
+// Update
+
+export async function updateStorage(storageId, changes) {
+
+  return apiRequest(householdPath(`/food/storage/${storageId}`), { method: "PATCH", body: changes });
+
+}
+
+// The event type, as recorded in the food history, picks the endpoint
+const REDUCTION_PATHS = { CONSUMED: "consume", DISCARDED: "discard" };
+
+export async function reduceStorage(storageId, quantity, eventType) {
+
+  const action = REDUCTION_PATHS[eventType];
+
+  if (!action) {
+    throw new Error("Unknown stock action.");
+  }
+
+  return apiRequest(householdPath(`/food/storage/${storageId}/${action}`), { method: "POST", body: { quantity } });
 
 }
