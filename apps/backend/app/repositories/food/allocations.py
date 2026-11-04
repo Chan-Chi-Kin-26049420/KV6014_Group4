@@ -63,6 +63,23 @@ async def get_food_allocation_by_id(
         allocation_id
     )
 
+async def get_active_food_allocations_by_household_id(
+    connection: Connection,
+    household_id: UUID
+) -> list[Record]:
+
+    return await connection.fetch(
+        """
+        SELECT allocations.*, storage.fooditem_id, storage.unit, storage.current_quantity,
+            storage.allocated_quantity AS storage_allocated_quantity, items.name
+        FROM food_allocations AS allocations
+        JOIN food_storage AS storage ON storage.household_id = allocations.household_id AND storage.storage_id = allocations.storage_id
+        JOIN food_items AS items ON items.fooditem_id = storage.fooditem_id
+        WHERE allocations.household_id = $1 AND allocations.status = 'ACTIVE'
+        """,
+        household_id
+    )
+
 # Update
 
 async def update_food_allocation_status(

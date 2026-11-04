@@ -9,6 +9,7 @@ from app.schemas.food.intents import (
     FoodReductionConfirmation,
 )
 from app.schemas.food.storage import FoodStorageConsume
+from app.services.food.units import convert_quantity
 
 class FoodQuantityError(ValueError):
     """ Raised when a requested food amount needs more information """
@@ -27,26 +28,12 @@ def resolve_food_quantity(record, data: FoodQuantity) -> Decimal:
 
     elif data.unit is not None and data.unit.casefold() != record["unit"].casefold():
 
-        # Convert known weight and volume units only: unit -> (kind, size in g or ml)
-        units = {
-            "g": ("weight", Decimal("1")),
-            "kg": ("weight", Decimal("1000")),
-            "ml": ("volume", Decimal("1")),
-            "l": ("volume", Decimal("1000"))
-        }
-        source = units.get(data.unit.casefold())
-        target = units.get(record["unit"].casefold())
+        converted = convert_quantity(quantity, data.unit, record["unit"])
 
-        if source is None or target is None:
+        if converted is None:
             raise FoodQuantityError(f"How much should be used or discarded in {record['unit']}? Package sizes and incompatible units cannot be inferred.")
 
-        source_kind, source_size = source
-        target_kind, target_size = target
-
-        if source_kind != target_kind:
-            raise FoodQuantityError(f"How much should be used or discarded in {record['unit']}? Package sizes and incompatible units cannot be inferred.")
-
-        quantity = quantity * source_size / target_size
+        quantity = converted
 
     try:
 

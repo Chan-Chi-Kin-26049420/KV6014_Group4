@@ -4,7 +4,9 @@ import { emptyState, header, mealNavigation, tabbar } from "../../ui/components.
 import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
 
-const FRAME = `${header("Recipes", '<button class="pill" data-go="add-recipe">Add recipe</button>')}${mealNavigation("recipes")}`;
+const FRAME = `${header("Recipes", `
+  <button class="pill" data-go="recipe-ideas">Suggest recipes</button>
+  <button class="pill" data-go="add-recipe">${ICONS.plus} Add recipe</button>`)}${mealNavigation("recipes")}`;
 
 export function renderRecipes() {
 

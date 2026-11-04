@@ -21,7 +21,8 @@ export async function onClick(event) {
       const isTab = navigation.classList.contains("tab");
       const push = !isTab || route.name === "home";
 
-      go(navigation.dataset.go, { id: navigation.dataset.id, date: navigation.dataset.date, view: navigation.dataset.view, text: navigation.dataset.text }, push);
+      const { id, date, start, view, text } = navigation.dataset;
+      go(navigation.dataset.go, { id, date, start, view, text }, push);
 
       return;
 

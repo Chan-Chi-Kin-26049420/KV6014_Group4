@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 from app.api.dependencies import get_household_member
 from app.api.routes import auth, health, households, invitations, users
 from app.api.routes.food.router import router as food_router
-from app.api.routes.meals import recipes
+from app.api.routes.meals import recipes, suggestions
 from app.api.routes.meals.router import router as meal_router
 from app.api.routes.updates.router import router as update_router
 from app.auth.backend import current_active_user
@@ -18,7 +18,7 @@ household_function_router = APIRouter(
     dependencies = [Depends(get_household_member)]
 )
 
-routers_with_household_functions = [food_router, meal_router, recipes.router, update_router]
+routers_with_household_functions = [food_router, meal_router, recipes.router, suggestions.router, update_router]
 
 for router in routers_with_household_functions:
     household_function_router.include_router(router)

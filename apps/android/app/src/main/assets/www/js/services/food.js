@@ -1,3 +1,4 @@
+import { todayISO } from "../utils/format.js";
 import { apiRequest, householdPath } from "./api.js";
 
 // Create
@@ -47,6 +48,13 @@ export async function getFoodStock({ unplanned = false } = {}) {
 
 }
 
+// What to buy: planned meals' missing ingredients and stock below its reservations
+export async function getFoodNeeds() {
+
+  return apiRequest(`${householdPath("/food/needs")}?local_date=${todayISO()}`);
+
+}
+
 // Closed records are included, so their history stays reachable
 export async function getStorage(storageId) {
 
@@ -88,14 +96,6 @@ export function useFirstStorage(stock) {
 
 }
 
-// Meals reserve more than is in stock, so the difference needs buying
-export function shortStorage(stock) {
-
-  return stock
-    .map(storage => ({ ...storage, shortage_quantity: Number(storage.allocated_quantity) - Number(storage.current_quantity) }))
-    .filter(storage => storage.shortage_quantity > 0);
-
-}
 
 
 // Update

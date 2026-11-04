@@ -136,6 +136,24 @@ VALUES
     ('a3000000-0000-4000-8000-000000000002', 'a1000000-0000-4000-8000-000000000000', 'Carrot soup', 'Soften onion and carrot, add stock, simmer for 20 minutes and blend.', 4, 'USER'),
     ('b3000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000000', 'Tomato pasta', 'Cook the pasta. Soften chopped tomato with garlic and olive oil, then toss together.', 2, 'USER');
 
+-- Recipe ingredients; onion and garlic are not at home, so they show as food to buy
+INSERT INTO recipe_ingredients (
+    household_id,
+    recipe_id,
+    fooditem_id,
+    quantity,
+    unit
+)
+VALUES
+    ('a1000000-0000-4000-8000-000000000000', 'a3000000-0000-4000-8000-000000000001', (SELECT fooditem_id FROM food_items WHERE scope_household_id IS NULL AND name = 'Chicken'), 400, 'g'),
+    ('a1000000-0000-4000-8000-000000000000', 'a3000000-0000-4000-8000-000000000001', (SELECT fooditem_id FROM food_items WHERE scope_household_id IS NULL AND name = 'Rice'), 300, 'g'),
+    ('a1000000-0000-4000-8000-000000000000', 'a3000000-0000-4000-8000-000000000001', (SELECT fooditem_id FROM food_items WHERE scope_household_id IS NULL AND name = 'Egg'), 2, 'piece'),
+    ('a1000000-0000-4000-8000-000000000000', 'a3000000-0000-4000-8000-000000000002', (SELECT fooditem_id FROM food_items WHERE scope_household_id IS NULL AND name = 'Carrot'), 400, 'g'),
+    ('a1000000-0000-4000-8000-000000000000', 'a3000000-0000-4000-8000-000000000002', (SELECT fooditem_id FROM food_items WHERE scope_household_id IS NULL AND name = 'Onion'), 1, 'piece'),
+    ('b1000000-0000-4000-8000-000000000000', 'b3000000-0000-4000-8000-000000000001', (SELECT fooditem_id FROM food_items WHERE scope_household_id IS NULL AND name = 'Pasta'), 250, 'g'),
+    ('b1000000-0000-4000-8000-000000000000', 'b3000000-0000-4000-8000-000000000001', (SELECT fooditem_id FROM food_items WHERE scope_household_id IS NULL AND name = 'Tomato'), 3, 'piece'),
+    ('b1000000-0000-4000-8000-000000000000', 'b3000000-0000-4000-8000-000000000001', (SELECT fooditem_id FROM food_items WHERE scope_household_id IS NULL AND name = 'Garlic'), 2, 'piece');
+
 -- Meals for today and the next two days
 INSERT INTO meals (
     meal_id,
@@ -169,6 +187,19 @@ VALUES
     ('b1000000-0000-4000-8000-000000000000', 'b2000000-0000-4000-8000-000000000001', 'b4000000-0000-4000-8000-000000000001', 250),
     ('b1000000-0000-4000-8000-000000000000', 'b2000000-0000-4000-8000-000000000002', 'b4000000-0000-4000-8000-000000000001', 3),
     ('b1000000-0000-4000-8000-000000000000', 'b2000000-0000-4000-8000-000000000003', 'b4000000-0000-4000-8000-000000000002', 500);
+
+-- What members would like to eat
+-- What members would like for meals already planned; the planner caters for them or declines
+INSERT INTO meal_suggestions (
+    household_id,
+    meal_id,
+    user_id,
+    description
+)
+VALUES
+    ('a1000000-0000-4000-8000-000000000000', 'a4000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002', 'Grilled cheese with the soup'),
+    ('a1000000-0000-4000-8000-000000000000', 'a4000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000003', 'Beef'),
+    ('b1000000-0000-4000-8000-000000000000', 'b4000000-0000-4000-8000-000000000002', 'b0000000-0000-4000-8000-000000000002', 'Something spicy');
 
 INSERT INTO meal_attendance (
     meal_id,

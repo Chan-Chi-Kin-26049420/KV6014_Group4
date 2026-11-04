@@ -90,6 +90,15 @@ class FoodShortage(BaseModel):
     shortage_quantity: Decimal
     unit: str
 
+class FoodNeed(BaseModel):
+    """ Response: Food to buy for planned meals, or because stock fell below its reservations """
+
+    fooditem_id: UUID
+    name: str
+    quantity: Decimal
+    unit: str
+    meals: list[str]
+
 class FoodStorageSummary(BaseModel):
     """ Response: Short summary of available food stock """
 

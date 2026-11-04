@@ -78,4 +78,56 @@ CREATE TABLE meal_attendance (
 
 );
 
+-- What a recipe needs; ingredients are optional, and recipes with them can be matched to food at home
+CREATE TABLE recipe_ingredients (
+
+    ingredient_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    household_id UUID NOT NULL REFERENCES households (household_id) ON DELETE CASCADE,
+    recipe_id UUID NOT NULL,
+    fooditem_id UUID NOT NULL REFERENCES food_items (fooditem_id),
+    quantity NUMERIC(12, 2) NOT NULL,
+    unit TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+
+    CONSTRAINT fk_recipe_ingredients_recipe
+        FOREIGN KEY (household_id, recipe_id)
+        REFERENCES recipes (household_id, recipe_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT check_recipe_ingredient_quantity
+        CHECK (quantity > 0)
+
+);
+
+CREATE TABLE meal_suggestions (
+
+    suggestion_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    household_id UUID NOT NULL REFERENCES households (household_id) ON DELETE CASCADE,
+    meal_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    description TEXT NOT NULL,
+    recipe_id UUID,
+    status TEXT NOT NULL DEFAULT 'OPEN',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_meal_suggestions_meal
+        FOREIGN KEY (household_id, meal_id)
+        REFERENCES meals (household_id, meal_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_meal_suggestions_member
+        FOREIGN KEY (household_id, user_id)
+        REFERENCES household_memberships (household_id, user_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_meal_suggestions_recipe
+        FOREIGN KEY (household_id, recipe_id)
+        REFERENCES recipes (household_id, recipe_id),
+
+    CONSTRAINT check_meal_suggestion_status
+        CHECK (status IN ('OPEN', 'ACCEPTED', 'DECLINED'))
+
+);
+
 COMMIT;

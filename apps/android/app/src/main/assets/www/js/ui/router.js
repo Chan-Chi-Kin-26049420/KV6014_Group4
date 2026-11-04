@@ -14,10 +14,13 @@ import { renderHome } from "../screens/home.js";
 import { renderAddMeal } from "../screens/meals/add-meal.js";
 import { renderFinishMeal } from "../screens/meals/finish-meal.js";
 import { renderMeal } from "../screens/meals/meal-detail.js";
+import { renderMealIdeas } from "../screens/meals/meal-ideas.js";
 import { renderMeals } from "../screens/meals/meals.js";
+import { renderPlanMeal } from "../screens/meals/plan-meal.js";
 import { renderReserveFood } from "../screens/meals/reserve-food.js";
 import { renderAddRecipe } from "../screens/recipes/add-recipe.js";
 import { renderRecipe } from "../screens/recipes/recipe-detail.js";
+import { renderRecipeIdeas } from "../screens/recipes/recipe-ideas.js";
 import { renderRecipes } from "../screens/recipes/recipes.js";
 import { renderShopping } from "../screens/shopping.js";
 import { renderUpdates } from "../screens/updates/updates.js";
@@ -34,10 +37,13 @@ const SCREENS = {
   meal: renderMeal,
   "add-meal": renderAddMeal,
   "reserve-food": renderReserveFood,
+  "meal-ideas": renderMealIdeas,
+  "plan-meal": renderPlanMeal,
   "finish-meal": renderFinishMeal,
   recipes: renderRecipes,
   recipe: renderRecipe,
   "add-recipe": renderAddRecipe,
+  "recipe-ideas": renderRecipeIdeas,
   shopping: renderShopping,
   updates: renderUpdates,
   profile: renderProfile,

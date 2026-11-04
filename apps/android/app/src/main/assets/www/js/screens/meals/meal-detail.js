@@ -1,6 +1,6 @@
 import { route, state } from "../../data/state.js";
 import { getFoodStock } from "../../services/food.js";
-import { getMeal, getMealAllocations, getMealAttendance, saveMyAttendance } from "../../services/meals.js";
+import { getMeal, getMealAllocations, getMealAttendance, getMealWishes, isUpcomingMeal, saveMyAttendance } from "../../services/meals.js";
 import { getRecipe } from "../../services/recipes.js";
 import { sectionHead, tabbar, topbar } from "../../ui/components.js";
 import { $ } from "../../ui/dom.js";
@@ -9,6 +9,7 @@ import { submitForm } from "../../ui/forms.js";
 import { mealWhenLabel } from "../../ui/labels.js";
 import { loadScreen, paint, reloadScreen } from "../../ui/screen.js";
 import { enumLabel, escapeHtml, qtyLabel, todayISO } from "../../utils/format.js";
+import { bindWishes, wishForm, wishRow } from "./wishes.js";
 
 export function renderMeal() {
 
@@ -18,24 +19,26 @@ export function renderMeal() {
 
   loadScreen({ frame: topbar("Meal"), label: "Loading meal…" }, async () => {
 
-    const [meal, allocations, attendance, stock] = await Promise.all([
+    const [meal, allocations, attendance, stock, wishes] = await Promise.all([
       getMeal(mealId),
       getMealAllocations(mealId),
       getMealAttendance(mealId),
-      getFoodStock()
+      getFoodStock(),
+      getMealWishes(mealId)
     ]);
     const recipe = meal.recipe_id ? await getRecipe(meal.recipe_id) : null;
 
-    return { meal, recipe, allocations, attendance, stock: stock.available };
+    return { meal, recipe, allocations, attendance, stock: stock.available, wishes };
 
   }, showMeal);
 
 }
 
-function showMeal({ meal, recipe, allocations, attendance, stock }, isCurrent) {
+function showMeal({ meal, recipe, allocations, attendance, stock, wishes }, isCurrent) {
 
-  // Attendance and reservations can only change while the meal is planned
+  // Attendance and reservations can only change while the meal is planned; wishes and recipes while it is still to come
   const planned = meal.status === "PLANNED";
+  const upcoming = isUpcomingMeal(meal);
   const canFinish = planned && meal.meal_date <= todayISO();
 
   paint(`
@@ -55,6 +58,13 @@ function showMeal({ meal, recipe, allocations, attendance, stock }, isCurrent) {
         ${meal.remarks ? `<p class="recipe-instructions mt8">${escapeHtml(meal.remarks)}</p>` : ""}
       </section>` : ""}
 
+    ${sectionHead("What members want")}
+    <div class="list-card" id="wishes">
+      ${wishes.map(wish => wishRow(wish)).join("") || `<p class="muted wish-empty">${upcoming ? "Nobody has asked for anything yet." : "No wishes for this meal."}</p>`}
+      ${upcoming ? wishForm() : ""}
+    </div>
+    ${upcoming ? `<button class="btn btn-outline mt12" data-go="meal-ideas" data-id="${meal.meal_id}">${recipe ? "Find a different recipe" : "Find recipes"}</button>` : ""}
+
     ${sectionHead("Who is eating")}
     <div class="card">${attendanceSection(attendance, planned)}</div>
 
@@ -64,6 +74,8 @@ function showMeal({ meal, recipe, allocations, attendance, stock }, isCurrent) {
   if (planned) {
     bindAttendance(meal, isCurrent);
   }
+
+  bindWishes($("#wishes"), meal.meal_id, isCurrent);
 
 }
 

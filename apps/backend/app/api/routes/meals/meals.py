@@ -4,7 +4,8 @@ from fastapi import APIRouter, status
 
 from app.api.dependencies import CurrentHouseholdMember
 from app.schemas.meals.meals import MealCompletion, MealCreateRequest, MealResponse
-from app.services.meals import meals as meal_service
+from app.schemas.meals.recipes import MealFromRecipe, MealPlanResponse, MealRecipeChoice
+from app.services.meals import meals as meal_service, planning
 
 router = APIRouter()
 
@@ -33,6 +34,18 @@ async def create_meal(
     )
 
     return MealResponse.model_validate(dict(record))
+
+@router.post(
+    "/from-recipe",
+    response_model = MealPlanResponse,
+    status_code = status.HTTP_201_CREATED
+)
+async def plan_meal_from_recipe(
+    household: CurrentHouseholdMember,
+    data: MealFromRecipe,
+):
+
+    return await planning.plan_meal_from_recipe(household, data = data)
 
 # Read
 
@@ -70,6 +83,18 @@ async def get_meal_by_id(
     return MealResponse.model_validate(dict(record))
 
 # Update
+
+@router.post(
+    "/{meal_id}/recipe",
+    response_model = MealPlanResponse
+)
+async def choose_meal_recipe(
+    household: CurrentHouseholdMember,
+    meal_id: UUID,
+    data: MealRecipeChoice,
+):
+
+    return await planning.choose_meal_recipe(household, meal_id = meal_id, data = data)
 
 @router.post(
     "/{meal_id}/complete",

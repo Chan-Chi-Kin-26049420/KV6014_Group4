@@ -56,12 +56,12 @@ export function selectField(label, { id, name, value = "", options, placeholder 
 }
 
 // An on/off switch in place of a checkbox
-export function checkField(label, { name, checked = false }) {
+export function checkField(label, { name, checked = false, value = "on" }) {
 
   return `
     <label class="switch-row">
       <span>${escapeHtml(label)}</span>
-      <input name="${name}" type="checkbox" role="switch" ${checked ? "checked" : ""}>
+      <input name="${name}" type="checkbox" role="switch" value="${escapeHtml(value)}" ${checked ? "checked" : ""}>
       <span class="switch" aria-hidden="true"></span>
     </label>`;
 

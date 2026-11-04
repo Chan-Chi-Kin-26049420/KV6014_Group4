@@ -106,7 +106,6 @@
 }
 .icon-btn.ghost { background: var(--green-soft); box-shadow: none; color: var(--green-dark); }
 .icon-btn.green { background: var(--green); color: var(--on-colour); box-shadow: var(--shadow-green); }
-.icon-btn.blue { background: var(--blue-soft); box-shadow: none; color: var(--blue-ink); }
 .icon-btn:active { transform: scale(.94); }
 
 /* Introductions at the top of form screens */
@@ -294,9 +293,9 @@ button.pill { min-height: var(--tap); padding: 6px 14px; gap: var(--space-1); }
 .chip:active { transform: scale(.97); }
 
 /* Two-way switch, such as Meals and Recipes */
-.tabs-mini { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-sm); background: var(--blue-soft); margin-bottom: var(--space-4); }
-.tabs-mini button { min-height: var(--tap); border-radius: var(--radius-xs); font-weight: 700; color: var(--blue-ink); }
-.tabs-mini button.on { background: var(--blue); color: var(--on-colour); box-shadow: var(--shadow-soft); }
+.tabs-mini { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-sm); background: var(--bg-deep); margin-bottom: var(--space-4); }
+.tabs-mini button { min-height: var(--tap); border-radius: var(--radius-xs); font-weight: 700; color: var(--ink-soft); }
+.tabs-mini button.on { background: var(--card); color: var(--green-dark); box-shadow: var(--shadow-soft); }
 
 /* Buttons */
 

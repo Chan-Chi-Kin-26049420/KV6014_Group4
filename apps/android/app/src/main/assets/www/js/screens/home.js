@@ -1,5 +1,5 @@
 import { state } from "../data/state.js";
-import { getFoodStock, shortStorage, useFirstStorage } from "../services/food.js";
+import { getFoodNeeds, getFoodStock, useFirstStorage } from "../services/food.js";
 import { getInvitations } from "../services/households.js";
 import { getMeals, nextPlannedMeal } from "../services/meals.js";
 import { fridgeNote, header, tabbar } from "../ui/components.js";
@@ -15,33 +15,33 @@ export function renderHome() {
 
   loadScreen({ frame, label: "Loading your household…" }, async () => {
 
-    const [stock, meals, invitations] = await Promise.all([
+    const [stock, meals, invitations, needs] = await Promise.all([
       getFoodStock({ unplanned: true }),
       getMeals(),
-      getInvitations()
+      getInvitations(),
+      getFoodNeeds()
     ]);
 
-    return { stock, meals, invitations };
+    return { stock, meals, invitations, needs };
 
   }, data => showHome(frame, data));
 
 }
 
 // The kitchen note says everything Home needs at a glance; the tabs hold the detail
-function showHome(frame, { stock, meals, invitations }) {
+function showHome(frame, { stock, meals, invitations, needs }) {
 
   paint(`
     ${frame}
     ${invitations.length ? `<button class="btn btn-soft mb16" data-go="households">View ${plural(invitations.length, "household invitation")}</button>` : ""}
-    ${fridgeNote("Kitchen note", noteLines(stock, meals))}
+    ${fridgeNote("Kitchen note", noteLines(stock, meals, needs))}
     <button class="btn btn-primary" data-go="updates">Talk to AI for update</button>`);
 
 }
 
-function noteLines(stock, meals) {
+function noteLines(stock, meals, needs) {
 
   const useFirst = useFirstStorage(stock.available);
-  const short = shortStorage(stock.available);
   const nextMeal = nextPlannedMeal(meals);
 
   const lines = [
@@ -54,10 +54,10 @@ function noteLines(stock, meals) {
       : { label: "Next meal", value: "Nothing planned yet" }
   ];
 
-  if (short.length) {
+  if (needs.length) {
     lines.push({
       label: "To buy",
-      value: listNames(short.map(storage => `${qtyLabel(storage.shortage_quantity, storage.unit)} ${storage.name.toLowerCase()}`)),
+      value: listNames(needs.map(need => `${qtyLabel(need.quantity, need.unit)} ${need.name.toLowerCase()}`)),
       tone: "buy"
     });
   }

@@ -87,6 +87,26 @@ async def get_meal_by_id_for_update(
 
 # Update
 
+async def update_meal_recipe(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    meal_id: UUID,
+    recipe_id: UUID
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        UPDATE meals
+        SET recipe_id = $3, updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND meal_id = $2
+        RETURNING *
+        """,
+        household_id,
+        meal_id,
+        recipe_id
+    )
+
 async def update_meal_status(
     connection: Connection,
     *,
