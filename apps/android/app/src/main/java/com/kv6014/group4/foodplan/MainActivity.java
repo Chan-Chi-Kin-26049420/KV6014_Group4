@@ -58,10 +58,19 @@ public class MainActivity extends AppCompatActivity {
 
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-            return insets;
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (view, windowInsets) -> {
+
+            // Keep the WebView clear of system bars and display cutouts once, at the native boundary.
+            int nativeInsetTypes = WindowInsetsCompat.Type.systemBars()
+                | WindowInsetsCompat.Type.displayCutout();
+            Insets nativeInsets = windowInsets.getInsets(nativeInsetTypes);
+            view.setPadding(nativeInsets.left, nativeInsets.top, nativeInsets.right, nativeInsets.bottom);
+
+            // Forward keyboard insets and subsequent updates to the WebView normally.
+            return new WindowInsetsCompat.Builder(windowInsets)
+                .setInsets(nativeInsetTypes, Insets.NONE)
+                .build();
+
         });
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {

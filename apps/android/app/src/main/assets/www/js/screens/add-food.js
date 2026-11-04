@@ -17,6 +17,7 @@ export function renderAddFood() {
   const suggestions = [...new Set(state.items.map(item => item.name))].slice(0, 6);
   screenElement.innerHTML = `${topbar("Add food")}
     <section class="mini-hero">${ICONS.leaf}<h2>Put your food in the plan.</h2><p class="muted">Record what you have for your next household meal.</p></section>
+    <button class="btn btn-soft mb16" data-go="updates">Describe several changes at once</button>
     <form id="add-form">
       ${defaults ? '<p class="muted mb16">Category, location and food state use your last saved choices. Check them for this food.</p>' : ""}
       <section class="card food-form-section"><div class="field"><label for="food-name">Food name</label><input id="food-name" name="foodName" list="food-names" maxlength="100" required><datalist id="food-names">${state.items.map(item => `<option value="${escapeHtml(item.name)}">`).join("")}</datalist><div class="chips mt8">${suggestions.map(name => `<button class="chip" type="button" data-suggestion="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join("")}</div></div>

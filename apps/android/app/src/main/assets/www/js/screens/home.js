@@ -16,10 +16,12 @@ export function renderHome() {
   const recipe = state.recipes.find(item => item.recipe_id === nextMeal?.recipe_id) || state.recipes[0];
   screenElement.innerHTML = `
     ${header("FoodPlan", `<button class="icon-btn green" data-go="add-food" aria-label="Add food">${ICONS.plus}</button>`)}
+    ${state.invitations.length ? `<button class="btn btn-soft mb16" data-go="households">View ${state.invitations.length} household invitation${state.invitations.length === 1 ? "" : "s"}</button>` : ""}
     <section class="hero">${ICONS.leaf}<div class="hero-kicker">${ICONS.leafSmall}<span>Good food, well used</span></div>
       <h2>Make the most of what you already have.</h2><p>Plan meals around your food and keep good food out of the bin.</p>
       <div class="hero-stats"><div class="hero-stat"><strong>${unplanned.length}</strong><span>food to plan</span></div><div class="hero-stat"><strong>${opened.length}</strong><span>opened / leftover</span></div><div class="hero-stat"><strong>${planned.length}</strong><span>meals planned</span></div><div class="hero-stat"><strong>${stock.length}</strong><span>in stock</span></div></div>
     </section>
+    <button class="btn btn-soft mt16" data-go="updates">Write a food or meal update</button>
     <div class="section-head"><h2>Food to plan</h2><button class="link" data-go="inventory">See all</button></div>
     <div class="food-list">${unplanned.slice(0, 3).map(foodRow).join("") || emptyState("No food waiting for a plan", "Add food or review your existing meal reservations.", "Add food to your household", "add-food")}</div>
     <div class="section-head"><h2>Opened & leftovers</h2><button class="link" data-go="inventory">Inventory ›</button></div>

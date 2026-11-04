@@ -24,7 +24,7 @@ cp deploy/docker/.env.example deploy/docker/.env
 
 Edit `deploy/docker/.env` and set the host IP, port and session lifetime for your machine.
 
-### 2. Create the database password file
+### 2. Create the secret files
 
 Copy the password template:
 
@@ -34,7 +34,13 @@ cp deploy/docker/.secrets/postgres_password.example deploy/docker/.secrets/postg
 
 Replace the placeholder with your own database password.
 
-Do not commit `.env` or the actual password file.
+Create the Qwen key file in the same way:
+
+```bash
+cp deploy/docker/.secrets/qwen_api_key.example deploy/docker/.secrets/qwen_api_key
+```
+
+Replace its placeholder with your Qwen API key, or leave the file empty.
 
 ### 3. Start the backend and PostgreSQL
 

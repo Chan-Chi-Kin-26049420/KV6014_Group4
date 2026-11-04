@@ -45,6 +45,10 @@ async def create_meal(
 
 # Read
 
+def is_upcoming_meal(record, local_date: date) -> bool:
+
+    return record["status"] == "PLANNED" and record["meal_date"] >= local_date
+
 async def get_meals_by_household_id(
     household: HouseholdAccess,
 ) -> list[Record]:

@@ -1,6 +1,6 @@
 from decimal import Decimal
-from uuid import UUID
 from typing import Any
+from uuid import UUID
 
 from asyncpg import Record
 from fastapi import HTTPException
@@ -10,6 +10,7 @@ from app.repositories.food import (
     items as food_items,
     storage as food_storage,
 )
+from app.schemas.food.storage import FoodShortage
 from app.services.households.access import HouseholdAccess
 
 # Create
@@ -74,6 +75,76 @@ async def create_food_storage(
 
 # Read
 
+def validate_food_storage_available(record) -> None:
+
+    if record["status"] != "AVAILABLE":
+        raise HTTPException(
+            status_code = 409,
+            detail = "Food storage is not available"
+        )
+
+def validate_food_storage_quantity(record, quantity: Decimal | None) -> None:
+
+    validate_food_storage_available(record)
+
+    if quantity is None:
+        return
+
+    # Stock may fall below reservations; the shortage is shown instead of rejected
+    if not quantity.is_finite() or quantity < 0:
+        raise HTTPException(
+            status_code = 422,
+            detail = "Quantity must be non-negative and finite"
+        )
+
+def validate_food_reduction(record, quantity: Decimal) -> Decimal:
+
+    validate_food_storage_available(record)
+
+    if not quantity.is_finite() or quantity <= 0:
+        raise HTTPException(
+            status_code = 422,
+            detail = "Quantity must be positive and finite"
+        )
+
+    if quantity > record["current_quantity"]:
+        raise HTTPException(
+            status_code = 409,
+            detail = "Insufficient food quantity"
+        )
+
+    remaining = record["current_quantity"] - quantity
+    validate_food_storage_quantity(record, remaining)
+
+    return remaining
+
+def validate_food_units(item_unit: str, storage_unit: str) -> None:
+
+    if item_unit.casefold() != storage_unit.casefold():
+        raise HTTPException(
+            status_code = 422,
+            detail = "The food units must match."
+        )
+
+def get_food_status_after_reduction(quantity: Decimal, event_type: str) -> str:
+
+    return event_type if quantity == 0 else "AVAILABLE"
+
+def get_food_shortage(record) -> FoodShortage | None:
+
+    # Reservations are kept when stock falls below them, so report the gap
+    shortage = record["allocated_quantity"] - record["current_quantity"]
+
+    if shortage <= 0:
+        return None
+
+    return FoodShortage(
+        current_quantity = record["current_quantity"],
+        allocated_quantity = record["allocated_quantity"],
+        shortage_quantity = shortage,
+        unit = record["unit"]
+    )
+
 async def get_food_storage_by_storage_id(
     household: HouseholdAccess,
     *,
@@ -121,11 +192,7 @@ async def get_food_storage_availability_by_storage_id(
             detail = "Food storage not found"
         )
 
-    if record["status"] != "AVAILABLE":
-        raise HTTPException(
-            status_code = 409,
-            detail = "Food storage is not available"
-        )
+    validate_food_storage_available(record)
 
     return record
 
@@ -161,11 +228,7 @@ async def update_food_storage(
                 detail = "Food storage not found"
             )
 
-        if storage["status"] != "AVAILABLE":
-            raise HTTPException(
-                status_code = 409,
-                detail = "Food storage is not available"
-            )
+        validate_food_storage_quantity(storage, changes.get("current_quantity"))
 
         record = await food_storage.update_food_storage(
             household.connection,
@@ -247,28 +310,8 @@ async def decrease_food_storage_quantity(
                 detail = "Food storage not found"
             )
             
-        if storage["status"] != "AVAILABLE":
-            raise HTTPException(
-                status_code = 409,
-                detail = "Food storage is not available"
-            )
-            
-        # Quantity must be positive and finite, and cannot exceed current quantity
-
-        if not quantity.is_finite() or quantity <= 0:
-            raise HTTPException(
-                status_code = 422,
-                detail = "Quantity must be positive and finite"
-            )
-
-        if quantity > storage["current_quantity"]:
-            raise HTTPException(
-                status_code = 409,
-                detail = "Insufficient food quantity"
-            )
-
-        current_quantity = storage["current_quantity"] - quantity
-        storage_status = event_type if current_quantity == 0 else "AVAILABLE"
+        current_quantity = validate_food_reduction(storage, quantity)
+        storage_status = get_food_status_after_reduction(current_quantity, event_type)
 
         record = await food_storage.update_food_storage_quantity_and_status(
             household.connection,

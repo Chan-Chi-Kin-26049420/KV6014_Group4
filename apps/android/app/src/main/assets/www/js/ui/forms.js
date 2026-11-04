@@ -6,10 +6,11 @@ export async function submitForm(form, operation) {
 
   ui.busy = true;
 
-  const buttons = [...form.querySelectorAll('button[type="submit"]')];
+  const buttons = [...form.querySelectorAll('button[type="submit"]')]
+    .map(button => ({ button, disabled: button.disabled }));
   const error = form.querySelector('.error');
 
-  buttons.forEach(button => button.disabled = true);
+  buttons.forEach(({ button }) => button.disabled = true);
 
   // Hide any existing error message
   if (error) error.hidden = true;
@@ -23,6 +24,6 @@ export async function submitForm(form, operation) {
     }
   } finally {
     ui.busy = false;
-    buttons.forEach(button => button.disabled = false);
+    buttons.forEach(({ button, disabled }) => button.disabled = disabled);
   }
 }

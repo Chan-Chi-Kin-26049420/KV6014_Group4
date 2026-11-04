@@ -12,6 +12,7 @@ from app.api.router import api_router
 from app.core.config import Settings
 from app.db.dependencies import get_connection
 from tests.integration.fixtures.users import authenticated_user, another_user
+from tests.integration.fixtures.updates import proposed_changes, update_provider, interpreted_update, whole_food_storage
 from tests.integration.fixtures.households import (
     created_household,
     another_household,

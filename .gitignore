@@ -2,6 +2,10 @@
 .gradle/
 build/
 
+# Python bytecode
+__pycache__/
+*.py[cod]
+
 # Local configuration file (sdk path, etc)
 local.properties
 
@@ -40,3 +44,4 @@ docs/security
 # Environmen Variables and Secrets
 /deploy/docker/.env
 /deploy/docker/.secrets/postgres_password
+/deploy/docker/.secrets/qwen_api_key

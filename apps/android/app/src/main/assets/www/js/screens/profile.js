@@ -13,8 +13,9 @@ export function renderProfile() {
     <div class="stat-grid three"><div class="stat-tile"><span>Food in stock</span><strong>${stock.length}</strong></div><div class="stat-tile"><span>Meals planned</span><strong>${planned.length}</strong></div><div class="stat-tile"><span>Opened / leftover</span><strong>${stock.filter(item => item.is_opened || item.is_leftover).length}</strong></div></div>
     <div class="section-head"><h2>Your household</h2><span class="pill">${state.household.role === "OWNER" ? "Owner" : "Member"}</span></div>
     <div class="card mb16"><h2>${escapeHtml(state.household.display_name)}</h2>
+      ${state.household.role === "OWNER" ? '<button class="btn btn-primary mt16" data-go="invite">Invite a member</button>' : ""}
       <button class="profile-link" data-go="manage-household"><span>Manage household</span><span>›</span></button>
-      <button class="profile-link" data-go="households"><span>Switch or join a household</span><span>›</span></button></div>
+      <button class="profile-link" data-go="households"><span>Households & invitations</span>${state.invitations.length ? `<span class="tag blue">${state.invitations.length} new</span>` : '<span>›</span>'}</button></div>
     <div class="tip mb16"><strong>One shared record</strong>Keep food, meal plans and attendance up to date with your household.</div>
     <button class="btn btn-outline" data-act="logout">Log out</button>`;
 }

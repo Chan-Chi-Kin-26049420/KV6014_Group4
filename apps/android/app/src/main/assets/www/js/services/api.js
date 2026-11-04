@@ -1,6 +1,6 @@
 import { state } from "../data/state.js";
 
-export async function apiRequest(path, { method = "GET", body, authenticated = true } = {}) {
+export async function apiRequest(path, { method = "GET", body, authenticated = true, timeoutMs = 15000 } = {}) {
   
   const headers = new Headers();
   const token = state.settings.token;
@@ -13,7 +13,7 @@ export async function apiRequest(path, { method = "GET", body, authenticated = t
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
 
@@ -37,7 +37,9 @@ export async function apiRequest(path, { method = "GET", body, authenticated = t
         : detail === "LOGIN_BAD_CREDENTIALS" ? "Check your email and password."
         : typeof detail === "string" ? detail : "The request could not be completed.";
 
-      throw new Error(message);
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
 
     }
 

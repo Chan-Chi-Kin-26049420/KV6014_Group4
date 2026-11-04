@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import UUID
 
 from asyncpg import Record
@@ -10,6 +11,24 @@ from app.repositories.meals import (
 from app.services.households.access import HouseholdAccess
 
 # Read
+
+def validate_meal_attendance(
+    meal,
+    *,
+    local_date: date | None = None
+) -> None:
+
+    if meal["status"] != "PLANNED":
+        raise HTTPException(
+            status_code = 409,
+            detail = "Attendance can only be updated for a planned meal"
+        )
+
+    if local_date is not None and meal["meal_date"] < local_date:
+        raise HTTPException(
+            status_code = 409,
+            detail = "The meal is no longer in the upcoming plan. Please submit your update again."
+        )
 
 async def get_my_meal_attendance(
     household: HouseholdAccess,
@@ -83,11 +102,7 @@ async def update_my_meal_attendance(
                 detail = "Meal not found"
             )
 
-        if meal["status"] != "PLANNED":
-            raise HTTPException(
-                status_code = 409,
-                detail = "Attendance can only be updated for a planned meal"
-            )
+        validate_meal_attendance(meal)
 
         return await meal_attendance.upsert_meal_attendance(
             household.connection,

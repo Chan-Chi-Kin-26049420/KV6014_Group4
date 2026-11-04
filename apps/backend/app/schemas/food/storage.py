@@ -20,12 +20,9 @@ from app.schemas.food.types import (
 
 # Create
 
-class FoodStorageCreate(BaseModel):
-    """ Request: Create a food storage record """
+class FoodStorageDetails(BaseModel):
 
     model_config = ConfigDict(extra = "forbid")
-
-    fooditem_id: UUID
 
     current_quantity: Decimal = Field(
         gt = 0,
@@ -39,6 +36,11 @@ class FoodStorageCreate(BaseModel):
     food_state: FoodState = "RAW"
     is_leftover: bool = False
     storage_location: StorageLocation | None = None
+
+class FoodStorageCreate(FoodStorageDetails):
+    """ Request: Create a food storage record """
+
+    fooditem_id: UUID
 
 # Read
 
@@ -73,6 +75,26 @@ class FoodStorageAvailabilityResponse(BaseModel):
     allocated_quantity: Decimal
     remaining_quantity: Decimal
     unit: str
+
+class FoodShortage(BaseModel):
+    """ Response: Reserved quantity that stock would no longer cover """
+
+    current_quantity: Decimal
+    allocated_quantity: Decimal
+    shortage_quantity: Decimal
+    unit: str
+
+class FoodStorageSummary(BaseModel):
+    """ Response: Short summary of available food stock """
+
+    storage_id: UUID
+    name: str
+    quantity: Decimal
+    unit: str
+    location: str | None
+    is_opened: bool
+    food_state: FoodState
+    is_leftover: bool
 
 # Update
 

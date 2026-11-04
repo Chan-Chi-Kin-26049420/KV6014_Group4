@@ -10,6 +10,7 @@ import { renderMeal, renderMeals } from "../screens/meals.js";
 import { renderProfile } from "../screens/profile.js";
 import { renderRecipe, renderRecipes } from "../screens/recipes.js";
 import { renderShopping } from "../screens/shopping.js";
+import { renderUpdates } from "../screens/updates.js";
 import { householdSwitcher } from "./components.js";
 import { screenElement } from "./dom.js";
 
@@ -35,6 +36,7 @@ export function render() {
     recipes: renderRecipes,
     recipe: renderRecipe,
     shopping: renderShopping,
+    updates: renderUpdates,
     "manage-household": renderManageHousehold,
     profile: renderProfile,
     invite: renderInvite

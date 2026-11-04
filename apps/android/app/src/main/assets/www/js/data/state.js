@@ -5,7 +5,7 @@ export let route = { name: "login", params: {} };
 export const ui = {
   mealFilter: "Breakfast", inventoryFilter: "All", search: "", addTab: "name",
   selectedMealType: "LUNCH", loading: false, snackOpen: false, busy: false,
-  addFoodDefaults: null
+  addFoodDefaults: null, updateDraft: null
 };
 
 function emptyState() {
@@ -23,6 +23,7 @@ export function clearSession() {
   ui.search = "";
   ui.inventoryFilter = "All";
   ui.addFoodDefaults = null;
+  ui.updateDraft = null;
 }
 
 export function setToken(token) {

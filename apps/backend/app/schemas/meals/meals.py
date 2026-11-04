@@ -32,3 +32,11 @@ class MealResponse(BaseModel):
     status: Literal["PLANNED", "COMPLETED", "CANCELLED"]
     created_at: datetime
     updated_at: datetime
+
+class MealSummary(BaseModel):
+    """ Response: Short summary of a planned meal """
+
+    meal_id: UUID
+    date: date
+    type: str
+    description: str

@@ -36,6 +36,22 @@ export async function loadHouseholds() {
   state.invitations = await apiRequest("/users/me/invitations");
 }
 
+// Open a remembered household, or the only household available to this account.
+export async function selectPreferredHousehold() {
+
+  let preferredId = null;
+  try {
+    preferredId = localStorage.getItem(`foodplan.household.${state.user.user_id}`);
+  } catch {
+    // Household access still works when browser storage is unavailable.
+  }
+  const preferredHousehold = state.households.find(household => household.household_id === preferredId)
+    || (state.households.length === 1 ? state.households[0] : null);
+
+  return preferredHousehold ? selectHousehold(preferredHousehold.household_id) : false;
+
+}
+
 // Track the latest household request to avoid race conditions
 let latestHouseholdRequestId = 0;
 
@@ -62,6 +78,7 @@ export async function selectHousehold(householdId) {
   ui.search = "";
   ui.inventoryFilter = "All";
   ui.addFoodDefaults = null;
+  ui.updateDraft = null;
   ui.loading = true;
 
   try {
@@ -80,6 +97,11 @@ export async function selectHousehold(householdId) {
     // TO DO: To be checked since this is not sync across all devices
     // Update the state
     Object.assign(state, { household, items, storage, unplanned, recipes, meals });
+    try {
+      localStorage.setItem(`foodplan.household.${state.user.user_id}`, householdId);
+    } catch {
+      // Saving a convenience preference must not prevent opening the household.
+    }
     return true;
 
   } finally {
