@@ -155,3 +155,20 @@ async def update_meal_suggestion_status(
         status,
         recipe_id
     )
+
+async def decline_open_meal_suggestions_by_meal_id(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    meal_id: UUID
+) -> None:
+
+    await connection.execute(
+        """
+        UPDATE meal_suggestions
+        SET status = 'DECLINED', updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND meal_id = $2 AND status = 'OPEN'
+        """,
+        household_id,
+        meal_id
+    )

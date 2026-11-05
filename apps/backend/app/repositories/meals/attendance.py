@@ -69,3 +69,21 @@ async def upsert_meal_attendance(
         user_id,
         attendance_status
     )
+
+# Delete
+
+async def delete_meal_attendance_by_meal_id(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    meal_id: UUID
+) -> None:
+
+    await connection.execute(
+        """
+        DELETE FROM meal_attendance
+        WHERE household_id = $1 AND meal_id = $2
+        """,
+        household_id,
+        meal_id
+    )

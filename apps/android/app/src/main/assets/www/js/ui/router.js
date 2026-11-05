@@ -12,6 +12,7 @@ import { renderInventory } from "../screens/food/inventory.js";
 import { renderUseFood } from "../screens/food/use-food.js";
 import { renderHome } from "../screens/home.js";
 import { renderAddMeal } from "../screens/meals/add-meal.js";
+import { renderEditMeal } from "../screens/meals/edit-meal.js";
 import { renderFinishMeal } from "../screens/meals/finish-meal.js";
 import { renderMeal } from "../screens/meals/meal-detail.js";
 import { renderMealIdeas } from "../screens/meals/meal-ideas.js";
@@ -36,6 +37,7 @@ const SCREENS = {
   meals: renderMeals,
   meal: renderMeal,
   "add-meal": renderAddMeal,
+  "edit-meal": renderEditMeal,
   "reserve-food": renderReserveFood,
   "meal-ideas": renderMealIdeas,
   "plan-meal": renderPlanMeal,

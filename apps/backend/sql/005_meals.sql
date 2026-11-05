@@ -78,7 +78,6 @@ CREATE TABLE meal_attendance (
 
 );
 
--- What a recipe needs; ingredients are optional, and recipes with them can be matched to food at home
 CREATE TABLE recipe_ingredients (
 
     ingredient_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -127,6 +126,27 @@ CREATE TABLE meal_suggestions (
 
     CONSTRAINT check_meal_suggestion_status
         CHECK (status IN ('OPEN', 'ACCEPTED', 'DECLINED'))
+
+);
+
+CREATE TABLE meal_changes (
+
+    meal_change_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    household_id UUID NOT NULL REFERENCES households (household_id) ON DELETE CASCADE,
+    meal_id UUID NOT NULL,
+    user_id UUID REFERENCES users (user_id) ON DELETE SET NULL,
+    change_type TEXT NOT NULL,
+    details JSONB NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+
+    CONSTRAINT fk_meal_changes_meal
+        FOREIGN KEY (household_id, meal_id)
+        REFERENCES meals (household_id, meal_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT check_meal_change_type
+        CHECK (change_type IN ('RENAMED', 'RESCHEDULED', 'REMARKS_CHANGED', 'CANCELLED',
+            'FOOD_RESERVED', 'FOOD_CHANGED', 'FOOD_RELEASED', 'RECIPE_CHOSEN'))
 
 );
 

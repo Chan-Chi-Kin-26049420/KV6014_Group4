@@ -48,14 +48,6 @@ export async function addMealSuggestion(mealId, description) {
 
 }
 
-export async function allocateFood(mealId, storageId, quantity) {
-
-  return apiRequest(householdPath(`/meals/${mealId}/allocations`), {
-    method: "POST", body: { storage_id: storageId, allocated_quantity: quantity }
-  });
-
-}
-
 // Read
 
 export async function getMeals() {
@@ -82,6 +74,13 @@ export async function getMealWishes(mealId) {
 export async function getMealAllocations(mealId) {
 
   return apiRequest(householdPath(`/meals/${mealId}/allocations`));
+
+}
+
+// What changed in the meal and who changed it, newest first
+export async function getMealChanges(mealId) {
+
+  return apiRequest(householdPath(`/meals/${mealId}/changes`));
 
 }
 
@@ -126,6 +125,30 @@ export async function completeMeal(mealId, used) {
   return apiRequest(householdPath(`/meals/${mealId}/complete`), {
     method: "POST", body: { local_date: todayISO(), used }
   });
+
+}
+
+// Only the fields given change; moving the meal asks members again who is eating
+export async function updateMeal(mealId, changes) {
+
+  return apiRequest(householdPath(`/meals/${mealId}`), {
+    method: "PATCH", body: { ...changes, local_date: todayISO() }
+  });
+
+}
+
+// Frees the meal's reserved food and returns it, with any other meal still using it
+export async function cancelMeal(mealId) {
+
+  return apiRequest(householdPath(`/meals/${mealId}/cancel`), { method: "POST" });
+
+}
+
+// Set the reserved amount of each listed food (zero frees it), all at once; returns each food that changed,
+// with how much is free before and after and the other meals still using it
+export async function updateMealAllocations(mealId, allocations) {
+
+  return apiRequest(householdPath(`/meals/${mealId}/allocations`), { method: "PATCH", body: { allocations } });
 
 }
 

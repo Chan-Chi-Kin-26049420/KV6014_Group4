@@ -148,3 +148,22 @@
 .plan-when strong { font-size: var(--text-lg); }
 .ask-choices { display: grid; gap: var(--space-2); }
 #plan-wishes .switch-row + .switch-row { border-top: 1px solid var(--line); }
+
+/* Meal page: the food page's hero on the meal colour, reserved food with pictures, changes as a timeline */
+.meal-hero .visual { height: 150px; background: var(--blue-soft); }
+.meal-hero .big-emoji { font-size: 64px; }
+.meal-hero .facts dd .link { font-weight: 700; text-align: left; }
+.reserved-row { display: flex; align-items: center; gap: var(--space-3); padding: 10px 0; }
+.reserved-row + .reserved-row { border-top: 1px solid var(--line); }
+.reserved-row span { flex: 1; min-width: 0; font-weight: 600; }
+.reserved-row .thumb, .portion-food .thumb { width: 40px; height: 40px; border-radius: 12px; }
+.reserved-row .thumb-emoji, .portion-food .thumb-emoji { font-size: 21px; }
+.reserved-empty { display: grid; gap: var(--space-3); padding: 14px 0; }
+.portion-food { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
+.portion-food .portion-head { flex: 1; margin-bottom: 0; }
+.portion.reserved .portion-input { border-color: var(--green); }
+.affected-heading { font-size: var(--text-md); margin-bottom: var(--space-2); }
+.affected-row { padding: 14px 0; }
+.affected-row + .affected-row { border-top: 1px solid var(--line); }
+.affected-row .tiny { margin-top: var(--space-1); }
+.needs-use { color: var(--amber-ink); font-weight: 700; }

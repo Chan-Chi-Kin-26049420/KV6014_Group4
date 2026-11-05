@@ -10,6 +10,7 @@ from app.repositories.food import (
 )
 from app.repositories.meals import meals
 from app.services.households.access import HouseholdAccess
+from app.services.meals import changes as meal_changes
 
 # Create
 
@@ -24,7 +25,7 @@ async def create_food_allocation(
     # Rollback if any not ok
     async with household.connection.transaction():
 
-        meal = await meals.get_meal_by_id(
+        meal = await meals.get_meal_by_id_for_update(
             household.connection,
             household_id = household.household_id,
             meal_id = meal_id
@@ -83,13 +84,54 @@ async def create_food_allocation(
                 detail = "Insufficient unallocated food quantity"
             )
 
-        return await food_allocations.create_food_allocation(
+        food = await food_storage.get_food_storage_by_storage_id(
             household.connection,
             household_id = household.household_id,
-            storage_id = storage_id,
-            meal_id = meal_id,
-            allocated_quantity = allocated_quantity
+            storage_id = storage_id
         )
+        existing = [
+            allocation
+            for allocation in await food_allocations.get_active_food_allocations_by_meal_id(
+                household.connection,
+                household_id = household.household_id,
+                meal_id = meal_id
+            )
+            if allocation["storage_id"] == storage_id
+        ]
+
+        # Reserving more of a food the meal already has adds to that reservation
+        if existing:
+
+            reserved = Decimal(existing[0]["allocated_quantity"])
+            record = await food_allocations.update_food_allocation_quantity(
+                household.connection,
+                household_id = household.household_id,
+                allocation_id = existing[0]["allocation_id"],
+                allocated_quantity = reserved + allocated_quantity
+            )
+            change_type = "FOOD_CHANGED"
+            details = {"from": reserved, "to": reserved + allocated_quantity}
+
+        else:
+
+            record = await food_allocations.create_food_allocation(
+                household.connection,
+                household_id = household.household_id,
+                storage_id = storage_id,
+                meal_id = meal_id,
+                allocated_quantity = allocated_quantity
+            )
+            change_type = "FOOD_RESERVED"
+            details = {"quantity": allocated_quantity}
+
+        await meal_changes.create_meal_change(
+            household,
+            meal_id = meal_id,
+            change_type = change_type,
+            details = {"storage_id": storage_id, "name": food["name"], "unit": food["unit"], **details}
+        )
+
+        return record
 
 # Read
 

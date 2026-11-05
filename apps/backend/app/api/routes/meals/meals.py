@@ -3,9 +3,10 @@ from uuid import UUID
 from fastapi import APIRouter, status
 
 from app.api.dependencies import CurrentHouseholdMember
+from app.schemas.meals.changes import MealCancelResponse, MealChangeResponse, MealUpdate
 from app.schemas.meals.meals import MealCompletion, MealCreateRequest, MealResponse
 from app.schemas.meals.recipes import MealFromRecipe, MealPlanResponse, MealRecipeChoice
-from app.services.meals import meals as meal_service, planning
+from app.services.meals import changes, meals as meal_service, planning
 
 router = APIRouter()
 
@@ -82,7 +83,61 @@ async def get_meal_by_id(
 
     return MealResponse.model_validate(dict(record))
 
+@router.get(
+    "/{meal_id}/changes",
+    response_model = list[MealChangeResponse]
+)
+async def get_meal_changes_by_meal_id(
+    household: CurrentHouseholdMember,
+    meal_id: UUID,
+):
+
+    records = await changes.get_meal_changes_by_meal_id(
+        household,
+        meal_id = meal_id
+    )
+
+    return [
+        MealChangeResponse.model_validate(record)
+        for record in records
+    ]
+
 # Update
+
+@router.patch(
+    "/{meal_id}",
+    response_model = MealResponse
+)
+async def update_meal(
+    household: CurrentHouseholdMember,
+    meal_id: UUID,
+    data: MealUpdate,
+):
+
+    record = await changes.update_meal(
+        household,
+        meal_id = meal_id,
+        local_date = data.local_date,
+        fields = data.model_dump(include = data.model_fields_set - {"local_date"})
+    )
+
+    return MealResponse.model_validate(dict(record))
+
+@router.post(
+    "/{meal_id}/cancel",
+    response_model = MealCancelResponse
+)
+async def cancel_meal(
+    household: CurrentHouseholdMember,
+    meal_id: UUID,
+):
+
+    result = await changes.cancel_meal(
+        household,
+        meal_id = meal_id
+    )
+
+    return MealCancelResponse.model_validate({**result, "meal": dict(result["meal"])})
 
 @router.post(
     "/{meal_id}/recipe",

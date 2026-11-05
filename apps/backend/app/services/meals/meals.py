@@ -117,6 +117,27 @@ async def get_meal_by_id(
 
     return record
 
+# Pessimistic locking for update; call inside a transaction
+async def get_meal_by_id_for_update(
+    household: HouseholdAccess,
+    *,
+    meal_id: UUID
+) -> Record:
+
+    record = await meals.get_meal_by_id_for_update(
+        household.connection,
+        household_id = household.household_id,
+        meal_id = meal_id
+    )
+
+    if record is None:
+        raise HTTPException(
+            status_code = 404,
+            detail = "Meal not found"
+        )
+
+    return record
+
 # Update
 
 async def complete_meal(
@@ -134,17 +155,7 @@ async def complete_meal(
 
     async with household.connection.transaction():
 
-        meal = await meals.get_meal_by_id_for_update(
-            household.connection,
-            household_id = household.household_id,
-            meal_id = meal_id
-        )
-
-        if meal is None:
-            raise HTTPException(
-                status_code = 404,
-                detail = "Meal not found"
-            )
+        meal = await get_meal_by_id_for_update(household, meal_id = meal_id)
 
         validate_meal_completion(meal, local_date)
 

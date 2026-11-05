@@ -9,12 +9,11 @@ from app.schemas.meals.recipes import MealFromRecipe, MealRecipeChoice
 from app.services.food import allocations as food_allocations, storage as food_storage
 from app.services.food.units import convert_quantity
 from app.services.households.access import HouseholdAccess
-from app.services.meals import meals, recipes, suggestions
+from app.services.meals import changes, meals, recipes, suggestions
 from app.services.meals.recipe_matching import match_ingredients
 
 # Create
 
-# A new meal straight from a saved recipe, such as "Plan this recipe" on the recipe page
 async def plan_meal_from_recipe(household: HouseholdAccess, *, data: MealFromRecipe) -> dict:
 
     meals.validate_local_date(data.local_date)
@@ -75,6 +74,13 @@ async def choose_meal_recipe(household: HouseholdAccess, *, meal_id: UUID, data:
             household_id = household.household_id,
             meal_id = meal_id,
             recipe_id = recipe["recipe_id"]
+        )
+
+        await changes.create_meal_change(
+            household,
+            meal_id = meal_id,
+            change_type = "RECIPE_CHOSEN",
+            details = {"recipe_id": recipe["recipe_id"], "name": recipe["name"]}
         )
 
         # Lock the wishes in a fixed order so two people choosing at once cannot deadlock

@@ -4,7 +4,9 @@ from fastapi import APIRouter, status
 
 from app.api.dependencies import CurrentHouseholdMember
 from app.schemas.food.allocations import FoodAllocationCreate, FoodAllocationResponse
+from app.schemas.meals.changes import AffectedFood, FoodAllocationsUpdate
 from app.services.food import allocations as food_service
+from app.services.meals import changes
 
 router = APIRouter()
 
@@ -50,3 +52,21 @@ async def get_active_food_allocations_by_meal_id(
         FoodAllocationResponse.model_validate(dict(record))
         for record in records
     ]
+
+# Update
+
+@router.patch(
+    "/{meal_id}/allocations",
+    response_model = list[AffectedFood]
+)
+async def update_food_allocations(
+    household: CurrentHouseholdMember,
+    meal_id: UUID,
+    data: FoodAllocationsUpdate,
+):
+
+    return await changes.update_food_allocations(
+        household,
+        meal_id = meal_id,
+        amounts = {allocation.storage_id: allocation.allocated_quantity for allocation in data.allocations}
+    )

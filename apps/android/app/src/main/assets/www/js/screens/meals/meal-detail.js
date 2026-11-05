@@ -1,14 +1,15 @@
 import { route, state } from "../../data/state.js";
 import { getFoodStock } from "../../services/food.js";
-import { getMeal, getMealAllocations, getMealAttendance, getMealWishes, isUpcomingMeal, saveMyAttendance } from "../../services/meals.js";
+import { getMeal, getMealAllocations, getMealAttendance, getMealChanges, getMealWishes, isUpcomingMeal, saveMyAttendance } from "../../services/meals.js";
 import { getRecipe } from "../../services/recipes.js";
-import { sectionHead, tabbar, topbar } from "../../ui/components.js";
+import { foodImage, sectionHead, tabbar, topbar } from "../../ui/components.js";
 import { $ } from "../../ui/dom.js";
 import { formError } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
 import { mealWhenLabel } from "../../ui/labels.js";
 import { loadScreen, paint, reloadScreen } from "../../ui/screen.js";
-import { enumLabel, escapeHtml, qtyLabel, todayISO } from "../../utils/format.js";
+import { enumLabel, escapeHtml, plural, qtyLabel, todayISO } from "../../utils/format.js";
+import { changeList } from "./meal-changes.js";
 import { bindWishes, wishForm, wishRow } from "./wishes.js";
 
 export function renderMeal() {
@@ -19,44 +20,40 @@ export function renderMeal() {
 
   loadScreen({ frame: topbar("Meal"), label: "Loading meal…" }, async () => {
 
-    const [meal, allocations, attendance, stock, wishes] = await Promise.all([
+    const [meal, allocations, attendance, stock, wishes, changes] = await Promise.all([
       getMeal(mealId),
       getMealAllocations(mealId),
       getMealAttendance(mealId),
       getFoodStock(),
-      getMealWishes(mealId)
+      getMealWishes(mealId),
+      getMealChanges(mealId)
     ]);
     const recipe = meal.recipe_id ? await getRecipe(meal.recipe_id) : null;
 
-    return { meal, recipe, allocations, attendance, stock: stock.available, wishes };
+    return { meal, recipe, allocations, attendance, stock: stock.available, wishes, changes };
 
   }, showMeal);
 
 }
 
-function showMeal({ meal, recipe, allocations, attendance, stock, wishes }, isCurrent) {
+// A picture for the kind of meal, on the meal colour
+const MEAL_PICTURES = { BREAKFAST: "🍳", LUNCH: "🥪", DINNER: "🍲", SNACK: "🍎" };
+
+function showMeal({ meal, recipe, allocations, attendance, stock, wishes, changes }, isCurrent) {
 
   // Attendance and reservations can only change while the meal is planned; wishes and recipes while it is still to come
   const planned = meal.status === "PLANNED";
   const upcoming = isUpcomingMeal(meal);
   const canFinish = planned && meal.meal_date <= todayISO();
+  const reserved = reservedFoods(allocations, stock);
 
   paint(`
-    ${topbar(escapeHtml(meal.description))}
-    <div class="row between gap8 mb16"><p class="muted">${escapeHtml(mealWhenLabel(meal.meal_date, meal.meal_type))}</p><span class="tag blue">${enumLabel(meal.status)}</span></div>
+    ${topbar("Meal", planned ? `<button class="pill" data-go="edit-meal" data-id="${meal.meal_id}">Edit</button>` : "")}
+    ${mealHero(meal, recipe, attendance, reserved)}
 
     ${planned ? `
-      <div class="food-actions">
-        <button class="btn btn-soft" data-go="reserve-food" data-id="${meal.meal_id}">Reserve food</button>
-        <button class="btn ${canFinish ? "btn-primary" : "btn-soft"}" data-go="finish-meal" data-id="${meal.meal_id}" ${canFinish ? "" : "disabled"}>Mark finished</button>
-      </div>
-      ${canFinish ? "" : '<p class="tiny mb16">You can mark the meal finished on its day.</p>'}` : ""}
-
-    ${recipe || meal.remarks ? `
-      <section class="card mb16">
-        ${recipe ? `<button class="link" data-go="recipe" data-id="${recipe.recipe_id}">Recipe: ${escapeHtml(recipe.name)}</button>` : ""}
-        ${meal.remarks ? `<p class="recipe-instructions mt8">${escapeHtml(meal.remarks)}</p>` : ""}
-      </section>` : ""}
+      <button class="btn ${canFinish ? "btn-primary" : "btn-soft"} mb8" data-go="finish-meal" data-id="${meal.meal_id}" ${canFinish ? "" : "disabled"}>Mark finished</button>
+      ${canFinish ? "" : '<p class="tiny mb16">You can mark the meal finished from its day onwards.</p>'}` : ""}
 
     ${sectionHead("What members want")}
     <div class="list-card" id="wishes">
@@ -68,14 +65,39 @@ function showMeal({ meal, recipe, allocations, attendance, stock, wishes }, isCu
     ${sectionHead("Who is eating")}
     <div class="card">${attendanceSection(attendance, planned)}</div>
 
-    ${sectionHead("Reserved food")}
-    <div class="card">${allocationList(allocations, stock)}</div>`);
+    ${sectionHead("Reserved food", planned && reserved.length ? `<button class="pill" data-go="reserve-food" data-id="${meal.meal_id}">Edit</button>` : "")}
+    ${reservedList(reserved, planned ? meal.meal_id : null)}
+
+    ${sectionHead("Changes")}
+    ${changeList(changes)}`);
 
   if (planned) {
     bindAttendance(meal, isCurrent);
   }
 
   bindWishes($("#wishes"), meal.meal_id, isCurrent);
+
+}
+
+// The meal at a glance: what, when, and how far the plan has got
+function mealHero(meal, recipe, attendance, reserved) {
+
+  const eating = attendance.filter(response => response.attendance_status === "ATTENDING").length;
+
+  return `
+    <section class="food-hero meal-hero">
+      <div class="visual"><span class="big-emoji" aria-hidden="true">${MEAL_PICTURES[meal.meal_type] || "🍽️"}</span><span class="hero-tag"><span class="tag ${meal.status === "PLANNED" ? "blue" : meal.status === "COMPLETED" ? "ok" : ""}">${enumLabel(meal.status)}</span></span></div>
+      <div class="hero-copy">
+        <h2>${escapeHtml(meal.description)}</h2>
+        <p class="muted mt4">${escapeHtml(mealWhenLabel(meal.meal_date, meal.meal_type))}</p>
+        <dl class="facts">
+          <div><dt>Recipe</dt><dd>${recipe ? `<button class="link" data-go="recipe" data-id="${recipe.recipe_id}">${escapeHtml(recipe.name)}</button>` : "Not chosen yet"}</dd></div>
+          <div><dt>Eating</dt><dd>${eating === 1 ? "1 person" : `${eating} people`}</dd></div>
+          <div><dt>Reserved</dt><dd>${reserved.length ? plural(reserved.length, "food") : "Nothing yet"}</dd></div>
+          ${meal.remarks ? `<div><dt>Remarks</dt><dd>${escapeHtml(meal.remarks)}</dd></div>` : ""}
+        </dl>
+      </div>
+    </section>`;
 
 }
 
@@ -99,17 +121,38 @@ function attendanceSection(responses, editable) {
 
 }
 
-// Reserved food may have been used up since, so it is not always in the available stock
-function allocationList(allocations, stock) {
+// One line per food, adding up any separate reservations of it; reserved food may have been used up since,
+// so it is not always in the available stock
+function reservedFoods(allocations, stock) {
 
   const stockById = new Map(stock.map(storage => [storage.storage_id, storage]));
+  const foods = new Map();
+
+  for (const allocation of allocations) {
+    const storage = stockById.get(allocation.storage_id);
+    const food = foods.get(allocation.storage_id) || { name: storage?.name || "Food no longer at home", unit: storage?.unit, quantity: 0 };
+    food.quantity += Number(allocation.allocated_quantity);
+    foods.set(allocation.storage_id, food);
+  }
+
+  return [...foods.values()];
+
+}
+
+// Changing the food is one list, opened from the section's Edit, or Reserve food while there is none
+function reservedList(foods, mealId) {
 
   return `
-    <div id="allocations">
-      ${allocations.map(allocation => {
-        const storage = stockById.get(allocation.storage_id);
-        return `<p class="row between gap8 mb8"><span>${escapeHtml(storage?.name || "Food record")}</span><strong>${escapeHtml(qtyLabel(allocation.allocated_quantity, storage?.unit))}</strong></p>`;
-      }).join("") || '<p class="muted">No food reserved yet.</p>'}
+    <div class="list-card" id="allocations">
+      ${foods.map(food => `
+        <div class="reserved-row">
+          ${foodImage(food.name)}
+          <span>${escapeHtml(food.name)}</span><strong>${escapeHtml(qtyLabel(food.quantity, food.unit))}</strong>
+        </div>`).join("") || `
+        <div class="reserved-empty">
+          <p class="muted">No food reserved yet.</p>
+          ${mealId ? `<button class="btn btn-soft" data-go="reserve-food" data-id="${mealId}">Reserve food</button>` : ""}
+        </div>`}
     </div>`;
 
 }

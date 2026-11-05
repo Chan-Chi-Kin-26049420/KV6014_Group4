@@ -107,6 +107,32 @@ async def update_meal_recipe(
         recipe_id
     )
 
+async def update_meal_details(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    meal_id: UUID,
+    meal_date: date,
+    meal_type: str,
+    description: str,
+    remarks: str | None
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        UPDATE meals
+        SET meal_date = $3, meal_type = $4, description = $5, remarks = $6, updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND meal_id = $2
+        RETURNING *
+        """,
+        household_id,
+        meal_id,
+        meal_date,
+        meal_type,
+        description,
+        remarks
+    )
+
 async def update_meal_status(
     connection: Connection,
     *,

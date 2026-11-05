@@ -318,6 +318,7 @@ button.pill { min-height: var(--tap); padding: 6px 14px; gap: var(--space-1); }
 .btn-soft { background: var(--green-soft); color: var(--green-dark); }
 .btn-outline { background: var(--card); border: 1.5px solid var(--line); color: var(--ink); box-shadow: var(--shadow-soft); }
 .btn-text { color: var(--green); padding: 10px; font-size: var(--text-sm); }
+.btn-danger { background: var(--danger); color: var(--on-colour); }
 .btn:active { transform: scale(.985); }
 
 /* Forms */
