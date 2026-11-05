@@ -109,3 +109,34 @@
 .profile-card + .section-head { margin-top: var(--space-7); }
 .profile-logout { margin-top: var(--space-7); }
 .household-details { margin-top: var(--space-4); }
+
+/* Food preferences: diets as chips to tap, allergies and foods to avoid as removable names */
+.preference-card .tags { gap: var(--space-2); }
+.choice-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.choice-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.choice-chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: var(--round);
+  border: 1.5px solid var(--line);
+  background: var(--field);
+  font-weight: 700;
+  font-size: var(--text-md);
+  color: var(--ink-soft);
+}
+.choice-chip input:checked + span { background: var(--green); border-color: var(--green); color: var(--on-colour); }
+.choice-chip input:focus-visible + span { outline: 2px solid var(--green-dark); outline-offset: 2px; }
+.add-food-name { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); margin-top: var(--space-2); }
+.add-food-name input { min-height: var(--tap); border: 1.5px solid var(--line); background: var(--field); border-radius: 14px; padding: 12px 13px; font-size: var(--text-md); outline: none; min-width: 0; }
+.add-food-name input:focus { border-color: var(--green); background: var(--card); }
+.add-food-name .btn { width: auto; }
+.name-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.name-chips:not(:empty) { margin-top: var(--space-3); }
+.name-chip { display: inline-flex; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; border-radius: var(--round); background: var(--neutral-soft); font-weight: 700; font-size: var(--text-md); }
+[data-list="allergies"] .name-chip { background: var(--danger-soft); color: var(--danger); }
+[data-list="avoids"] .name-chip { background: var(--amber-soft); color: var(--amber-ink); }
+.name-chip button { width: 32px; height: 32px; border-radius: 50%; font-size: 18px; line-height: 1; color: inherit; }
+#preferences-form .card .field { margin-bottom: 0; }
+#preference-sharing .switch-row + .switch-row { border-top: 1px solid var(--line); }

@@ -13,6 +13,17 @@ export async function interpretUpdate(text, clarifications = [], localDate = tod
 
 }
 
+// Turn a receipt's text, read on the phone, into food for the member to check; nothing is saved
+export async function scanReceipt(text) {
+
+  return apiRequest(householdPath("/updates/receipt"), {
+    method: "POST",
+    body: { text },
+    timeoutMs: UPDATE_REQUEST_TIMEOUT_MS
+  });
+
+}
+
 // Recheck edited changes against the latest records; nothing is saved
 export async function reviewUpdateChanges(changes, localDate) {
 

@@ -36,8 +36,9 @@
   --amber-ink: #6a470b;
   --amber-soft: #f7ebcd;
 
-  /* Red: errors only */
+  /* Red: errors, the cancel button and allergies */
   --danger: #a94a33;
+  --danger-soft: #f6e0d9;
 
   /* Text sizes */
   --text-sm: 14px;

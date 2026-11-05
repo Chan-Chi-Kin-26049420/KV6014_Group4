@@ -18,6 +18,11 @@ function createDraft(text = "") {
     chatStatus: null,
     chatError: "",
 
+    // A receipt photo being read into the message box: null, "reading", "read" or "error"
+    receiptStatus: null,
+    receiptCount: 0,
+    receiptError: "",
+
     // Suggested changes being reviewed and edited
     review: null,
     changes: [],
@@ -78,7 +83,10 @@ export function resetConversation(draft) {
     requestedClarifications: [],
     answers: [],
     chatStatus: null,
-    chatError: ""
+    chatError: "",
+    receiptStatus: null,
+    receiptCount: 0,
+    receiptError: ""
   });
 
 }

@@ -85,6 +85,24 @@ async def get_active_memberships_by_household_id(
 
 # Update
 
+# Share with the listed households and stop sharing with the user's other ones
+async def update_food_preference_sharing(
+    connection: Connection,
+    *,
+    user_id: UUID,
+    household_ids: list[UUID]
+) -> None:
+
+    await connection.execute(
+        """
+        UPDATE household_memberships
+        SET shares_food_preferences = household_id = ANY($2::uuid[]), updated_at = CURRENT_TIMESTAMP
+        WHERE user_id = $1 AND shares_food_preferences IS DISTINCT FROM (household_id = ANY($2::uuid[]))
+        """,
+        user_id,
+        household_ids
+    )
+
 async def update_membership_role(
     connection: Connection,
     *,

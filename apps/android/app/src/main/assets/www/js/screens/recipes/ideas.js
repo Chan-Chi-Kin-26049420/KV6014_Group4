@@ -1,3 +1,4 @@
+import { DIETS } from "../../data/options.js";
 import { loadingPlaceholder, mutedCard } from "../../ui/components.js";
 import { escapeHtml, plural, qtyLabel } from "../../utils/format.js";
 
@@ -13,6 +14,29 @@ export function ingredientLines(match) {
 
 }
 
+// How the idea allows for the food preferences of those eating: allergies the server confirmed are absent,
+// avoided foods it still has, and the diets AI Helper was asked to suit
+function preferenceChecks(match) {
+
+  const allergies = match.allergies_checked || [];
+  const avoids = match.avoids_found || [];
+  const diets = match.diets_considered || [];
+
+  if (!allergies.length && !avoids.length && !diets.length) {
+    return "";
+  }
+
+  const label = diet => DIETS.find(([value]) => value === diet)?.[1].toLowerCase() || diet;
+
+  return `
+    <div class="preference-checks" aria-label="Food preferences">
+      ${allergies.map(name => `<p class="checked">✓ No ${escapeHtml(name.toLowerCase())} (allergy)</p>`).join("")}
+      ${avoids.map(name => `<p class="avoided">Has ${escapeHtml(name.toLowerCase())}, which someone avoids</p>`).join("")}
+      ${diets.length ? `<p>Asked to suit: ${escapeHtml(diets.map(label).join(", "))}</p>` : ""}
+    </div>`;
+
+}
+
 // A recipe with how the food at home covers it; the note and actions depend on the page
 function ideaCard(match, actions, note = "") {
 
@@ -24,6 +48,7 @@ function ideaCard(match, actions, note = "") {
       ${match.recipe_id ? '<p class="tiny">Your recipe</p>' : ""}
       ${note}
       ${match.reason ? `<p class="muted mt8">${escapeHtml(match.reason)}</p>` : ""}
+      ${preferenceChecks(match)}
       ${match.uses_first.length ? `<p class="tiny mt8">Uses first: ${escapeHtml(match.uses_first.join(", "))}</p>` : ""}
       <div class="mt12">${ingredientLines(match)}</div>
       <div class="idea-actions">${actions}</div>
@@ -70,7 +95,7 @@ export function ideaPanel(area, { loadingLabel, heading, load, action, onAction,
         ? `<div class="idea-list">${ideas.shown.map((idea, index) => ideaCard(idea, `
           ${action(idea, index)}
           <button class="btn btn-outline" type="button" data-reject-idea="${index}">Not this one</button>`, note(idea))).join("")}</div>`
-        : mutedCard("No new ideas fit right now.")}
+        : mutedCard("No new ideas fit right now. Ideas are left out when they have a food someone eating is allergic to, use nothing from home when using up food, or meet no wish. Try Show more ideas.")}
       <div class="idea-actions">
         <button class="btn btn-soft" type="button" data-ask-again>Show more ideas</button>
         ${footer()}

@@ -33,9 +33,10 @@ class HouseholdResponse(BaseModel):
     updated_at: datetime
 
 class HouseholdSummaryResponse(HouseholdResponse):
-    """ Response: A household and the current user's role """
+    """ Response: A household, the current user's role and whether they share their food preferences with it """
 
     role: Literal["OWNER", "MEMBER"]
+    shares_food_preferences: bool
 
 # Update
 

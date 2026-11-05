@@ -7,7 +7,7 @@ import { submitForm } from "../../ui/forms.js";
 import { goBack } from "../../ui/navigation.js";
 import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
-import { readStorageFields, storageFields } from "./storage-fields.js";
+import { bindStorageFields, readStorageFields, storageFields } from "./storage-fields.js";
 
 // Correct a food record: its quantity, where it is kept and its state
 export function renderEditFood() {
@@ -20,7 +20,7 @@ export function renderEditFood() {
       ${topbar(`Edit ${escapeHtml(storage.name)}`)}
       <form id="edit-stock" class="card">
         ${inputField(`Quantity at home (${storage.unit})`, { id: "current-quantity", name: "quantity", type: "number", value: storage.current_quantity, required: true, attributes: 'min="0" step="0.01"' })}
-        ${storageFields(storage, { locations: [storage.storage_location], locationPlaceholder: "Leave empty to clear" })}
+        ${storageFields(storage, { locations: [storage.storage_location] })}
         ${formError()}
         <button class="btn btn-primary mt16" type="submit">Save changes</button>
       </form>`);
@@ -34,6 +34,8 @@ export function renderEditFood() {
 function bindEditFood(storage, isCurrent) {
 
   const form = $("#edit-stock");
+  bindStorageFields(form);
+
   form.onsubmit = event => {
 
     event.preventDefault();

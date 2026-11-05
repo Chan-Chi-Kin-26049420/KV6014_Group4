@@ -6,6 +6,15 @@ export const FOOD_STATES = ["RAW", "COOKED"];
 
 export const STOCK_ACTIONS = ["CONSUMED", "DISCARDED"];
 
+export const DIETS = [
+  ["VEGETARIAN", "Vegetarian"],
+  ["VEGAN", "Vegan"],
+  ["WEIGHT_LOSS", "Weight loss"],
+  ["DIGEST_FRIENDLY", "Easy to digest"],
+  ["LOW_SUGAR", "Low sugar"],
+  ["LOW_SALT", "Low salt"]
+];
+
 // Suggested units, categories and locations
 
 const COMMON_UNITS = ["g", "kg", "ml", "l", "piece", "bag", "cup"];

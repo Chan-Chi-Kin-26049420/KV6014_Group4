@@ -5,6 +5,7 @@ import { formError } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
 import { reloadScreen } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
+import { wishAllergyText } from "./meal-preferences.js";
 
 // Members' wishes for a meal: whoever plans it caters for a wish or says it cannot be done this time
 
@@ -21,16 +22,18 @@ function canDecline(wish) {
 
 }
 
-// A wish with who asked and where it stands
-export function wishRow(wish) {
+// A wish with who asked and where it stands; an open wish for a food someone eating is allergic to says so
+export function wishRow(wish, eaters = []) {
 
   const [label, tone] = WISH_STATUS[wish.status];
+  const allergy = wish.status === "OPEN" ? wishAllergyText(wish, eaters) : "";
 
   return `
     <div class="wish-row">
       <div class="grow">
         <strong>${escapeHtml(wish.description)}</strong>
         <p class="tiny">From ${escapeHtml(wish.user_name)}</p>
+        ${allergy ? `<p class="tiny wish-allergy">${escapeHtml(allergy)}, so this cannot be catered for</p>` : ""}
       </div>
       <span class="tag ${tone}">${label}</span>
       ${canDecline(wish) ? `<button class="btn btn-text" type="button" data-decline-wish="${wish.suggestion_id}" aria-label="Can't do ${escapeHtml(wish.description)} this time">Can't do</button>` : ""}

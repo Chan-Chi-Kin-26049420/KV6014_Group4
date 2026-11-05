@@ -41,7 +41,7 @@ async def get_active_households_by_user_id(
 
     return await connection.fetch(
         """
-        SELECT households.*, household_memberships.role
+        SELECT households.*, household_memberships.role, household_memberships.shares_food_preferences
         FROM households
         JOIN household_memberships
             ON household_memberships.household_id = households.household_id

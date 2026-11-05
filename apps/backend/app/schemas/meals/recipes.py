@@ -110,6 +110,10 @@ class RecipeMatchResponse(BaseModel):
     ingredients_to_save: list[RecipeIngredientCreate] = Field(default_factory = list)
     # The meal's wishes this idea caters for
     caters_for: list[UUID] = Field(default_factory = list)
+    # Food preferences of those eating: allergies confirmed absent, avoided foods it still has, diets AI Helper was asked to suit
+    allergies_checked: list[str] = Field(default_factory = list)
+    avoids_found: list[str] = Field(default_factory = list)
+    diets_considered: list[str] = Field(default_factory = list)
 
 class RecipeIdea(BaseModel):
     """ AI Helper's recipe idea, checked against the household's food before it is shown """

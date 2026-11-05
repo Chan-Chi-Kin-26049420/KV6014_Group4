@@ -1,4 +1,5 @@
 import { route, state } from "../data/state.js";
+import { renderFoodPreferences } from "../screens/account/food-preferences.js";
 import { renderHouseholds } from "../screens/account/households.js";
 import { renderInvite } from "../screens/account/invite.js";
 import { renderLogin } from "../screens/account/login.js";
@@ -49,6 +50,7 @@ const SCREENS = {
   shopping: renderShopping,
   updates: renderUpdates,
   profile: renderProfile,
+  "food-preferences": renderFoodPreferences,
   "manage-household": renderManageHousehold,
   members: renderMembers,
   invite: renderInvite

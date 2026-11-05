@@ -55,4 +55,19 @@ CREATE TABLE user_sessions (
 
 );
 
+CREATE TABLE user_food_preferences (
+
+    user_id UUID PRIMARY KEY REFERENCES users (user_id) ON DELETE CASCADE,
+    diets TEXT[] NOT NULL DEFAULT '{}',
+    allergies TEXT[] NOT NULL DEFAULT '{}',
+    avoids TEXT[] NOT NULL DEFAULT '{}',
+    notes TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT check_food_preference_diets
+        CHECK (diets <@ ARRAY['VEGETARIAN', 'VEGAN', 'WEIGHT_LOSS', 'DIGEST_FRIENDLY', 'LOW_SUGAR', 'LOW_SALT']::TEXT[])
+
+);
+
 COMMIT;

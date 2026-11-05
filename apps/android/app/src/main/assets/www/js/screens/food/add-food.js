@@ -8,7 +8,7 @@ import { formError, inputField } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
 import { goBack } from "../../ui/navigation.js";
 import { loadScreen, paint } from "../../ui/screen.js";
-import { readStorageFields, storageFields } from "./storage-fields.js";
+import { bindStorageFields, readStorageFields, storageFields } from "./storage-fields.js";
 
 const FRAME = `
   ${topbar("Add food")}
@@ -39,8 +39,10 @@ function showAddFood({ items, available }) {
     <form id="add-form">
       <section class="card food-form-section">
         ${inputField("Food name", { id: "food-name", name: "foodName", required: true, options: [...new Set(items.map(item => item.name))], attributes: 'maxlength="100"' })}
-        ${inputField("Quantity", { id: "quantity", name: "quantity", type: "number", required: true, attributes: 'min="0.01" step="0.01"' })}
-        ${inputField("Unit", { id: "unit", name: "unit", required: true, options: units, attributes: 'maxlength="20" placeholder="e.g. g"' })}
+        <div class="field-row">
+          ${inputField("Quantity", { id: "quantity", name: "quantity", type: "number", required: true, attributes: 'min="0.01" step="0.01"' })}
+          ${inputField("Unit", { id: "unit", name: "unit", required: true, options: units, attributes: 'maxlength="20" placeholder="e.g. g"' })}
+        </div>
         ${inputField("Category (optional)", { id: "category", name: "category", options: categories, attributes: 'maxlength="50"' })}
       </section>
 
@@ -62,6 +64,7 @@ function bindAddFood(items) {
 
   const form = $("#add-form");
   const isCurrent = rememberCurrentView();
+  bindStorageFields(form);
 
   // Fill the unit and category of food the household has recorded before
   form.foodName.onchange = () => {

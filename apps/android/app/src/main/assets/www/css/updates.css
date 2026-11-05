@@ -62,6 +62,31 @@
 }
 .composer-send:active { transform: scale(.94); }
 
+/* Camera and microphone sit in the box */
+.composer-tool {
+  width: 40px;
+  height: var(--tap);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.composer-tool:active { transform: scale(.94); }
+.composer-box:has(#receipt-button) { padding-left: 6px; }
+.composer-box:disabled .composer-tool { opacity: .45; }
+
+/* While listening the microphone turns red and pulses */
+.composer.listening .composer-box { border-color: var(--danger); }
+.composer.listening [aria-pressed="true"] { color: var(--on-colour); background: var(--danger); animation: listening 1.4s ease-in-out infinite; }
+@keyframes listening {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(169, 74, 51, .35); }
+  50% { box-shadow: 0 0 0 8px rgba(169, 74, 51, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer.listening [aria-pressed="true"] { animation: none; }
+}
+
 @media (min-width: 600px) {
   .composer { padding-left: max(24px, calc((100% - 720px) / 2)); padding-right: max(24px, calc((100% - 720px) / 2)); }
 }

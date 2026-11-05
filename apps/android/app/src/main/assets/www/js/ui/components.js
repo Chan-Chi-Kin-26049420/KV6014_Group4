@@ -153,6 +153,18 @@ function noteLine({ label, value, tone = "", go = "", id = "" }) {
 
 }
 
+// The one dark green banner on a screen: a short title and a few counts
+// Stats are [number, label] pairs
+export function summaryBanner(title, stats) {
+
+  return `
+    <section class="summary-banner" aria-label="${escapeHtml(title)}">
+      <h2>${escapeHtml(title)}</h2>
+      <dl>${stats.map(([number, label]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(number)}</dd></div>`).join("")}</dl>
+    </section>`;
+
+}
+
 export function foodList(records, empty) {
 
   return `<div class="food-list">${records.map(foodRow).join("") || empty}</div>`;
@@ -189,13 +201,19 @@ export function mutedCard(text) {
 
 }
 
+// Grey rows in the shape of a list stand in for the content until it loads
 export function loadingPlaceholder(label) {
+
+  const row = `
+    <div class="skeleton-row">
+      <div class="skeleton skeleton-thumb"></div>
+      <div class="skeleton-lines"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div></div>
+    </div>`;
 
   return `
     <div class="loading-placeholder" role="status">
       <p class="muted mb12">${escapeHtml(label)}</p>
-      <div class="skeleton skeleton-line" aria-hidden="true"></div>
-      <div class="skeleton skeleton-line" aria-hidden="true"></div>
+      <div class="skeleton-card" aria-hidden="true">${row.repeat(3)}</div>
     </div>`;
 
 }

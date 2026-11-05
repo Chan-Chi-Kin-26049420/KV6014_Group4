@@ -1,9 +1,9 @@
 import { getFoodStock } from "../../services/food.js";
 import { ICONS } from "../../ui/assets.js";
-import { addFoodButton, emptyState, foodImage, header, statusTags, tabbar } from "../../ui/components.js";
+import { addFoodButton, emptyState, foodList, header, summaryBanner, tabbar } from "../../ui/components.js";
 import { $, screenElement } from "../../ui/dom.js";
 import { loadScreen, paint } from "../../ui/screen.js";
-import { escapeHtml, qtyLabel } from "../../utils/format.js";
+import { escapeHtml } from "../../utils/format.js";
 
 const FRAME = header("Inventory", addFoodButton());
 
@@ -28,6 +28,7 @@ function showInventory(stock, filter) {
 
   paint(`
     ${FRAME}
+    ${stock.length ? kitchenSummary(stock) : ""}
     <div class="search">${ICONS.search}<input id="search" aria-label="Search inventory" value="${escapeHtml(filter.search)}" placeholder="Search your food"></div>
     <button class="link clear-search" id="clear-search" ${isFiltered(filter) ? "" : "hidden"}>Clear search and filters</button>
     <div class="chips mb16">
@@ -56,23 +57,22 @@ function inventoryResults(stock, filter) {
     && (filter.category === "All" || storage.category === filter.category));
 
   return `
-    <div class="section-head"><h2>Your food</h2><span class="tiny">${matches.length} records</span></div>
-    <div class="food-grid">${matches.map(foodTile).join("")}</div>
-    ${matches.length ? "" : emptyState("No matching food", "Try another search or category, or add a new food record.", "Add food", "add-food")}`;
+    <div class="section-head"><h2>Your food</h2><span class="tiny">${matches.length} ${matches.length === 1 ? "record" : "records"}</span></div>
+    ${foodList(matches, emptyState("No matching food", "Try another search or category, or add a new food record.", "Add food", "add-food"))}`;
 
 }
 
-function foodTile(storage) {
+// Counts for the whole kitchen, so they stay the same while searching
+function kitchenSummary(stock) {
 
-  return `
-    <button class="food-card food-tile" data-go="food" data-id="${storage.storage_id}">
-      ${foodImage(storage.name)}
-      <span class="food-card-body">
-        <span class="food-name">${escapeHtml(storage.name)}</span>
-        <span class="food-meta">${qtyLabel(storage.current_quantity, storage.unit)}</span>
-        <span class="row between gap8 food-card-foot">${statusTags(storage)}<span class="tiny">${escapeHtml(storage.storage_location || "No location")}</span></span>
-      </span>
-    </button>`;
+  const useFirst = stock.filter(storage => storage.is_opened || storage.is_leftover).length;
+  const reserved = stock.filter(storage => Number(storage.allocated_quantity) > 0).length;
+
+  return summaryBanner("In your kitchen", [
+    [String(stock.length), stock.length === 1 ? "food" : "foods"],
+    [String(useFirst), "to use first"],
+    [String(reserved), "reserved for meals"]
+  ]);
 
 }
 

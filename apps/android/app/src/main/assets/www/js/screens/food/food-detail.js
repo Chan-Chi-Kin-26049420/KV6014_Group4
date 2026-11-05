@@ -37,8 +37,8 @@ function showFood({ storage, availability, history }) {
     ${availability ? availabilityCard(availability) : ""}
     ${editable ? `
       <div class="food-actions">
+        <button class="btn btn-primary" data-go="use-food" data-id="${storage.storage_id}">Record used</button>
         <button class="btn btn-soft" data-go="edit-food" data-id="${storage.storage_id}">Edit</button>
-        <button class="btn btn-soft" data-go="use-food" data-id="${storage.storage_id}">Record used</button>
       </div>` : '<p class="muted mt16 mb16">This food is used up or discarded. Its history stays below.</p>'}
     <h2 class="mb8">History</h2>
     <div class="card timeline">${historyItems(history)}</div>`);

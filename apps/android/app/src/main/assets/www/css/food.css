@@ -1,27 +1,11 @@
 /* Inventory, food detail and add food */
 
-.food-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
-}
-.food-card {
-  background: var(--card);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-  box-shadow: var(--shadow);
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.food-card .thumb { width: 100%; height: 90px; border-radius: 14px; margin-bottom: 9px; }
-.food-card .thumb-emoji { font-size: 40px; }
-.food-card-body { display: flex; flex-direction: column; gap: 5px; width: 100%; min-width: 0; padding: 0 3px 2px; }
-.food-card .food-name { white-space: normal; }
-.food-card-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 5px; }
-.food-card-foot .tiny { overflow-wrap: anywhere; }
-.food-card:active { transform: scale(.985); }
+/* Quantity and unit side by side; the unit's hint may make it taller */
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: start; }
+
+/* Storage location: chips to tap, then a box for another place */
+.location-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: 10px; }
+.location-chips .chip { min-height: 40px; }
 
 .food-form-section { margin-bottom: var(--space-4); }
 .food-form-section .field:last-child { margin-bottom: 0; }
@@ -60,7 +44,8 @@
 .qty-block { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .qty-block .amount { font-size: 30px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
 
-.food-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: var(--space-4); }
+/* The main action is solid and the other one pale, stacked like the rest of the forms */
+.food-actions { display: grid; gap: 10px; margin-bottom: var(--space-4); }
 
 .timeline { position: relative; padding-left: var(--space-4); }
 .timeline::before { content: ""; position: absolute; left: var(--space-1); top: 6px; bottom: 6px; width: 1px; background: var(--line); }
@@ -77,10 +62,6 @@
 }
 .timeline-item strong { font-size: var(--text-sm); }
 .timeline-item .tiny { margin-top: 2px; }
-
-@media (min-width: 600px) {
-  .food-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 
 /* Clearing the search sits right under the search box */
 .clear-search { margin: calc(-1 * var(--space-2)) 0 var(--space-2); }

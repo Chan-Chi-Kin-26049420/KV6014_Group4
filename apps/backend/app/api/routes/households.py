@@ -15,7 +15,8 @@ from app.schemas.households.households import (
     HouseholdUpdate,
 )
 from app.schemas.households.memberships import HouseholdMemberResponse
-from app.services.households import households as household_service
+from app.schemas.households.preferences import MemberFoodPreferencesResponse
+from app.services.households import households as household_service, preferences
 
 router = APIRouter(
     prefix = "/households",
@@ -67,6 +68,17 @@ async def get_household_members(household: CurrentHouseholdMember):
 
     records = await household_service.get_household_members(household)
     return [HouseholdMemberResponse.model_validate(dict(record)) for record in records]
+
+# Food preferences of the members who share them with this household; others are not listed
+@router.get(
+    "/{household_id}/food-preferences",
+    response_model = list[MemberFoodPreferencesResponse],
+    dependencies = [Depends(get_household_member)]
+)
+async def get_shared_food_preferences(household: CurrentHouseholdMember):
+
+    records = await preferences.get_shared_food_preferences(household)
+    return [MemberFoodPreferencesResponse.model_validate(dict(record)) for record in records]
 
 # Household: Update
 

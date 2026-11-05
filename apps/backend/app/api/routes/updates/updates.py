@@ -5,6 +5,7 @@ from app.api.dependencies import CurrentHouseholdMember
 from app.integrations.dependencies import get_qwen_client
 from app.integrations.qwen import QwenClient
 from app.schemas.updates.intents import UpdateInterpretation
+from app.schemas.updates.receipts import ReceiptScanRequest, ReceiptScanResponse
 from app.schemas.updates.updates import (
     UpdateConfirmation,
     UpdateConfirmationResponse,
@@ -12,7 +13,7 @@ from app.schemas.updates.updates import (
     UpdateReviewResponse,
     UpdateReview,
 )
-from app.services.updates import confirmation, interpretation, review
+from app.services.updates import confirmation, interpretation, receipts, review
 
 router = APIRouter()
 
@@ -31,6 +32,22 @@ async def interpret_update(
 
     return await interpretation.interpret_update(
         household,
+        data = data,
+        qwen_client = qwen_client
+    )
+
+@router.post(
+    "/receipt",
+    response_model = ReceiptScanResponse
+)
+async def scan_receipt(
+    household: CurrentHouseholdMember,
+    data: ReceiptScanRequest,
+    qwen_client: Annotated[QwenClient, Depends(get_qwen_client)]
+):
+
+    # Membership is checked before the photo is sent anywhere
+    return await receipts.scan_receipt(
         data = data,
         qwen_client = qwen_client
     )

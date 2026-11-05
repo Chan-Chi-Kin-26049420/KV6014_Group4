@@ -1,3 +1,5 @@
+import { forgetSpeech, isSpeechAvailable, startSpeech, stopSpeech } from "../../services/speech.js";
+import { isTextRecognitionAvailable } from "../../services/text-recognition.js";
 import { ICONS } from "../../ui/assets.js";
 import { topbar } from "../../ui/components.js";
 import { $ } from "../../ui/dom.js";
@@ -30,37 +32,140 @@ export function renderUpdateChat(draft) {
 
 }
 
-// The message box fixed at the bottom of the chat; it leaves room for a hold-to-talk button later
-export function composer(id, { value = "", placeholder = "Type a message", disabled = false } = {}) {
+// The message box fixed at the bottom of the chat
+// The microphone and camera need the Android app; the camera, for a receipt photo, only shows where asked for
+export function composer(id, { value = "", placeholder = "Type a message", disabled = false, receipt = false } = {}) {
 
   return `
     <form id="${id}" class="composer">
       ${formError("")}
       <fieldset class="composer-box" ${disabled ? "disabled" : ""}>
+        ${receipt && isTextRecognitionAvailable() ? `
+          <button class="composer-tool" type="button" id="receipt-button" aria-label="Read a receipt photo">${ICONS.camera}</button>
+          <input type="file" id="receipt-photo" accept="image/*" hidden>` : ""}
         <label class="sr-only" for="${id}-text">Message to AI Helper</label>
         <textarea id="${id}-text" rows="1" maxlength="4000" required placeholder="${placeholder}">${escapeHtml(value)}</textarea>
+        ${isSpeechAvailable() ? `<button class="composer-tool" type="button" id="${id}-speech" aria-label="Talk instead of typing" aria-pressed="false">${ICONS.mic}</button>` : ""}
         <button class="composer-send" type="submit" aria-label="Send to AI Helper">${ICONS.send}</button>
       </fieldset>
     </form>`;
 
 }
 
-// Keep what is typed and let the box grow with longer messages
+// Keep what is typed or said, and let the box grow with longer messages
 export function bindComposer(id, onText, onSend) {
 
   const form = $(`#${id}`);
   const text = $(`#${id}-text`);
 
+  const showText = value => {
+    text.value = value;
+    onText(value);
+    fitText(text);
+  };
+
   text.oninput = () => {
     onText(text.value);
-    text.style.height = "auto";
-    text.style.height = `${text.scrollHeight}px`;
+    fitText(text);
   };
+
+  const stopListening = bindSpeech(form, text, showText);
 
   form.onsubmit = event => {
     event.preventDefault();
+    stopListening();
     submitForm(form, () => onSend(text.value.trim()));
   };
+
+  fitText(text);
+
+}
+
+function fitText(text) {
+
+  text.style.height = "auto";
+  text.style.height = `${text.scrollHeight}px`;
+
+}
+
+// Tap the microphone to talk and again to stop; what is heard is added after any typed text
+// Returns a function that stops listening
+function bindSpeech(form, text, showText) {
+
+  const button = form.querySelector(`#${form.id}-speech`);
+
+  if (!button) {
+    return () => {};
+  }
+
+  const placeholder = text.placeholder;
+  let typed = "";
+  let listening = false;
+
+  const setListening = on => {
+    listening = on;
+    button.setAttribute("aria-pressed", String(on));
+    form.classList.toggle("listening", on);
+    text.placeholder = on ? "Listening…" : placeholder;
+  };
+
+  const heard = said => {
+    showText([typed, said.trim()].filter(Boolean).join(" "));
+  };
+
+  const onSpeech = ({ type, text: said }) => {
+
+    // The screen was left while listening
+    if (!document.contains(button)) {
+      forgetSpeech(onSpeech);
+      stopSpeech();
+      return;
+    }
+
+    if (type === "listening") {
+      setListening(true);
+    } else if (type === "partial") {
+      heard(said);
+    } else if (type === "result") {
+      heard(said);
+      setListening(false);
+      forgetSpeech(onSpeech);
+    } else {
+      setListening(false);
+      forgetSpeech(onSpeech);
+      if (type === "error") {
+        showFormError(form, said);
+      }
+    }
+
+  };
+
+  button.onclick = () => {
+
+    if (listening) {
+      stopSpeech();
+      return;
+    }
+
+    typed = text.value.trim();
+    showFormError(form, "");
+    startSpeech(onSpeech);
+
+  };
+
+  return () => {
+    if (listening) {
+      stopSpeech();
+    }
+  };
+
+}
+
+function showFormError(form, message) {
+
+  const error = form.querySelector(".error");
+  error.textContent = message;
+  error.hidden = !message;
 
 }
 
@@ -117,8 +222,9 @@ export function updateConversation(draft) {
 
 }
 
-function message(role, text) {
+// An alert is read out straight away, such as a failure
+export function message(role, text, alert = false) {
 
-  return `<div class="helper-message ${role === "user" ? "helper-message-user" : "helper-message-ai"}"><strong>${role === "user" ? "You" : "AI Helper"}</strong><p>${escapeHtml(text)}</p></div>`;
+  return `<div class="helper-message ${role === "user" ? "helper-message-user" : "helper-message-ai"}"><strong>${role === "user" ? "You" : "AI Helper"}</strong><p ${alert ? 'role="alert"' : ""}>${escapeHtml(text)}</p></div>`;
 
 }
