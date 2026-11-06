@@ -110,6 +110,26 @@ async def get_food_storage_availability_by_storage_id(
         storage_id
     )
 
+# Where the household last kept this food, so newly bought food can go to the same place
+async def get_latest_storage_location_by_fooditem_id(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    fooditem_id: UUID
+) -> str | None:
+
+    return await connection.fetchval(
+        """
+        SELECT storage_location
+        FROM food_storage
+        WHERE household_id = $1 AND fooditem_id = $2 AND storage_location IS NOT NULL
+        ORDER BY created_at DESC, storage_id
+        LIMIT 1
+        """,
+        household_id,
+        fooditem_id
+    )
+
 async def get_unplanned_food_storage_by_household_id(
     connection: Connection,
     household_id: UUID

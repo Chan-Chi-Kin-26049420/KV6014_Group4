@@ -1,0 +1,82 @@
+import { getFoodNeeds, getFoodStock, useFirstStorage } from "../../services/food.js";
+import { getShoppingPlans } from "../../services/shopping.js";
+import { ICONS } from "../../ui/assets.js";
+import { foodList, fridgeNote, header, mutedCard, sectionHead, tabbar } from "../../ui/components.js";
+import { loadScreen, paint } from "../../ui/screen.js";
+import { escapeHtml, plural, qtyLabel } from "../../utils/format.js";
+import { planWhenLabel } from "./shopping-labels.js";
+
+// Recorded trips shown under the open plans
+const RECORDED_SHOWN = 5;
+
+const FRAME = header("Shopping", `<button class="icon-btn amber" data-go="add-shopping-plan" aria-label="New shopping plan">${ICONS.plus}</button>`);
+
+export function renderShopping() {
+
+  tabbar("shopping");
+
+  loadScreen({ frame: FRAME, label: "Checking your kitchen…" }, async () => {
+
+    const [plans, stock, needs] = await Promise.all([getShoppingPlans(), getFoodStock(), getFoodNeeds()]);
+    return { plans, available: stock.available, needs };
+
+  }, showShopping);
+
+}
+
+function showShopping({ plans, available, needs }) {
+
+  const open = plans.filter(plan => plan.status === "OPEN");
+  const recorded = plans.filter(plan => plan.status === "COMPLETED").slice(0, RECORDED_SHOWN);
+
+  // The note on the fridge: what planned meals still need, ready to add to a plan
+  const lines = needs.length
+    ? needs.map(need => ({
+      label: need.name,
+      value: `Buy ${qtyLabel(need.quantity, need.unit)} for ${need.meals.join(", ")}`,
+      tone: "buy"
+    }))
+    : [{ label: "All set", value: "Nothing to buy for your planned meals." }];
+
+  paint(`
+    ${FRAME}
+    ${sectionHead("Shopping plans")}
+    <div class="plan-list mb20">
+      ${open.map(planCard).join("") || `
+        <section class="card empty-state">
+          <h2>No shopping plans yet</h2>
+          <p class="muted mt8">Make a list for your next shop. FoodPlan warns you when you already have enough of something at home.</p>
+          <button class="btn btn-amber mt16" data-go="add-shopping-plan">${ICONS.plus} New plan</button>
+        </section>`}
+    </div>
+
+    ${fridgeNote("Planned meals still need", lines, "shopping")}
+    ${needs.length && open.length ? '<p class="tiny mb20">Open a plan and tap "Add what meals need" to put these on it.</p>' : ""}
+
+    ${sectionHead("Use what you have first", `<button class="link" data-go="inventory">Inventory ${ICONS.chevron}</button>`)}
+    ${foodList(useFirstStorage(available).slice(0, 3), mutedCard("Nothing waiting to be used."))}
+
+    ${recorded.length ? `
+      ${sectionHead("Recorded trips")}
+      <div class="plan-list">${recorded.map(planCard).join("")}</div>` : ""}`);
+
+}
+
+function planCard(plan) {
+
+  const counts = plan.status === "OPEN"
+    ? plural(plan.item_count, "item")
+    : `${plan.bought_count} bought`;
+
+  return `
+    <button class="plan-card ${plan.status === "OPEN" ? "" : "recorded"}" data-go="shopping-plan" data-id="${plan.plan_id}">
+      <span class="plan-card-icon" aria-hidden="true">${ICONS.shopping}</span>
+      <span class="grow">
+        <span class="plan-card-name">${escapeHtml(plan.name)}</span>
+        <span class="tiny">${escapeHtml(planWhenLabel(plan))}</span>
+      </span>
+      <span class="plan-card-count">${escapeHtml(counts)}</span>
+      <span class="chev" aria-hidden="true">${ICONS.chevron}</span>
+    </button>`;
+
+}

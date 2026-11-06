@@ -24,7 +24,10 @@ import { renderAddRecipe } from "../screens/recipes/add-recipe.js";
 import { renderRecipe } from "../screens/recipes/recipe-detail.js";
 import { renderRecipeIdeas } from "../screens/recipes/recipe-ideas.js";
 import { renderRecipes } from "../screens/recipes/recipes.js";
-import { renderShopping } from "../screens/shopping.js";
+import { renderAddShoppingPlan, renderEditShoppingPlan } from "../screens/shopping/plan-form.js";
+import { renderShoppingPlan } from "../screens/shopping/shopping-plan.js";
+import { renderShoppingTrip } from "../screens/shopping/shopping-trip.js";
+import { renderShopping } from "../screens/shopping/shopping.js";
 import { renderUpdates } from "../screens/updates/updates.js";
 import { screenElement } from "./dom.js";
 
@@ -48,6 +51,10 @@ const SCREENS = {
   "add-recipe": renderAddRecipe,
   "recipe-ideas": renderRecipeIdeas,
   shopping: renderShopping,
+  "shopping-plan": renderShoppingPlan,
+  "add-shopping-plan": renderAddShoppingPlan,
+  "edit-shopping-plan": renderEditShoppingPlan,
+  "shopping-trip": renderShoppingTrip,
   updates: renderUpdates,
   profile: renderProfile,
   "food-preferences": renderFoodPreferences,
