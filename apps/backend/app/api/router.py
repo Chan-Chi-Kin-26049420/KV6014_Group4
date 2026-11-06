@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api.dependencies import get_household_member
-from app.api.routes import auth, health, households, invitations, users
+from app.api.routes import auth, health, households, invitations, notifications, users
 from app.api.routes.food.router import router as food_router
 from app.api.routes.meals import recipes, suggestions
 from app.api.routes.meals.router import router as meal_router
@@ -26,6 +26,7 @@ for router in routers_with_household_functions:
 
 # Add all to protected router except for health and auth (to be public)
 protected_router.include_router(users.router)
+protected_router.include_router(notifications.router)
 protected_router.include_router(invitations.router)
 protected_router.include_router(households.router)
 protected_router.include_router(household_function_router)

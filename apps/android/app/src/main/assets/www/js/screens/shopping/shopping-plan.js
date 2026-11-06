@@ -1,7 +1,8 @@
 import { unitOptions } from "../../data/options.js";
 import { route } from "../../data/state.js";
-import { findItemByName, getFoodItems } from "../../services/food.js";
+import { findItemByName, getFoodItems, getUsedUpFood } from "../../services/food.js";
 import { addMealNeedsToPlan, addShoppingItem, deleteShoppingItem, getShoppingPlan, updateShoppingItem } from "../../services/shopping.js";
+import { ICONS } from "../../ui/assets.js";
 import { foodImage, sectionHead, tabbar, toast, topbar } from "../../ui/components.js";
 import { $, screenElement } from "../../ui/dom.js";
 import { formError, inputField } from "../../ui/fields.js";
@@ -18,14 +19,14 @@ export function renderShoppingPlan() {
 
   loadScreen({ frame: topbar("Shopping plan"), label: "Loading plan…" }, async () => {
 
-    const [plan, items] = await Promise.all([getShoppingPlan(planId), getFoodItems()]);
-    return { plan, items };
+    const [plan, items, usedUp] = await Promise.all([getShoppingPlan(planId), getFoodItems(), getUsedUpFood()]);
+    return { plan, items, usedUp };
 
   }, showPlan);
 
 }
 
-function showPlan({ plan, items }, isCurrent) {
+function showPlan({ plan, items, usedUp = [] }, isCurrent) {
 
   const open = plan.status === "OPEN";
   // A recorded plan can only be deleted
@@ -34,19 +35,18 @@ function showPlan({ plan, items }, isCurrent) {
   paint(`
     ${topbar(escapeHtml(plan.name), edit)}
     <p class="muted mb16">${escapeHtml(planWhenLabel(plan))}${plan.created_by_name ? `, planned by ${escapeHtml(plan.created_by_name)}` : ""}</p>
-    ${open ? openPlan(plan, items) : recordedPlan(plan)}`);
+    ${open ? openPlan(plan, items, usedUp) : recordedPlan(plan)}`);
 
   if (open) {
-    bindOpenPlan(plan, items, isCurrent);
+    bindOpenPlan(plan, items, usedUp, isCurrent);
   }
 
 }
 
-// Planning: the list with warnings, a form to add food, and recording the trip
-
-function openPlan(plan, foodItems) {
+function openPlan(plan, foodItems, usedUp) {
 
   const units = unitOptions([...foodItems.map(item => item.default_unit), ...plan.items.map(item => item.unit)]);
+  const ranOut = notOnPlan(plan, usedUp);
 
   return `
     ${sectionHead("To buy", `<span class="tiny">${plural(plan.items.length, "item")}</span>`)}
@@ -55,6 +55,13 @@ function openPlan(plan, foodItems) {
     </div>
     <button class="btn btn-soft mb20" type="button" id="add-needs">Add what meals need</button>
     ${formError("mb12", "needs-error")}
+
+    ${ranOut.length ? `
+      ${sectionHead("Ran out recently")}
+      <div class="chips wrap mb20" id="ran-out">
+        ${ranOut.map(food => `<button class="chip" type="button" data-ran-out="${escapeHtml(food.fooditem_id)}">${ICONS.plus} ${escapeHtml(food.last_quantity ? `${qtyLabel(food.last_quantity, food.unit)} ${food.name}` : food.name)}</button>`).join("")}
+      </div>
+      ${formError("mb12", "ran-out-error")}` : ""}
 
     <form id="item-form" class="card mb20">
       <h2 class="mb12">Add food to buy</h2>
@@ -101,9 +108,28 @@ function itemRow(item) {
 
 }
 
-function bindOpenPlan(plan, foodItems, isCurrent) {
+function notOnPlan(plan, usedUp) {
+
+  const listed = new Set(plan.items.map(item => item.fooditem_id));
+  return usedUp.filter(food => !listed.has(food.fooditem_id));
+
+}
+
+function bindOpenPlan(plan, foodItems, usedUp, isCurrent) {
 
   const form = $("#item-form");
+
+  // One tap adds food that ran out, with the amount the last one started with
+  screenElement.querySelectorAll("[data-ran-out]").forEach(button => {
+    button.onclick = () => submitForm(button, async () => {
+
+      const food = usedUp.find(entry => entry.fooditem_id === button.dataset.ranOut);
+      await addShoppingItem(plan.plan_id, { name: food.name, quantity: food.last_quantity || "1", unit: food.unit });
+      toast(`${food.name} added.`);
+      reloadScreen(isCurrent);
+
+    }, $("#ran-out-error"));
+  });
 
   // Fill the unit of food the household has recorded before
   form.foodName.onchange = () => {
@@ -131,7 +157,7 @@ function bindOpenPlan(plan, foodItems, isCurrent) {
 
       if (isCurrent()) {
         toast(warning ? `Added. ${warning}` : `${added.name} added.`);
-        showPlan({ plan: reloaded, items: foodItems }, isCurrent);
+        showPlan({ plan: reloaded, items: foodItems, usedUp }, isCurrent);
       }
 
     });
@@ -184,8 +210,6 @@ function bindItemRow(plan, row, isCurrent) {
   };
 
 }
-
-// A recorded trip: what was bought against the plan
 
 function recordedPlan(plan) {
 

@@ -1,12 +1,11 @@
-import { getFoodNeeds, getFoodStock, useFirstStorage } from "../../services/food.js";
+import { getFoodNeeds, getFoodStock, getUsedUpFood, useFirstStorage } from "../../services/food.js";
 import { getShoppingPlans } from "../../services/shopping.js";
 import { ICONS } from "../../ui/assets.js";
 import { foodList, fridgeNote, header, mutedCard, sectionHead, tabbar } from "../../ui/components.js";
 import { loadScreen, paint } from "../../ui/screen.js";
-import { escapeHtml, plural, qtyLabel } from "../../utils/format.js";
+import { addedLabel, escapeHtml, plural, qtyLabel } from "../../utils/format.js";
 import { planWhenLabel } from "./shopping-labels.js";
 
-// Recorded trips shown under the open plans
 const RECORDED_SHOWN = 5;
 
 const FRAME = header("Shopping", `<button class="icon-btn amber" data-go="add-shopping-plan" aria-label="New shopping plan">${ICONS.plus}</button>`);
@@ -17,14 +16,14 @@ export function renderShopping() {
 
   loadScreen({ frame: FRAME, label: "Checking your kitchen…" }, async () => {
 
-    const [plans, stock, needs] = await Promise.all([getShoppingPlans(), getFoodStock(), getFoodNeeds()]);
-    return { plans, available: stock.available, needs };
+    const [plans, stock, needs, usedUp] = await Promise.all([getShoppingPlans(), getFoodStock(), getFoodNeeds(), getUsedUpFood()]);
+    return { plans, available: stock.available, needs, usedUp };
 
   }, showShopping);
 
 }
 
-function showShopping({ plans, available, needs }) {
+function showShopping({ plans, available, needs, usedUp }) {
 
   const open = plans.filter(plan => plan.status === "OPEN");
   const recorded = plans.filter(plan => plan.status === "COMPLETED").slice(0, RECORDED_SHOWN);
@@ -53,6 +52,11 @@ function showShopping({ plans, available, needs }) {
     ${fridgeNote("Planned meals still need", lines, "shopping")}
     ${needs.length && open.length ? '<p class="tiny mb20">Open a plan and tap "Add what meals need" to put these on it.</p>' : ""}
 
+    ${usedUp.length ? `
+      ${sectionHead("Ran out recently")}
+      <div class="list-card mb8">${usedUp.map(usedUpRow).join("")}</div>
+      <p class="tiny mb20">${open.length ? "Open a plan to add them." : "Make a plan to buy them again."}</p>` : ""}
+
     ${sectionHead("Use what you have first", `<button class="link" data-go="inventory">Inventory ${ICONS.chevron}</button>`)}
     ${foodList(useFirstStorage(available).slice(0, 3), mutedCard("Nothing waiting to be used."))}
 
@@ -78,5 +82,15 @@ function planCard(plan) {
       <span class="plan-card-count">${escapeHtml(counts)}</span>
       <span class="chev" aria-hidden="true">${ICONS.chevron}</span>
     </button>`;
+
+}
+
+function usedUpRow(food) {
+
+  return `
+    <div class="profile-link used-up">
+      <span>${escapeHtml(food.name)}</span>
+      <span class="tiny">${food.last_quantity ? `Had ${escapeHtml(qtyLabel(food.last_quantity, food.unit))}, ` : ""}used up ${escapeHtml(addedLabel(food.used_up_at).replace(/^Added /, "").toLowerCase())}</span>
+    </div>`;
 
 }

@@ -36,6 +36,10 @@
   --amber-ink: #6a470b;
   --amber-soft: #f7ebcd;
 
+  /* Ice: frozen food */
+  --ice-ink: #2d5f73;
+  --ice-soft: #dcecf1;
+
   /* Red: errors, the cancel button and allergies */
   --danger: #a94a33;
   --danger-soft: #f6e0d9;

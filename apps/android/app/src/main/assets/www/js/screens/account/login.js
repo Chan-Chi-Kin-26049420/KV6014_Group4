@@ -5,6 +5,7 @@ import { formError, inputField } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
 import { goToAccountHome } from "../../ui/navigation.js";
 import { paint } from "../../ui/screen.js";
+import { gitHubSignInSection, showGitHubSignIn } from "./github-sign-in.js";
 
 export function renderLogin(register = false) {
 
@@ -32,11 +33,13 @@ export function renderLogin(register = false) {
         ${formError("mb16")}
         <button class="btn btn-primary" type="submit">${register ? "Create account" : "Log in"}</button>
       </form>
+      ${gitHubSignInSection()}
       <button class="link mt16" id="toggle-registration">${register ? "Already have an account? Log in" : "New to FoodPlan? Create an account"}</button>
     </section>
     </div>`, { switcher: false });
 
   $("#toggle-registration").onclick = () => renderLogin(!register);
+  showGitHubSignIn();
 
   const form = $("#login-form");
   form.onsubmit = event => {

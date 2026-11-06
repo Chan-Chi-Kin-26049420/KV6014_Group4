@@ -21,7 +21,7 @@ def test_session_token():
     assert re.fullmatch(r"[A-Za-z0-9_-]{43}", token) is not None
     
 # Hash of Session Token
-    
+
 def test_hash_session_token():
     """
     Test

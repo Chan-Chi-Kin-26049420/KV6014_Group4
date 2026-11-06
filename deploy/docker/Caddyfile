@@ -1,0 +1,16 @@
+{
+	default_sni {$FOODPLAN_DOMAIN}
+}
+
+{$FOODPLAN_DOMAIN} {
+
+	tls {$FOODPLAN_TLS}
+
+	reverse_proxy backend:8000
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+}

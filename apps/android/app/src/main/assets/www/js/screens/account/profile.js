@@ -1,9 +1,12 @@
 import { state } from "../../data/state.js";
 import { DIETS } from "../../data/options.js";
 import { getHouseholds, getInvitations } from "../../services/households.js";
+import { getNotificationPreferences, updateNotificationPreference } from "../../services/notifications.js";
 import { getMyFoodPreferences } from "../../services/preferences.js";
 import { ICONS } from "../../ui/assets.js";
-import { header, sectionHead, tabbar } from "../../ui/components.js";
+import { header, sectionHead, tabbar, toast } from "../../ui/components.js";
+import { screenElement } from "../../ui/dom.js";
+import { checkField } from "../../ui/fields.js";
 import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml, initials } from "../../utils/format.js";
 
@@ -15,10 +18,10 @@ export function renderProfile() {
 
   loadScreen({ frame, label: "Loading your profile…" }, async () => {
 
-    const [invitations, preferences, households] = await Promise.all([getInvitations(), getMyFoodPreferences(), getHouseholds()]);
-    return { invitations, preferences, households };
+    const [invitations, preferences, households, notifications] = await Promise.all([getInvitations(), getMyFoodPreferences(), getHouseholds(), getNotificationPreferences()]);
+    return { invitations, preferences, households, notifications };
 
-  }, ({ invitations, preferences, households }) => {
+  }, ({ invitations, preferences, households, notifications }) => {
 
     const { household, user } = state;
 
@@ -30,6 +33,7 @@ export function renderProfile() {
           <strong>${escapeHtml(user.display_name)}</strong>
           <p class="tiny">${escapeHtml(user.email)}</p>
         </div>
+        <button class="pill" data-go="edit-account">Edit</button>
       </section>
 
       ${sectionHead("Food preferences", '<button class="pill" data-go="food-preferences">Edit</button>')}
@@ -41,13 +45,45 @@ export function renderProfile() {
         ${linkRow("households", "See invitations", invitations.length ? `<span class="tag blue">${invitations.length} new</span>` : "")}
       </div>
 
+      ${sectionHead("Notifications", '<button class="link" data-go="notifications">Messages</button>')}
+      <div class="list-card" id="notification-settings">
+        ${notifications.map(setting => checkField(NOTIFICATION_LABELS[setting.notification_type], { name: setting.notification_type, checked: setting.enabled })).join("")}
+      </div>
+
+      ${sectionHead("Account")}
+      <div class="list-card">
+        ${linkRow("edit-account", "Name, email and password")}
+      </div>
+
       <button class="btn btn-outline profile-logout" data-act="logout">Log out</button>`);
+
+    bindNotificationSettings();
 
   });
 
 }
 
-// What I have told the household about my food, and who can see it
+const NOTIFICATION_LABELS = {
+  MEAL_CHANGED: "When others change a meal",
+  FAILED_LOGINS: "When someone keeps failing to sign in as me"
+};
+
+function bindNotificationSettings() {
+
+  screenElement.querySelectorAll('#notification-settings input[type="checkbox"]').forEach(input => {
+    input.onchange = async () => {
+      try {
+        await updateNotificationPreference(input.name, input.checked);
+        toast(input.checked ? "Turned on." : "Turned off.");
+      } catch (error) {
+        input.checked = !input.checked;
+        toast(error.message);
+      }
+    };
+  });
+
+}
+
 function preferenceSummary(preferences, households) {
 
   const chips = [

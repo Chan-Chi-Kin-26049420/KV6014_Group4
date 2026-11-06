@@ -7,9 +7,9 @@ from asyncpg import Connection
 from fastapi import HTTPException
 
 from app.repositories.households import households, memberships
+from app.services.households.permissions import require_household_access
 from app.services.households import households as household_service
 from app.services.households.access import HouseholdAccess
-from app.services.households.permissions import require_household_access
 
 # Read
 
@@ -101,7 +101,7 @@ def test_resolve_household_access(
     else:
         membership_lookup.assert_not_awaited()
 
-# Update
+# Edge cases
 
 def test_direct_household_update_rejects_member_access(
     monkeypatch,

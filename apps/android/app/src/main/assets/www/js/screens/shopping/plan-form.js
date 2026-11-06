@@ -2,6 +2,7 @@ import { rememberCurrentView, route } from "../../data/state.js";
 import { getFoodNeeds } from "../../services/food.js";
 import { addMealNeedsToPlan, createShoppingPlan, deleteShoppingPlan, getShoppingPlan, updateShoppingPlan } from "../../services/shopping.js";
 import { hideTabbar, sectionHead, toast, topbar } from "../../ui/components.js";
+import { bindConfirmCard, confirmCard } from "../../ui/confirm.js";
 import { $ } from "../../ui/dom.js";
 import { checkField, formError, inputField } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
@@ -52,18 +53,13 @@ export function renderEditShoppingPlan() {
         </form>` : `<p class="muted mb16">${escapeHtml(plan.name)} has been recorded, so it can no longer be changed.</p>`}
 
       ${sectionHead("Delete this plan")}
-      <div class="card" id="delete-plan">
-        <p class="muted">${open ? "Its list is removed." : "Its list is removed. The food it added stays in your kitchen."}</p>
-        <button class="btn btn-outline mt12" type="button" data-delete-step="ask">Delete plan</button>
-        <div class="delete-confirm mt12" hidden>
-          <p><strong>Delete ${escapeHtml(plan.name)}?</strong> This cannot be undone.</p>
-          <div class="idea-actions">
-            <button class="btn btn-soft" type="button" data-delete-step="keep">Keep plan</button>
-            <button class="btn btn-danger" type="button" data-delete-step="confirm">Yes, delete</button>
-          </div>
-        </div>
-        ${formError()}
-      </div>`);
+      ${confirmCard("delete-plan", {
+        text: open ? "Its list is removed." : "Its list is removed. The food it added stays in your kitchen.",
+        action: "Delete plan",
+        question: `<strong>Delete ${escapeHtml(plan.name)}?</strong> This cannot be undone.`,
+        keep: "Keep plan",
+        confirm: "Yes, delete"
+      })}`);
 
     if (open) {
       bindEditPlan(plan);
@@ -143,23 +139,9 @@ function bindEditPlan(plan) {
 
 function bindDeletePlan(plan) {
 
-  const section = $("#delete-plan");
-  const ask = section.querySelector('[data-delete-step="ask"]');
-  const confirm = section.querySelector(".delete-confirm");
   const isCurrent = rememberCurrentView();
 
-  ask.onclick = () => {
-    ask.hidden = true;
-    confirm.hidden = false;
-  };
-
-  section.querySelector('[data-delete-step="keep"]').onclick = () => {
-    confirm.hidden = true;
-    ask.hidden = false;
-  };
-
-  const button = section.querySelector('[data-delete-step="confirm"]');
-  button.onclick = () => submitForm(button, async () => {
+  bindConfirmCard("delete-plan", async () => {
 
     await deleteShoppingPlan(plan.plan_id);
 
@@ -168,6 +150,6 @@ function bindDeletePlan(plan) {
       go("shopping", {}, false);
     }
 
-  }, section.querySelector(".error"));
+  });
 
 }

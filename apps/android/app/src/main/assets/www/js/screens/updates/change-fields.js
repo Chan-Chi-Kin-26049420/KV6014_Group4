@@ -5,13 +5,12 @@ import { escapeHtml, qtyLabel } from "../../utils/format.js";
 
 const YES_NO = [["false", "No"], ["true", "Yes"]];
 
-// Each input records its path in the change, such as "storage.unit", so edits can be read back
-function changeInput(index, path, label, value, { type = "text", maxLength = 100, nullable = false, min = "0.01", options = [] } = {}) {
+function changeInput(index, path, label, value, { type = "text", maxLength = 100, nullable = false, required = !nullable, min = "0.01", options = [] } = {}) {
 
   const limits = type === "number" ? `min="${min}" max="9999999999.99" step="0.01"` : `maxlength="${maxLength}"`;
 
   return inputField(label, {
-    id: changeId(index, path), type, value, options, required: !nullable,
+    id: changeId(index, path), type, value, options, required,
     attributes: `data-field="${path}" data-nullable="${nullable}" ${limits}`
   });
 
@@ -29,8 +28,6 @@ function changeId(index, path) {
 
 }
 
-// New food shows every field; food updates show only the fields being changed
-// Suggestions come from the household food in the review response
 function foodFields(index, data, prefix, onlyChanged, review) {
 
   const hasField = key => !onlyChanged || Object.hasOwn(data, key);
@@ -122,6 +119,67 @@ function completeMealChange(change, index, review) {
 
 }
 
+function updateMealChange(change, index, review) {
+
+  const meal = review.meal_options.find(option => option.meal_id === change.meal_id);
+  const fields = [mealSelect(change, index, review)];
+
+  if (change.description != null) {
+    fields.push(changeInput(index, "description", "New name", change.description, { maxLength: 200 }));
+  }
+  if (change.meal_date != null) {
+    fields.push(changeInput(index, "meal_date", "New date", change.meal_date, { type: "date" }));
+  }
+  if (change.meal_type != null) {
+    fields.push(changeSelect(index, "meal_type", "New meal", change.meal_type, MEAL_TYPES));
+  }
+  if (change.remarks != null) {
+    fields.push(changeInput(index, "remarks", "New notes (empty removes them)", change.remarks, { required: false, maxLength: 1000 }));
+  }
+
+  const moved = change.meal_date != null || change.meal_type != null;
+
+  return {
+    title: "Change a meal",
+    description: meal ? (moved ? "Moving it asks everyone again who is eating." : "Only the fields shown change.") : "Meal unavailable. Please submit your update again.",
+    fields: fields.join("")
+  };
+
+}
+
+function cancelMealChange(change, index, review) {
+
+  const meal = review.meal_options.find(option => option.meal_id === change.meal_id);
+
+  return {
+    title: "Cancel a meal",
+    description: meal ? "Its reserved food is freed and the rest of the household is told." : "Meal unavailable. Please submit your update again.",
+    fields: mealSelect(change, index, review)
+  };
+
+}
+
+function reserveFoodChange(change, index, review) {
+
+  const meal = review.meal_options.find(option => option.meal_id === change.meal_id);
+  const storage = review.food_options.find(option => option.storage_id === change.storage_id);
+
+  return {
+    title: "Reserve food for a meal",
+    description: meal && storage ? "The amount is the total this meal keeps. Set 0 to free it." : "Meal or food unavailable. Please submit your update again.",
+    fields: mealSelect(change, index, review)
+      + changeSelect(index, "storage_id", "Food record", change.storage_id, review.food_options.map(option => [option.storage_id, foodRecordLabel(option)]))
+      + changeInput(index, "quantity", `Amount for this meal (${storage?.unit || "stored unit"})`, change.quantity, { type: "number", min: "0" })
+  };
+
+}
+
+function mealSelect(change, index, review) {
+
+  return changeSelect(index, "meal_id", "Meal", change.meal_id, review.meal_options.map(option => [option.meal_id, mealOptionLabel(option)]));
+
+}
+
 const CHANGE_VIEWS = {
   add_food: addFoodChange,
   update_food: storageChange,
@@ -129,7 +187,10 @@ const CHANGE_VIEWS = {
   discard_food: storageChange,
   add_meal: addMealChange,
   set_attendance: attendanceChange,
-  complete_meal: completeMealChange
+  complete_meal: completeMealChange,
+  update_meal: updateMealChange,
+  cancel_meal: cancelMealChange,
+  reserve_food: reserveFoodChange
 };
 
 export function changeFields(change, index, review, calculation, shortage) {
@@ -155,7 +216,6 @@ function calculationText(change, calculation) {
 
 }
 
-// Stock may fall below meal reservations, so show the shortage before saving
 function shortageText(shortage) {
 
   const left = qtyLabel(shortage.current_quantity, shortage.unit);
@@ -166,7 +226,6 @@ function shortageText(shortage) {
 
 }
 
-// Copy the edited form values back into the changes
 export function readChangeFields(form, changes) {
 
   const edited = structuredClone(changes);

@@ -57,3 +57,21 @@
 @media (prefers-reduced-motion: reduce) {
   .fridge-note { transform: none; }
 }
+
+/* The bell for messages, with a count of unread ones */
+.icon-btn.bell { position: relative; background: var(--card); color: var(--green-dark); box-shadow: var(--shadow-soft); }
+.icon-btn.bell .badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--round);
+  background: var(--danger);
+  color: var(--on-colour);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+}

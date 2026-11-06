@@ -2,6 +2,7 @@ import { MEAL_TYPES } from "../../data/options.js";
 import { route } from "../../data/state.js";
 import { cancelMeal, getMeal, isUpcomingMeal, updateMeal } from "../../services/meals.js";
 import { hideTabbar, sectionHead, toast, topbar } from "../../ui/components.js";
+import { bindConfirmCard, confirmCard } from "../../ui/confirm.js";
 import { $ } from "../../ui/dom.js";
 import { formError, inputField, selectField, textAreaField } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
@@ -36,18 +37,13 @@ export function renderEditMeal() {
 
       ${meal.status === "PLANNED" ? `
         ${sectionHead("Cancel this meal")}
-        <div class="card" id="cancel-meal">
-          <p class="muted">Its reserved food is freed and any wishes for it are turned down.</p>
-          <button class="btn btn-outline mt12" type="button" data-cancel-step="ask">Cancel meal</button>
-          <div class="cancel-confirm mt12" hidden>
-            <p><strong>Cancel ${escapeHtml(meal.description)}?</strong> This cannot be undone.</p>
-            <div class="idea-actions">
-              <button class="btn btn-soft" type="button" data-cancel-step="keep">Keep meal</button>
-              <button class="btn btn-danger" type="button" data-cancel-step="confirm">Yes, cancel</button>
-            </div>
-          </div>
-          ${formError()}
-        </div>` : ""}`);
+        ${confirmCard("cancel-meal", {
+          text: "Its reserved food is freed and any wishes for it are turned down.",
+          action: "Cancel meal",
+          question: `<strong>Cancel ${escapeHtml(meal.description)}?</strong> This cannot be undone.`,
+          keep: "Keep meal",
+          confirm: "Yes, cancel"
+        })}` : ""}`);
 
     if (upcoming) {
       bindEditForm(meal, isCurrent);
@@ -99,22 +95,7 @@ function bindEditForm(meal, isCurrent) {
 
 function bindCancel(meal, isCurrent) {
 
-  const section = $("#cancel-meal");
-  const ask = section.querySelector('[data-cancel-step="ask"]');
-  const confirm = section.querySelector(".cancel-confirm");
-
-  ask.onclick = () => {
-    ask.hidden = true;
-    confirm.hidden = false;
-  };
-
-  section.querySelector('[data-cancel-step="keep"]').onclick = () => {
-    confirm.hidden = true;
-    ask.hidden = false;
-  };
-
-  const button = section.querySelector('[data-cancel-step="confirm"]');
-  button.onclick = () => submitForm(button, async () => {
+  bindConfirmCard("cancel-meal", async () => {
 
     const result = await cancelMeal(meal.meal_id);
 
@@ -122,7 +103,7 @@ function bindCancel(meal, isCurrent) {
       showCancelled(result);
     }
 
-  }, section.querySelector(".error"));
+  });
 
 }
 

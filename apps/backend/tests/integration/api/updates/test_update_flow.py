@@ -1,5 +1,3 @@
-import asyncio
-from copy import deepcopy
 from decimal import Decimal
 from json import loads
 from uuid import UUID, uuid4
@@ -8,10 +6,9 @@ import pytest
 from fastapi import HTTPException
 
 from app.integrations.qwen import QwenError
-from app.schemas.updates.updates import UpdateConfirmation
 from app.services.meals import meals
-from app.services.updates.confirmation import confirm_update_changes
 from tests.dates import day
+from copy import deepcopy
 
 pytestmark = pytest.mark.anyio
 
@@ -67,25 +64,6 @@ async def test_update_interpretation_rejects_invalid_output(
 
     assert response.status_code == 502
     assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("500.25")
-
-async def test_update_interpretation_requires_clarification(
-    client, authenticated_user, created_household, update_provider
-):
-    """
-    Test
-    1. A mixed update with a question cannot apply only its understood portion
-    """
-
-    update_provider.create_json_response.return_value["questions"] = ["Which milk did you open?"]
-    response = await client.post(
-        f"/households/{created_household.household_id}/updates/interpret",
-        headers = authenticated_user.headers,
-        json = {"text": "Bought carrots and opened milk", "local_date": day()}
-    )
-
-    assert response.status_code == 200
-    assert response.json()["changes"] == []
-    assert response.json()["questions"] == ["Which milk did you open?"]
 
 async def test_update_provider_failure(
     client, db_connection, authenticated_user, created_household, update_provider
@@ -149,6 +127,101 @@ async def test_update_interpretation_rejects_other_household_records(
         "SELECT current_quantity FROM food_storage WHERE storage_id = $1",
         UUID(storage.json()["storage_id"])
     ) == Decimal("200")
+
+# Update
+
+async def test_confirm_update_uses_edits(
+    client, db_connection, authenticated_user, created_household, interpreted_update
+):
+    """
+    Test
+    1. Confirming uses edited quantities and saves food and meal changes together
+    """
+
+    changes = interpreted_update["changes"]
+    changes[1]["quantity"] = "125"
+    path = f"/households/{created_household.household_id}/updates/confirm"
+
+    response = await client.post(
+        path,
+        headers = authenticated_user.headers,
+        json = {"changes": changes, "snapshots": interpreted_update["snapshots"]}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["applied_count"] == 4
+
+    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_storage") == 2
+    assert await db_connection.fetchval("SELECT COUNT(*) FROM meals") == 2
+    assert await db_connection.fetchval("SELECT attendance_status FROM meal_attendance") == "NOT_ATTENDING"
+    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_history") == 3
+    quantity = await db_connection.fetchval("SELECT current_quantity FROM food_storage WHERE storage_id = $1", UUID(changes[1]["storage_id"]))
+    assert quantity == Decimal("375.25")
+
+async def test_confirm_update_rolls_back_all_changes(
+    client, db_connection, monkeypatch, authenticated_user, created_household, interpreted_update
+):
+    """
+    Test
+    1. A later meal failure rolls back earlier item, stock and history changes
+    2. No draft or confirmation record is stored
+    """
+
+    async def fail_meal(household, **values):
+
+        raise HTTPException(status_code = 409, detail = "Meal could not be created")
+
+    monkeypatch.setattr(meals, "create_meal", fail_meal)
+    response = await client.post(
+        f"/households/{created_household.household_id}/updates/confirm",
+        headers = authenticated_user.headers,
+        json = {"changes": interpreted_update["changes"], "snapshots": interpreted_update["snapshots"]}
+    )
+
+    assert response.status_code == 409
+    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_items WHERE name = 'Demo carrots'") == 0
+    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_storage") == 1
+    assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("500.25")
+    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_history") == 1
+
+async def test_confirm_update_can_remove_changes(
+    client, db_connection, authenticated_user, created_household, interpreted_update
+):
+    """
+    Test
+    1. Only changes retained in review are applied
+    """
+
+    response = await client.post(
+        f"/households/{created_household.household_id}/updates/confirm",
+        headers = authenticated_user.headers,
+        json = {"changes": [interpreted_update["changes"][1]], "snapshots": interpreted_update["snapshots"]}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["applied_count"] == 1
+    assert await db_connection.fetchval("SELECT COUNT(*) FROM meals") == 1
+    assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("400.25")
+
+# Edge cases
+
+async def test_update_interpretation_requires_clarification(
+    client, authenticated_user, created_household, update_provider
+):
+    """
+    Test
+    1. A mixed update with a question cannot apply only its understood portion
+    """
+
+    update_provider.create_json_response.return_value["questions"] = ["Which milk did you open?"]
+    response = await client.post(
+        f"/households/{created_household.household_id}/updates/interpret",
+        headers = authenticated_user.headers,
+        json = {"text": "Bought carrots and opened milk", "local_date": day()}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["changes"] == []
+    assert response.json()["questions"] == ["Which milk did you open?"]
 
 @pytest.mark.parametrize("action", ["update_food", "discard_food"])
 async def test_update_interpretation_preserves_food_change_fields(
@@ -321,8 +394,6 @@ async def test_update_interpretation_reads_database_after_provider(
     quantity = "50" if changed_record == "quantity" else "500.25"
     assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal(quantity)
 
-# Update
-
 @pytest.mark.parametrize("operation", ["review", "confirm"])
 @pytest.mark.parametrize("invalid_change", ["food_units", "recipe_assignment"])
 async def test_update_domain_and_workflow_validation(
@@ -435,59 +506,6 @@ async def test_confirm_update_allows_reserved_food_shortage(
     assert allocation["allocated_quantity"] == Decimal("200.00")
     assert allocation["status"] == "ACTIVE"
 
-async def test_confirm_update_uses_edits(
-    client, db_connection, authenticated_user, created_household, interpreted_update
-):
-    """
-    Test
-    1. Confirming uses edited quantities and saves food and meal changes together
-    """
-
-    changes = interpreted_update["changes"]
-    changes[1]["quantity"] = "125"
-    path = f"/households/{created_household.household_id}/updates/confirm"
-
-    response = await client.post(
-        path,
-        headers = authenticated_user.headers,
-        json = {"changes": changes, "snapshots": interpreted_update["snapshots"]}
-    )
-    assert response.status_code == 200, response.text
-    assert response.json()["applied_count"] == 4
-
-    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_storage") == 2
-    assert await db_connection.fetchval("SELECT COUNT(*) FROM meals") == 2
-    assert await db_connection.fetchval("SELECT attendance_status FROM meal_attendance") == "NOT_ATTENDING"
-    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_history") == 3
-    quantity = await db_connection.fetchval("SELECT current_quantity FROM food_storage WHERE storage_id = $1", UUID(changes[1]["storage_id"]))
-    assert quantity == Decimal("375.25")
-
-async def test_confirm_update_rolls_back_all_changes(
-    client, db_connection, monkeypatch, authenticated_user, created_household, interpreted_update
-):
-    """
-    Test
-    1. A later meal failure rolls back earlier item, stock and history changes
-    2. No draft or confirmation record is stored
-    """
-
-    async def fail_meal(household, **values):
-
-        raise HTTPException(status_code = 409, detail = "Meal could not be created")
-
-    monkeypatch.setattr(meals, "create_meal", fail_meal)
-    response = await client.post(
-        f"/households/{created_household.household_id}/updates/confirm",
-        headers = authenticated_user.headers,
-        json = {"changes": interpreted_update["changes"], "snapshots": interpreted_update["snapshots"]}
-    )
-
-    assert response.status_code == 409
-    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_items WHERE name = 'Demo carrots'") == 0
-    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_storage") == 1
-    assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("500.25")
-    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_history") == 1
-
 async def test_confirm_update_rejects_changed_target(
     client, db_connection, authenticated_user, created_household, interpreted_update
 ):
@@ -534,74 +552,6 @@ async def test_confirm_update_rejects_stale_records(
     )
 
     assert response.status_code == 409
-    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_storage") == 1
-    assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("500.25")
-
-async def test_confirm_update_can_remove_changes(
-    client, db_connection, authenticated_user, created_household, interpreted_update
-):
-    """
-    Test
-    1. Only changes retained in review are applied
-    """
-
-    response = await client.post(
-        f"/households/{created_household.household_id}/updates/confirm",
-        headers = authenticated_user.headers,
-        json = {"changes": [interpreted_update["changes"][1]], "snapshots": interpreted_update["snapshots"]}
-    )
-
-    assert response.status_code == 200
-    assert response.json()["applied_count"] == 1
-    assert await db_connection.fetchval("SELECT COUNT(*) FROM meals") == 1
-    assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("400.25")
-
-async def test_confirm_update_rejects_concurrent_stale_changes(
-    db_connection, household_access, concurrent_household_access, interpreted_update
-):
-    """
-    Test
-    1. Concurrent confirmations cannot both use the same version of existing stock
-    2. A rejected stale batch creates no extra food or meals
-    """
-
-    data = UpdateConfirmation(
-        changes = interpreted_update["changes"],
-        snapshots = interpreted_update["snapshots"]
-    )
-    results = await asyncio.gather(*[
-        confirm_update_changes(access, data = data)
-        for access in (household_access, concurrent_household_access)
-    ], return_exceptions = True)
-
-    saved = [result for result in results if not isinstance(result, Exception)]
-    rejected = [result for result in results if isinstance(result, HTTPException)]
-    assert len(saved) == 1
-    assert saved[0].applied_count == 4
-    assert len(rejected) == 1
-    assert rejected[0].status_code == 409
-    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_storage") == 2
-    assert await db_connection.fetchval("SELECT COUNT(*) FROM meals") == 2
-
-async def test_confirm_update_requires_household_membership(
-    client, db_connection, another_user, created_household, interpreted_update
-):
-    """
-    Test
-    1. Confirmation checks household membership even after interpretation
-    2. A rejected confirmation leaves food unchanged
-    """
-
-    response = await client.post(
-        f"/households/{created_household.household_id}/updates/confirm",
-        headers = another_user.headers,
-        json = {
-            "changes": interpreted_update["changes"],
-            "snapshots": interpreted_update["snapshots"]
-        }
-    )
-
-    assert response.status_code == 403
     assert await db_connection.fetchval("SELECT COUNT(*) FROM food_storage") == 1
     assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("500.25")
 

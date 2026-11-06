@@ -11,63 +11,7 @@ sample_register_data = {
 
 # Register Request
 
-@pytest.mark.parametrize(
-    "field",
-    ["email", "display_name", "password"]
-)
-def test_register_null_required_field(field):
-    """
-    Test
-    1. Required fields cannot be null
-    """
-
-    data = sample_register_data.copy()
-    data[field] = None
-
-    with pytest.raises(ValidationError) as error:
-        RegisterRequest(**data)
-
-    assert any(
-        detail["loc"] == (field,)
-        for detail in error.value.errors()
-    )
-
-def test_register_unexpected_field():
-    """
-    Test
-    1. Entering unexpected field will fail the registration
-    """
-
-    data = sample_register_data.copy()
-    data["unexpected_field"] = "value"
-
-    with pytest.raises(ValidationError) as error:
-        RegisterRequest(**data)
-
-    assert any(
-        detail["loc"] == ("unexpected_field",)
-        and detail["type"] == "extra_forbidden"
-        for detail in error.value.errors()
-    )
-        
 # Email
-
-def test_register_invalid_email():
-    """
-    Test
-    1. Invalid email will not pass the validation
-    """
-
-    data = sample_register_data.copy()
-    data["email"] = "not-an-email"
-
-    with pytest.raises(ValidationError) as error:
-        RegisterRequest(**data)
-
-    assert any(
-        detail["loc"] == ("email",)
-        for detail in error.value.errors()
-    )
 
 def test_register_email_normalization():
     """
@@ -119,6 +63,64 @@ def test_register_password_length(length, accepted):
         )
         
 # Display Name
+
+# Edge cases
+
+@pytest.mark.parametrize(
+    "field",
+    ["email", "display_name", "password"]
+)
+def test_register_null_required_field(field):
+    """
+    Test
+    1. Required fields cannot be null
+    """
+
+    data = sample_register_data.copy()
+    data[field] = None
+
+    with pytest.raises(ValidationError) as error:
+        RegisterRequest(**data)
+
+    assert any(
+        detail["loc"] == (field,)
+        for detail in error.value.errors()
+    )
+
+def test_register_unexpected_field():
+    """
+    Test
+    1. Entering unexpected field will fail the registration
+    """
+
+    data = sample_register_data.copy()
+    data["unexpected_field"] = "value"
+
+    with pytest.raises(ValidationError) as error:
+        RegisterRequest(**data)
+
+    assert any(
+        detail["loc"] == ("unexpected_field",)
+        and detail["type"] == "extra_forbidden"
+        for detail in error.value.errors()
+    )
+
+def test_register_invalid_email():
+    """
+    Test
+    1. Invalid email will not pass the validation
+    """
+
+    data = sample_register_data.copy()
+    data["email"] = "not-an-email"
+
+    with pytest.raises(ValidationError) as error:
+        RegisterRequest(**data)
+
+    assert any(
+        detail["loc"] == ("email",)
+        for detail in error.value.errors()
+    )
 
 @pytest.mark.parametrize(
     "display_name, expected",

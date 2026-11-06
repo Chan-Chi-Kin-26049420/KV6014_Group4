@@ -5,10 +5,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.config import Settings
+from app.core.logging import configure_logging
 from app.db.pool import create_pool
 from app.integrations.qwen import QwenClient
 
 settings = Settings()
+configure_logging()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

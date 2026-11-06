@@ -251,6 +251,7 @@
 .tag.soon { background: var(--amber-soft); color: var(--amber-ink); }
 .tag.blue { background: var(--blue-soft); color: var(--blue-ink); }
 .tag.allergy { background: var(--danger-soft); color: var(--danger); }
+.tag.frozen { background: var(--ice-soft); color: var(--ice-ink); }
 
 .pill {
   display: inline-flex;

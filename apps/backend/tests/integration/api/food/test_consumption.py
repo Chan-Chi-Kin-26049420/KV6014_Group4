@@ -103,61 +103,6 @@ async def test_reduce_food_storage_quantity_and_history(
         assert record["shopping_item_id"] is None
 
 @pytest.mark.parametrize("action", ["consume", "discard"])
-@pytest.mark.parametrize(
-    "quantity, expected_quantity",
-    [
-        ("400.25", "100.00"),
-        ("500.25", "0.00")
-    ]
-)
-async def test_reduce_food_storage_preserves_allocations(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_food_storage,
-    created_food_allocation,
-    action,
-    quantity,
-    expected_quantity
-):
-    """
-    Test
-    1. Actual stock can fall below the allocated quantity
-    2. Direct consumption and disposal do not change existing allocations
-    """
-
-    household_id = str(created_household.household_id)
-    storage_id = UUID(created_food_storage["storage_id"])
-    allocation_id = UUID(created_food_allocation["allocation_id"])
-
-    response = await client.post(
-        f"/households/{household_id}/food/storage/{storage_id}/{action}",
-        headers = authenticated_user.headers,
-        json = { "quantity": quantity }
-    )
-
-    assert response.status_code == 200
-
-    storage = await db_connection.fetchrow(
-        "SELECT * FROM food_storage WHERE storage_id = $1",
-        storage_id
-    )
-
-    allocation = await db_connection.fetchrow(
-        "SELECT * FROM food_allocations WHERE allocation_id = $1",
-        allocation_id
-    )
-
-    assert storage is not None
-    assert storage["current_quantity"] == Decimal(expected_quantity)
-    assert storage["allocated_quantity"] == Decimal("200.00")
-
-    assert allocation is not None
-    assert allocation["allocated_quantity"] == Decimal("200.00")
-    assert allocation["status"] == "ACTIVE"
-
-@pytest.mark.parametrize("action", ["consume", "discard"])
 async def test_reduce_food_storage_rejects_insufficient_quantity(
     client,
     db_connection,
@@ -260,7 +205,64 @@ async def test_reduce_food_storage_rejects_closed_storage(
     assert record["current_quantity"] == Decimal("0.00")
     assert record["status"] == storage_status
     assert history_count == 1
-    
+
+# Edge cases
+
+@pytest.mark.parametrize("action", ["consume", "discard"])
+@pytest.mark.parametrize(
+    "quantity, expected_quantity",
+    [
+        ("400.25", "100.00"),
+        ("500.25", "0.00")
+    ]
+)
+async def test_reduce_food_storage_preserves_allocations(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_food_storage,
+    created_food_allocation,
+    action,
+    quantity,
+    expected_quantity
+):
+    """
+    Test
+    1. Actual stock can fall below the allocated quantity
+    2. Direct consumption and disposal do not change existing allocations
+    """
+
+    household_id = str(created_household.household_id)
+    storage_id = UUID(created_food_storage["storage_id"])
+    allocation_id = UUID(created_food_allocation["allocation_id"])
+
+    response = await client.post(
+        f"/households/{household_id}/food/storage/{storage_id}/{action}",
+        headers = authenticated_user.headers,
+        json = { "quantity": quantity }
+    )
+
+    assert response.status_code == 200
+
+    storage = await db_connection.fetchrow(
+        "SELECT * FROM food_storage WHERE storage_id = $1",
+        storage_id
+    )
+
+    allocation = await db_connection.fetchrow(
+        "SELECT * FROM food_allocations WHERE allocation_id = $1",
+        allocation_id
+    )
+
+    assert storage is not None
+    assert storage["current_quantity"] == Decimal(expected_quantity)
+    assert storage["allocated_quantity"] == Decimal("200.00")
+
+    assert allocation is not None
+    assert allocation["allocated_quantity"] == Decimal("200.00")
+    assert allocation["status"] == "ACTIVE"
+
 @pytest.mark.parametrize("action", ["consume", "discard"])
 async def test_reduce_food_storage_rejects_invalid_quantity(
     client,

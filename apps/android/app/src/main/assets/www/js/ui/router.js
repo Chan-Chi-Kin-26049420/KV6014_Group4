@@ -1,15 +1,19 @@
 import { route, state } from "../data/state.js";
+import { renderEditAccount } from "../screens/account/edit-account.js";
 import { renderFoodPreferences } from "../screens/account/food-preferences.js";
 import { renderHouseholds } from "../screens/account/households.js";
 import { renderInvite } from "../screens/account/invite.js";
 import { renderLogin } from "../screens/account/login.js";
 import { renderManageHousehold } from "../screens/account/manage-household.js";
 import { renderMembers } from "../screens/account/members.js";
+import { renderNotifications } from "../screens/account/notifications.js";
 import { renderProfile } from "../screens/account/profile.js";
 import { renderAddFood } from "../screens/food/add-food.js";
+import { renderConvertFood } from "../screens/food/convert-food.js";
 import { renderEditFood } from "../screens/food/edit-food.js";
 import { renderFood } from "../screens/food/food-detail.js";
 import { renderInventory } from "../screens/food/inventory.js";
+import { renderShortFood } from "../screens/food/short-food.js";
 import { renderUseFood } from "../screens/food/use-food.js";
 import { renderHome } from "../screens/home.js";
 import { renderAddMeal } from "../screens/meals/add-meal.js";
@@ -37,7 +41,9 @@ const SCREENS = {
   food: renderFood,
   "edit-food": renderEditFood,
   "use-food": renderUseFood,
+  "short-food": renderShortFood,
   "add-food": renderAddFood,
+  "convert-food": renderConvertFood,
   meals: renderMeals,
   meal: renderMeal,
   "add-meal": renderAddMeal,
@@ -57,6 +63,8 @@ const SCREENS = {
   "shopping-trip": renderShoppingTrip,
   updates: renderUpdates,
   profile: renderProfile,
+  "edit-account": renderEditAccount,
+  notifications: renderNotifications,
   "food-preferences": renderFoodPreferences,
   "manage-household": renderManageHousehold,
   members: renderMembers,

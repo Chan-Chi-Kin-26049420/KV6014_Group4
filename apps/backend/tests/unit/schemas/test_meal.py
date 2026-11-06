@@ -1,10 +1,10 @@
-from datetime import date
-from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
 
 from app.schemas.meals.meals import MealCreate
+from datetime import date
+from uuid import uuid4
 from app.schemas.meals.attendance import MealAttendanceUpdate
 
 sample_meal_data = {
@@ -18,6 +18,30 @@ sample_meal_attendance_data = {
 }
 
 # Create
+
+@pytest.mark.parametrize("meal_type", ["SUPPER", "dinner", ""])
+def test_meal_rejects_invalid_meal_type(meal_type):
+    """
+    Test
+    1. Unsupported, lowercase and empty meal types are rejected
+    """
+
+    data = sample_meal_data.copy()
+    data["meal_type"] = meal_type
+
+    with pytest.raises(ValidationError) as error:
+        MealCreate(**data)
+
+    assert any(
+        detail["loc"] == ("meal_type",)
+        for detail in error.value.errors()
+    )
+
+# Update
+
+# Meal attendance
+
+# Edge cases
 
 @pytest.mark.parametrize(
     "meal_type",
@@ -37,24 +61,6 @@ def test_meal_accepts_supported_meal_type(meal_type):
 
     assert request.meal_type == meal_type
     assert request.meal_date == date(2026, 10, 20)
-
-@pytest.mark.parametrize("meal_type", ["SUPPER", "dinner", ""])
-def test_meal_rejects_invalid_meal_type(meal_type):
-    """
-    Test
-    1. Unsupported, lowercase and empty meal types are rejected
-    """
-
-    data = sample_meal_data.copy()
-    data["meal_type"] = meal_type
-
-    with pytest.raises(ValidationError) as error:
-        MealCreate(**data)
-
-    assert any(
-        detail["loc"] == ("meal_type",)
-        for detail in error.value.errors()
-    )
 
 @pytest.mark.parametrize("description", ["", "a" * 201])
 def test_meal_rejects_invalid_description(description):
@@ -113,10 +119,6 @@ def test_meal_rejects_backend_controlled_fields(field):
         detail["loc"] == (field,) and detail["type"] == "extra_forbidden"
         for detail in error.value.errors()
     )
-
-# Update
-
-# Meal attendance
 
 @pytest.mark.parametrize(
     "attendance_status",

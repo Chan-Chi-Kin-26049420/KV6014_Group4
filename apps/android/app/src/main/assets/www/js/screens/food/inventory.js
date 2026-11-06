@@ -1,25 +1,43 @@
-import { getFoodStock } from "../../services/food.js";
+import { route } from "../../data/state.js";
+import { freeQuantity, getFoodStock, useFirstStorage } from "../../services/food.js";
 import { ICONS } from "../../ui/assets.js";
 import { addFoodButton, emptyState, foodList, header, summaryBanner, tabbar } from "../../ui/components.js";
 import { $, screenElement } from "../../ui/dom.js";
+import { selectField } from "../../ui/fields.js";
 import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
 
 const FRAME = header("Inventory", addFoodButton());
+
+const VIEWS = {
+  all: "All food",
+  unplanned: "Not planned",
+  attention: "Opened or leftover",
+  frozen: "Frozen"
+};
+
+const SORTS = [
+  ["use-first", "Use first"],
+  ["name", "Name, A to Z"],
+  ["newest", "Newest first"],
+  ["oldest", "Oldest first"],
+  ["free", "Most free"]
+];
 
 export function renderInventory() {
 
   tabbar("inventory");
 
   // Each visit starts with no search or category filter
-  const filter = { search: "", category: "All" };
+  const view = VIEWS[route.params.view] ? route.params.view : "all";
+  const filter = { search: "", category: "All", view, sort: "use-first" };
 
   loadScreen({ frame: FRAME, label: "Loading your food…" }, () => getFoodStock(), ({ available }) => showInventory(available, filter));
 
 }
 
-// Filtering redraws from the loaded records without another request
 function showInventory(stock, filter) {
+
   const categories = ["All", ...new Set(stock.map(storage => storage.category).filter(Boolean))];
 
   if (!categories.includes(filter.category)) {
@@ -29,11 +47,15 @@ function showInventory(stock, filter) {
   paint(`
     ${FRAME}
     ${stock.length ? kitchenSummary(stock) : ""}
+    <div class="tabs-mini views" role="group" aria-label="Show">
+      ${Object.entries(VIEWS).map(([key, label]) => `<button class="${filter.view === key ? "on" : ""}" data-view-choice="${key}" aria-pressed="${filter.view === key}">${label}</button>`).join("")}
+    </div>
     <div class="search">${ICONS.search}<input id="search" aria-label="Search inventory" value="${escapeHtml(filter.search)}" placeholder="Search your food"></div>
     <button class="link clear-search" id="clear-search" ${isFiltered(filter) ? "" : "hidden"}>Clear search and filters</button>
-    <div class="chips mb16">
+    <div class="chips mb8">
       ${categories.map(category => `<button class="chip ${filter.category === category ? "active" : ""}" data-category="${escapeHtml(category)}" aria-pressed="${filter.category === category}">${escapeHtml(category)}</button>`).join("")}
     </div>
+    <div class="inventory-sort">${selectField("Sort by", { id: "sort", name: "sort", value: filter.sort, options: SORTS })}</div>
     <div id="inventory-results">${inventoryResults(stock, filter)}</div>`);
 
   bindInventory(stock, filter);
@@ -53,25 +75,87 @@ function inventoryResults(stock, filter) {
   }
 
   const query = filter.search.trim().toLowerCase();
-  const matches = stock.filter(storage => storage.name.toLowerCase().includes(query)
-    && (filter.category === "All" || storage.category === filter.category));
+  const matches = sortStock(stock.filter(storage => inView(storage, filter.view)
+    && storage.name.toLowerCase().includes(query)
+    && (filter.category === "All" || storage.category === filter.category)), filter.sort);
+  const title = VIEWS[filter.view];
+  const [emptyTitle, emptyMessage, emptyAction, emptyRoute] = emptyText(filter);
 
   return `
-    <div class="section-head"><h2>Your food</h2><span class="tiny">${matches.length} ${matches.length === 1 ? "record" : "records"}</span></div>
-    ${foodList(matches, emptyState("No matching food", "Try another search or category, or add a new food record.", "Add food", "add-food"))}`;
+    <div class="section-head"><h2>${filter.view === "all" ? "Your food" : escapeHtml(title)}</h2><span class="tiny">${matches.length} ${matches.length === 1 ? "record" : "records"}</span></div>
+    ${foodList(matches, emptyState(emptyTitle, emptyMessage, emptyAction, emptyRoute))}`;
 
 }
 
-// Counts for the whole kitchen, so they stay the same while searching
+function inView(storage, view) {
+
+  switch (view) {
+    case "unplanned":
+      return freeQuantity(storage) > 0;
+    case "attention":
+      return (storage.is_opened || storage.is_leftover) && freeQuantity(storage) > 0;
+    case "frozen":
+      return Boolean(storage.frozen_at);
+    default:
+      return true;
+  }
+
+}
+
+function emptyText(filter) {
+
+  if (filter.search.trim() || filter.category !== "All") {
+    return ["No matching food", "Try another search or category, or add a new food record.", "Add food", "add-food"];
+  }
+
+  if (filter.view === "unplanned") {
+    return ["Everything has a meal", "All the food at home is reserved for planned meals.", "See meals", "meals"];
+  }
+
+  if (filter.view === "attention") {
+    return ["Nothing waiting", "No opened or leftover food is left without a meal.", "See meals", "meals"];
+  }
+
+  if (filter.view === "frozen") {
+    return ["Nothing frozen", "Freeze food from its page to keep it longer.", "Add food", "add-food"];
+  }
+
+  return ["No matching food", "Add a new food record.", "Add food", "add-food"];
+
+}
+
+function sortStock(stock, sort) {
+
+  const byName = (first, second) => first.name.localeCompare(second.name);
+
+  switch (sort) {
+    case "name":
+      return [...stock].sort(byName);
+    case "newest":
+      return [...stock].sort((first, second) => new Date(second.created_at) - new Date(first.created_at));
+    case "oldest":
+      return [...stock].sort((first, second) => new Date(first.created_at) - new Date(second.created_at));
+    case "free":
+      return [...stock].sort((first, second) => freeQuantity(second) - freeQuantity(first) || byName(first, second));
+    default: {
+      // Leftovers, opened food and food waiting a while first, then the rest by name
+      const first = useFirstStorage(stock);
+      const rest = stock.filter(storage => !first.includes(storage)).sort(byName);
+      return [...first, ...rest];
+    }
+  }
+
+}
+
 function kitchenSummary(stock) {
 
+  const unplanned = stock.filter(storage => freeQuantity(storage) > 0).length;
   const useFirst = stock.filter(storage => storage.is_opened || storage.is_leftover).length;
-  const reserved = stock.filter(storage => Number(storage.allocated_quantity) > 0).length;
 
   return summaryBanner("In your kitchen", [
     [String(stock.length), stock.length === 1 ? "food" : "foods"],
-    [String(useFirst), "to use first"],
-    [String(reserved), "reserved for meals"]
+    [String(unplanned), "not planned"],
+    [String(useFirst), "to use first"]
   ]);
 
 }
@@ -81,8 +165,7 @@ function bindInventory(stock, filter) {
   // Update only the results so the search box keeps focus while typing
   $("#search").oninput = event => {
     filter.search = event.target.value;
-    $("#inventory-results").innerHTML = inventoryResults(stock, filter);
-    $("#clear-search").hidden = !isFiltered(filter);
+    showResults(stock, filter);
   };
 
   screenElement.querySelectorAll("[data-category]").forEach(button => {
@@ -92,22 +175,36 @@ function bindInventory(stock, filter) {
     };
   });
 
-  bindClearSearch(stock, filter);
+  screenElement.querySelectorAll("[data-view-choice]").forEach(button => {
+    button.onclick = () => {
+      filter.view = button.dataset.viewChoice;
+      showInventory(stock, filter);
+    };
+  });
 
-}
-
-function bindClearSearch(stock, filter) {
+  $("#sort").onchange = event => {
+    filter.sort = event.target.value;
+    showResults(stock, filter);
+  };
 
   $("#clear-search").onclick = () => {
     filter.search = "";
     filter.category = "All";
+    filter.view = "all";
     showInventory(stock, filter);
   };
 
 }
 
+function showResults(stock, filter) {
+
+  $("#inventory-results").innerHTML = inventoryResults(stock, filter);
+  $("#clear-search").hidden = !isFiltered(filter);
+
+}
+
 function isFiltered(filter) {
 
-  return filter.search.trim() !== "" || filter.category !== "All";
+  return filter.search.trim() !== "" || filter.category !== "All" || filter.view !== "all";
 
 }

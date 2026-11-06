@@ -1,11 +1,11 @@
-from uuid import uuid4
 
 import pytest
 
 from app.schemas.households.households import HouseholdResponse
+from tests.integration.fixtures.types import AuthenticatedUser
+from uuid import uuid4
 from app.services.households.preferences import is_food_named
 from tests.dates import day
-from tests.integration.fixtures.types import AuthenticatedUser
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
@@ -25,28 +25,6 @@ async def save_preferences(client, user: AuthenticatedUser, **data) -> dict:
     assert response.status_code == 200, response.text
 
     return response.json()
-
-# Read
-
-async def test_food_preferences_start_empty_and_private(
-    client,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse
-):
-    """
-    Test
-    1. A user has no preferences until they save some
-    2. Nothing is shared with a household by default
-    """
-
-    response = await client.get("/users/me/food-preferences", headers = authenticated_user.headers)
-
-    assert response.status_code == 200, response.text
-    assert response.json() == {"diets": [], "allergies": [], "avoids": [], "notes": None, "shared_household_ids": []}
-
-    households = await client.get("/households", headers = authenticated_user.headers)
-
-    assert households.json()[0]["shares_food_preferences"] is False
 
 # Update
 
@@ -88,6 +66,68 @@ async def test_save_food_preferences_and_share_them(
 
     assert saved["shared_household_ids"] == []
     assert saved["diets"] == [] and saved["notes"] == "No spicy food"
+
+# Read: the household's view
+
+async def test_household_sees_only_shared_preferences(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    another_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    another_household: HouseholdResponse
+):
+    """
+    Test
+    1. A household sees the preferences of members who share them with it, with their names
+    2. A member who keeps theirs private is not listed
+    3. Sharing with one household does not share with another
+    4. People outside the household cannot read them
+    """
+
+    await join(db_connection, created_household, another_user)
+    await save_preferences(client, authenticated_user, diets = ["DIGEST_FRIENDLY"], shared_household_ids = [str(created_household.household_id)])
+    await save_preferences(client, another_user, allergies = ["Shellfish"], shared_household_ids = [str(another_household.household_id)])
+
+    response = await client.get(f"/households/{created_household.household_id}/food-preferences", headers = another_user.headers)
+
+    assert response.status_code == 200, response.text
+    assert [(member["user_id"], member["diets"], member["allergies"]) for member in response.json()] == [(str(authenticated_user.user_id), ["DIGEST_FRIENDLY"], [])]
+    assert response.json()[0]["user_name"]
+
+    other = await client.get(f"/households/{another_household.household_id}/food-preferences", headers = another_user.headers)
+
+    assert [member["allergies"] for member in other.json()] == [["Shellfish"]]
+
+    outside = await client.get(f"/households/{another_household.household_id}/food-preferences", headers = authenticated_user.headers)
+
+    assert outside.status_code in (403, 404)
+
+# AI Helper
+
+# Matching food names
+
+# Edge cases
+
+async def test_food_preferences_start_empty_and_private(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. A user has no preferences until they save some
+    2. Nothing is shared with a household by default
+    """
+
+    response = await client.get("/users/me/food-preferences", headers = authenticated_user.headers)
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"diets": [], "allergies": [], "avoids": [], "notes": None, "shared_household_ids": []}
+
+    households = await client.get("/households", headers = authenticated_user.headers)
+
+    assert households.json()[0]["shares_food_preferences"] is False
 
 @pytest.mark.parametrize("data", [
     {"diets": ["KETO"]},
@@ -136,44 +176,6 @@ async def test_preferences_cannot_be_shared_with_another_household(
 
     assert await db_connection.fetchval("SELECT COUNT(*) FROM user_food_preferences") == 0
     assert await db_connection.fetchval("SELECT COUNT(*) FROM household_memberships WHERE shares_food_preferences") == 0
-
-# Read: the household's view
-
-async def test_household_sees_only_shared_preferences(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    another_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    another_household: HouseholdResponse
-):
-    """
-    Test
-    1. A household sees the preferences of members who share them with it, with their names
-    2. A member who keeps theirs private is not listed
-    3. Sharing with one household does not share with another
-    4. People outside the household cannot read them
-    """
-
-    await join(db_connection, created_household, another_user)
-    await save_preferences(client, authenticated_user, diets = ["DIGEST_FRIENDLY"], shared_household_ids = [str(created_household.household_id)])
-    await save_preferences(client, another_user, allergies = ["Shellfish"], shared_household_ids = [str(another_household.household_id)])
-
-    response = await client.get(f"/households/{created_household.household_id}/food-preferences", headers = another_user.headers)
-
-    assert response.status_code == 200, response.text
-    assert [(member["user_id"], member["diets"], member["allergies"]) for member in response.json()] == [(str(authenticated_user.user_id), ["DIGEST_FRIENDLY"], [])]
-    assert response.json()[0]["user_name"]
-
-    other = await client.get(f"/households/{another_household.household_id}/food-preferences", headers = another_user.headers)
-
-    assert [member["allergies"] for member in other.json()] == [["Shellfish"]]
-
-    outside = await client.get(f"/households/{another_household.household_id}/food-preferences", headers = authenticated_user.headers)
-
-    assert outside.status_code in (403, 404)
-
-# AI Helper
 
 async def test_recipe_ideas_respect_shared_preferences(
     client,
@@ -281,8 +283,6 @@ async def test_wishes_for_an_allergy_food_are_not_sent_to_ai_helper(
     assert response.json()["detail"].startswith("Every wish for this meal has a food someone eating is allergic to")
     assert update_provider.create_json_response.await_count == calls
     assert peanuts.status_code == 201
-
-# Matching food names
 
 @pytest.mark.parametrize(("food", "preference", "expected"), [
     ("Peanut butter", "Peanuts", True),

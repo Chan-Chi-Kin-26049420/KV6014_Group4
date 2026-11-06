@@ -1,9 +1,6 @@
 import pytest
-from asyncpg import Connection
 from httpx2 import AsyncClient
 from app.schemas.households.households import HouseholdResponse
-from app.services.households.access import HouseholdAccess
-from app.services.households.permissions import require_household_access
 from tests.integration.fixtures.types import AuthenticatedUser
 
 # Create
@@ -39,31 +36,3 @@ async def another_household(
     assert response.status_code == 201, response.text
 
     return HouseholdResponse.model_validate(response.json())
-
-# Read
-
-@pytest.fixture
-async def household_access(
-    db_connection: Connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse
-) -> HouseholdAccess:
-
-    return await require_household_access(
-        db_connection,
-        household_id = created_household.household_id,
-        user_id = authenticated_user.user_id
-    )
-
-@pytest.fixture
-async def concurrent_household_access(
-    another_db_connection: Connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse
-) -> HouseholdAccess:
-
-    return await require_household_access(
-        another_db_connection,
-        household_id = created_household.household_id,
-        user_id = authenticated_user.user_id
-    )

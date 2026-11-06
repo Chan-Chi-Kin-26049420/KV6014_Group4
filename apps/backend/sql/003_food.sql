@@ -24,6 +24,8 @@ CREATE TABLE food_storage (
     food_state TEXT NOT NULL DEFAULT 'RAW',
     is_leftover BOOLEAN NOT NULL DEFAULT FALSE,
     storage_location TEXT,
+    is_converted BOOLEAN NOT NULL DEFAULT FALSE,
+    frozen_at TIMESTAMPTZ,
     status TEXT NOT NULL DEFAULT 'AVAILABLE',
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -62,7 +64,7 @@ CREATE TABLE food_history (
         REFERENCES food_storage (household_id, storage_id),
 
     CONSTRAINT check_food_history_event_type
-        CHECK (event_type IN ('CREATED', 'UPDATED', 'CONSUMED', 'DISCARDED'))
+        CHECK (event_type IN ('CREATED', 'UPDATED', 'CONSUMED', 'DISCARDED', 'CONVERTED'))
 
 );
 
@@ -86,6 +88,32 @@ CREATE TABLE food_allocations (
 
     CONSTRAINT check_allocation_status
         CHECK (status IN ('ACTIVE', 'RELEASED', 'CONSUMED'))
+
+);
+
+CREATE TABLE food_conversions (
+
+    conversion_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    household_id UUID NOT NULL REFERENCES households (household_id) ON DELETE CASCADE,
+    storage_id UUID NOT NULL,
+    source_storage_id UUID NOT NULL,
+    quantity NUMERIC(12, 2) NOT NULL,
+    unit TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_food_conversions_storage
+        FOREIGN KEY (household_id, storage_id)
+        REFERENCES food_storage (household_id, storage_id),
+
+    CONSTRAINT fk_food_conversions_source
+        FOREIGN KEY (household_id, source_storage_id)
+        REFERENCES food_storage (household_id, storage_id),
+
+    CONSTRAINT check_food_conversion_quantity
+        CHECK (quantity > 0),
+
+    CONSTRAINT check_food_conversion_source
+        CHECK (storage_id <> source_storage_id)
 
 );
 

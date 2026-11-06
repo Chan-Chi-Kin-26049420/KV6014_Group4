@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.integrations.qwen import QwenClient, QwenError
+from app.repositories.food import allocations as allocation_repository
 from app.schemas.updates.intents import UpdateInterpretation
 from app.schemas.updates.updates import UpdateInterpretationRequest, UpdateReviewResponse
 from app.services.food import storage as food_storage
@@ -31,6 +32,16 @@ async def interpret_update(
         if meals.is_upcoming_meal(record, data.local_date)
     }
 
+    # What each upcoming meal keeps, so "two more" or "free the rice" can be turned into a total
+    reserved: dict[str, list] = {}
+
+    for allocation in await allocation_repository.get_active_food_allocations_by_household_id(household.connection, household.household_id):
+        if str(allocation["meal_id"]) in meals_by_id and str(allocation["storage_id"]) in storage_by_id:
+            reserved.setdefault(str(allocation["meal_id"]), []).append({
+                "storage_id": str(allocation["storage_id"]),
+                "quantity": str(allocation["allocated_quantity"])
+            })
+
     context = {
         "local_date": data.local_date.isoformat(),
         "text": data.text,
@@ -51,9 +62,11 @@ async def interpret_update(
                 "meal_id": str(record["meal_id"]),
                 "date": record["meal_date"].isoformat(),
                 "type": record["meal_type"],
-                "description": record["description"]
+                "description": record["description"],
+                **({"remarks": record["remarks"]} if record["remarks"] else {}),
+                **({"reserved": reserved[meal_id]} if meal_id in reserved else {})
             }
-            for record in meals_by_id.values()
+            for meal_id, record in meals_by_id.items()
         ]
     }
 

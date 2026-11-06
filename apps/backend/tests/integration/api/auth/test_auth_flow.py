@@ -99,34 +99,6 @@ async def test_register_duplicate_email(client, db_connection, register_data):
 
     assert count == 1
 
-async def test_register_cannot_set_privileged_flags(
-    client,
-    db_connection,
-    register_data
-):
-    """
-    Test
-    1. Public registration cannot control protected account flags
-    """
-
-    data = register_data.copy()
-    data.update({
-        "is_active": False,
-        "is_superuser": True,
-        "is_verified": True
-    })
-
-    user = await register(client, data)
-
-    record = await db_connection.fetchrow(
-        "SELECT * FROM users WHERE user_id = $1",
-        UUID(user["user_id"])
-    )
-
-    assert record["is_active"] is True
-    assert record["is_superuser"] is False
-    assert record["is_verified"] is False
-
 # Session creation
 
 async def test_login_and_get_current_user(
@@ -233,6 +205,72 @@ async def test_current_user_requires_valid_token(client, token):
 
     assert response.status_code == 401
 
+# Update
+
+# Session revocation
+
+async def test_logout_revokes_and_preserves_session(
+    client,
+    db_connection,
+    register_data
+):
+    """
+    Test
+    1. Logout revokes the session without deleting it
+    2. The old token cannot access authenticated routes
+    """
+
+    # Register and login first
+    await register(client, register_data)
+    token = await login(client, register_data)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    response = await client.post("/auth/logout", headers = headers)
+
+    assert response.status_code == 204
+
+    session = await db_connection.fetchrow(
+        "SELECT * FROM user_sessions WHERE token_hash = $1",
+        hash_session_token(token)
+    )
+
+    assert session is not None
+    assert session["revoked_at"] is not None
+
+    response = await client.get("/users/me", headers = headers)
+
+    assert response.status_code == 401
+
+# Edge cases
+
+async def test_register_cannot_set_privileged_flags(
+    client,
+    db_connection,
+    register_data
+):
+    """
+    Test
+    1. Public registration cannot control protected account flags
+    """
+
+    data = register_data.copy()
+    data.update({
+        "is_active": False,
+        "is_superuser": True,
+        "is_verified": True
+    })
+
+    user = await register(client, data)
+
+    record = await db_connection.fetchrow(
+        "SELECT * FROM users WHERE user_id = $1",
+        UUID(user["user_id"])
+    )
+
+    assert record["is_active"] is True
+    assert record["is_superuser"] is False
+    assert record["is_verified"] is False
+
 @pytest.mark.parametrize(
     "case",
     ["expired_session", "revoked_session", "inactive_user"]
@@ -286,42 +324,6 @@ async def test_existing_token_becomes_invalid(
         "/users/me",
         headers = {"Authorization": f"Bearer {token}"}
     )
-
-    assert response.status_code == 401
-
-# Update
-
-# Session revocation
-
-async def test_logout_revokes_and_preserves_session(
-    client,
-    db_connection,
-    register_data
-):
-    """
-    Test
-    1. Logout revokes the session without deleting it
-    2. The old token cannot access authenticated routes
-    """
-
-    # Register and login first
-    await register(client, register_data)
-    token = await login(client, register_data)
-    headers = {"Authorization": f"Bearer {token}"}
-
-    response = await client.post("/auth/logout", headers = headers)
-
-    assert response.status_code == 204
-
-    session = await db_connection.fetchrow(
-        "SELECT * FROM user_sessions WHERE token_hash = $1",
-        hash_session_token(token)
-    )
-
-    assert session is not None
-    assert session["revoked_at"] is not None
-
-    response = await client.get("/users/me", headers = headers)
 
     assert response.status_code == 401
 

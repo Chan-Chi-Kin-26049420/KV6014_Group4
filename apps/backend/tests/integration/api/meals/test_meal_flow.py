@@ -1,11 +1,12 @@
 from decimal import Decimal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 
 from app.schemas.households.households import HouseholdResponse
 from tests.integration.fixtures.types import AuthenticatedUser
 from tests.dates import day
+from uuid import uuid4
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
@@ -64,6 +65,113 @@ async def test_create_meal(
     assert record["description"] == "Chicken rice"
     assert record["remarks"] == "Prepare at 7 pm"
     assert record["status"] == "PLANNED"
+
+# Read
+
+async def test_get_meals_by_household_id(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_meal,
+    another_household_meal
+):
+    """
+    Test
+    1. The meal list contains the household's meal
+    2. Meals belonging to another household are excluded
+    """
+
+    response = await client.get(
+        f"/households/{created_household.household_id}/meals",
+        headers = authenticated_user.headers
+    )
+
+    assert response.status_code == 200
+
+    assert response.json() == [{
+        **created_meal,
+        "household_id": str(created_household.household_id),
+        "recipe_id": None,
+        "meal_date": day(1),
+        "meal_type": "DINNER",
+        "description": "Chicken rice",
+        "remarks": None,
+        "status": "PLANNED"
+    }]
+
+# Update
+
+@pytest.fixture
+async def todays_meal(client, authenticated_user: AuthenticatedUser, created_household: HouseholdResponse, created_food_storage):
+
+    base = f"/households/{created_household.household_id}"
+
+    meal = await client.post(
+        f"{base}/meals",
+        headers = authenticated_user.headers,
+        json = {"meal_date": day(), "local_date": day(), "meal_type": "DINNER", "description": "Rice bowl"}
+    )
+    assert meal.status_code == 201, meal.text
+
+    allocation = await client.post(
+        f"{base}/meals/{meal.json()['meal_id']}/allocations",
+        headers = authenticated_user.headers,
+        json = {"storage_id": created_food_storage["storage_id"], "allocated_quantity": "200.00"}
+    )
+    assert allocation.status_code == 201, allocation.text
+
+    return {"meal": meal.json(), "allocation": allocation.json()}
+
+@pytest.mark.parametrize(("used", "stock_after", "allocation_status"), [
+    ("150", Decimal("350.25"), "CONSUMED"),
+    ("250", Decimal("250.25"), "CONSUMED"),
+    ("0", Decimal("500.25"), "RELEASED")
+])
+async def test_complete_meal_records_food_used(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_food_storage,
+    todays_meal,
+    used,
+    stock_after,
+    allocation_status
+):
+    """
+    Test
+    1. Finishing a meal marks it completed
+    2. The amount actually used, more or less than reserved, comes off the stock
+    3. Its reservation is settled: consumed when food was used, released when none was
+    """
+
+    meal_id = todays_meal["meal"]["meal_id"]
+    allocation_id = todays_meal["allocation"]["allocation_id"]
+
+    response = await client.post(
+        f"/households/{created_household.household_id}/meals/{meal_id}/complete",
+        headers = authenticated_user.headers,
+        json = {"local_date": day(), "used": [{"allocation_id": allocation_id, "quantity": used}]}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "COMPLETED"
+
+    storage = await db_connection.fetchrow("SELECT * FROM food_storage WHERE storage_id = $1", UUID(created_food_storage["storage_id"]))
+    allocation = await db_connection.fetchrow("SELECT * FROM food_allocations WHERE allocation_id = $1", UUID(allocation_id))
+
+    assert storage["current_quantity"] == stock_after
+    assert storage["allocated_quantity"] == Decimal("0")
+    assert allocation["status"] == allocation_status
+
+    consumed = await db_connection.fetchval(
+        "SELECT COUNT(*) FROM food_history WHERE storage_id = $1 AND event_type = 'CONSUMED'",
+        UUID(created_food_storage["storage_id"])
+    )
+
+    assert consumed == (0 if used == "0" else 1)
+
+# Edge cases
 
 @pytest.mark.parametrize("recipe_case", ["missing", "another_household"])
 async def test_create_meal_rejects_unavailable_recipe(
@@ -139,39 +247,6 @@ async def test_create_meal_rejects_past_dates(
     assert response.json()["detail"] == detail
     assert await db_connection.fetchval("SELECT COUNT(*) FROM meals") == 0
 
-# Read
-
-async def test_get_meals_by_household_id(
-    client,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_meal,
-    another_household_meal
-):
-    """
-    Test
-    1. The meal list contains the household's meal
-    2. Meals belonging to another household are excluded
-    """
-
-    response = await client.get(
-        f"/households/{created_household.household_id}/meals",
-        headers = authenticated_user.headers
-    )
-
-    assert response.status_code == 200
-
-    assert response.json() == [{
-        **created_meal,
-        "household_id": str(created_household.household_id),
-        "recipe_id": None,
-        "meal_date": day(1),
-        "meal_type": "DINNER",
-        "description": "Chicken rice",
-        "remarks": None,
-        "status": "PLANNED"
-    }]
-
 async def test_get_meal_by_id(
     client,
     authenticated_user: AuthenticatedUser,
@@ -230,78 +305,6 @@ async def test_get_meal_not_found(
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Meal not found"
-
-# Update
-
-@pytest.fixture
-async def todays_meal(client, authenticated_user: AuthenticatedUser, created_household: HouseholdResponse, created_food_storage):
-
-    base = f"/households/{created_household.household_id}"
-
-    meal = await client.post(
-        f"{base}/meals",
-        headers = authenticated_user.headers,
-        json = {"meal_date": day(), "local_date": day(), "meal_type": "DINNER", "description": "Rice bowl"}
-    )
-    assert meal.status_code == 201, meal.text
-
-    allocation = await client.post(
-        f"{base}/meals/{meal.json()['meal_id']}/allocations",
-        headers = authenticated_user.headers,
-        json = {"storage_id": created_food_storage["storage_id"], "allocated_quantity": "200.00"}
-    )
-    assert allocation.status_code == 201, allocation.text
-
-    return {"meal": meal.json(), "allocation": allocation.json()}
-
-@pytest.mark.parametrize(("used", "stock_after", "allocation_status"), [
-    ("150", Decimal("350.25"), "CONSUMED"),
-    ("250", Decimal("250.25"), "CONSUMED"),
-    ("0", Decimal("500.25"), "RELEASED")
-])
-async def test_complete_meal_records_food_used(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_food_storage,
-    todays_meal,
-    used,
-    stock_after,
-    allocation_status
-):
-    """
-    Test
-    1. Finishing a meal marks it completed
-    2. The amount actually used, more or less than reserved, comes off the stock
-    3. Its reservation is settled: consumed when food was used, released when none was
-    """
-
-    meal_id = todays_meal["meal"]["meal_id"]
-    allocation_id = todays_meal["allocation"]["allocation_id"]
-
-    response = await client.post(
-        f"/households/{created_household.household_id}/meals/{meal_id}/complete",
-        headers = authenticated_user.headers,
-        json = {"local_date": day(), "used": [{"allocation_id": allocation_id, "quantity": used}]}
-    )
-
-    assert response.status_code == 200, response.text
-    assert response.json()["status"] == "COMPLETED"
-
-    storage = await db_connection.fetchrow("SELECT * FROM food_storage WHERE storage_id = $1", UUID(created_food_storage["storage_id"]))
-    allocation = await db_connection.fetchrow("SELECT * FROM food_allocations WHERE allocation_id = $1", UUID(allocation_id))
-
-    assert storage["current_quantity"] == stock_after
-    assert storage["allocated_quantity"] == Decimal("0")
-    assert allocation["status"] == allocation_status
-
-    consumed = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM food_history WHERE storage_id = $1 AND event_type = 'CONSUMED'",
-        UUID(created_food_storage["storage_id"])
-    )
-
-    assert consumed == (0 if used == "0" else 1)
 
 async def test_complete_meal_rejects_unfinished_or_closed_meals(
     client,

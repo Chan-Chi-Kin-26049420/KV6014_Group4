@@ -4,6 +4,8 @@ services:
 
   backend:
 
+    restart: unless-stopped
+
     build:
       context: ../../apps/backend
       dockerfile: ../../deploy/docker/Dockerfile.backend
@@ -12,6 +14,7 @@ services:
       - "${BACKEND_BIND_IP:?Set BACKEND_BIND_IP}:${BACKEND_HOST_PORT:?Set BACKEND_HOST_PORT}:8000"
 
     environment:
+
       SESSION_LIFETIME_SECONDS: ${SESSION_LIFETIME_SECONDS:?Set SESSION_LIFETIME_SECONDS}
       FOODPLAN_WEB_ORIGINS: ${FOODPLAN_WEB_ORIGINS:?Set FOODPLAN_WEB_ORIGINS}
       POSTGRES_HOST: database
@@ -26,14 +29,17 @@ services:
       QWEN_DEFAULT_MODEL: ${QWEN_DEFAULT_MODEL:?Set QWEN_DEFAULT_MODEL}
       QWEN_THINKING_MODEL: ${QWEN_THINKING_MODEL:?Set QWEN_THINKING_MODEL}
 
+      # Optional GitHub OAuth
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_REDIRECT_URL: ${GITHUB_REDIRECT_URL:-}
+
     secrets:
       - source: postgres_password
         target: POSTGRES_PASSWORD
       - source: qwen_api_key
         target: QWEN_API_KEY
-
-    volumes:
-      - ../../apps/backend/app:/app/app:ro
+      - source: github_client_secret
+        target: GITHUB_CLIENT_SECRET
 
     command:
       - uvicorn
@@ -42,13 +48,49 @@ services:
       - 0.0.0.0
       - --port
       - "8000"
-      - --reload
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/db', timeout = 3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
     depends_on:
       database:
         condition: service_healthy
 
+  https:
+
+    image: caddy:2.10.2
+
+    profiles:
+      - https
+
+    restart: unless-stopped
+
+    ports:
+      - "${HTTPS_BIND_IP:-0.0.0.0}:${HTTPS_HOST_PORT:-8443}:443"
+
+    environment:
+      FOODPLAN_DOMAIN: ${FOODPLAN_DOMAIN:-localhost}
+      FOODPLAN_TLS: ${FOODPLAN_TLS:-internal}
+
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
   database:
+
+    restart: unless-stopped
 
     image: postgres:18.6
 
@@ -79,6 +121,9 @@ secrets:
     file: ${POSTGRES_PASSWORD_FILE:?Set POSTGRES_PASSWORD_FILE}
   qwen_api_key:
     file: ${QWEN_API_KEY_FILE:?Set QWEN_API_KEY_FILE}
+  github_client_secret:
+    file: ${GITHUB_CLIENT_SECRET_FILE:-./.secrets/github_client_secret.example}
 
 volumes:
   postgres_data:
+  caddy_data:

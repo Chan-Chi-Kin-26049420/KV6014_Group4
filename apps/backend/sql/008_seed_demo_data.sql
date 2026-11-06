@@ -220,4 +220,120 @@ VALUES
     ('b4000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000000', 'b0000000-0000-4000-8000-000000000001', 'ATTENDING'),
     ('b4000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000000', 'b0000000-0000-4000-8000-000000000002', 'ATTENDING');
 
+-- The chicken curry leftover was made from chicken and rice; salmon and beef are in the freezer
+UPDATE food_storage
+SET is_converted = TRUE
+WHERE storage_id = 'a2000000-0000-4000-8000-000000000006';
+
+INSERT INTO food_conversions (
+    household_id,
+    storage_id,
+    source_storage_id,
+    quantity,
+    unit,
+    created_at
+)
+VALUES
+    ('a1000000-0000-4000-8000-000000000000', 'a2000000-0000-4000-8000-000000000006', 'a2000000-0000-4000-8000-000000000003', 250, 'g', CURRENT_TIMESTAMP - INTERVAL '1 day'),
+    ('a1000000-0000-4000-8000-000000000000', 'a2000000-0000-4000-8000-000000000006', 'a2000000-0000-4000-8000-000000000002', 0.2, 'kg', CURRENT_TIMESTAMP - INTERVAL '1 day');
+
+UPDATE food_storage
+SET frozen_at = created_at
+WHERE storage_id IN ('a2000000-0000-4000-8000-000000000010', 'b2000000-0000-4000-8000-000000000003');
+
+-- Yogurt ran out two days ago, so Shopping suggests buying it again
+INSERT INTO food_storage (
+    storage_id,
+    household_id,
+    fooditem_id,
+    current_quantity,
+    unit,
+    is_opened,
+    storage_location,
+    status,
+    created_at,
+    updated_at
+)
+VALUES
+    ('a2000000-0000-4000-8000-000000000011', 'a1000000-0000-4000-8000-000000000000', (SELECT fooditem_id FROM food_items WHERE scope_household_id IS NULL AND name = 'Yogurt'), 0, 'g', TRUE, 'Refrigerator', 'CONSUMED', CURRENT_TIMESTAMP - INTERVAL '9 days', CURRENT_TIMESTAMP - INTERVAL '2 days');
+
+INSERT INTO food_history (
+    household_id,
+    storage_id,
+    event_type,
+    change_type,
+    change_value,
+    user_id,
+    occurred_at
+)
+VALUES
+    ('a1000000-0000-4000-8000-000000000000', 'a2000000-0000-4000-8000-000000000011', 'CREATED', 'CURRENT_QUANTITY', '500', 'a0000000-0000-4000-8000-000000000001', CURRENT_TIMESTAMP - INTERVAL '9 days'),
+    ('a1000000-0000-4000-8000-000000000000', 'a2000000-0000-4000-8000-000000000011', 'CONSUMED', 'CURRENT_QUANTITY', '-500', 'a0000000-0000-4000-8000-000000000003', CURRENT_TIMESTAMP - INTERVAL '2 days'),
+    ('a1000000-0000-4000-8000-000000000000', 'a2000000-0000-4000-8000-000000000011', 'CONSUMED', 'STATUS', 'CONSUMED', 'a0000000-0000-4000-8000-000000000003', CURRENT_TIMESTAMP - INTERVAL '2 days');
+
+-- Ben renamed and reserved food for Friday's dinner; Amelia has not read the messages yet, Chloe has
+INSERT INTO meal_changes (
+    meal_change_id,
+    household_id,
+    meal_id,
+    user_id,
+    change_type,
+    details,
+    created_at
+)
+VALUES
+    ('a6000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-000000000000', 'a4000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000002', 'RENAMED', '{"from": "Fish with rice", "to": "Salmon with rice"}', CURRENT_TIMESTAMP - INTERVAL '3 hours'),
+    ('a6000000-0000-4000-8000-000000000002', 'a1000000-0000-4000-8000-000000000000', 'a4000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000002', 'FOOD_RESERVED', '{"storage_id": "a2000000-0000-4000-8000-000000000010", "name": "Salmon", "unit": "g", "quantity": "300"}', CURRENT_TIMESTAMP - INTERVAL '3 hours');
+
+INSERT INTO notifications (
+    user_id,
+    household_id,
+    notification_type,
+    meal_change_id,
+    read_at,
+    created_at
+)
+SELECT
+    memberships.user_id,
+    changes.household_id,
+    'MEAL_CHANGED',
+    changes.meal_change_id,
+    CASE WHEN memberships.user_id = 'a0000000-0000-4000-8000-000000000003' THEN CURRENT_TIMESTAMP - INTERVAL '1 hour' END,
+    changes.created_at
+FROM meal_changes AS changes
+JOIN household_memberships AS memberships
+    ON memberships.household_id = changes.household_id AND memberships.user_id <> changes.user_id;
+
+-- Emma does not want messages about meal changes
+INSERT INTO notification_preferences (
+    user_id,
+    notification_type,
+    enabled
+)
+VALUES
+    ('b0000000-0000-4000-8000-000000000002', 'MEAL_CHANGED', FALSE);
+
+-- An open plan for the weekend shop: eggs the fried rice is short of, onion for the soup and yogurt that ran out
+INSERT INTO shopping_plans (
+    plan_id,
+    household_id,
+    name,
+    shop_date,
+    created_by
+)
+VALUES
+    ('a7000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-000000000000', 'Saturday big shop', CURRENT_DATE + ((6 - extract(isodow FROM CURRENT_DATE)::int + 7) % 7), 'a0000000-0000-4000-8000-000000000001');
+
+INSERT INTO shopping_items (
+    household_id,
+    plan_id,
+    fooditem_id,
+    planned_quantity,
+    unit
+)
+VALUES
+    ('a1000000-0000-4000-8000-000000000000', 'a7000000-0000-4000-8000-000000000001', (SELECT fooditem_id FROM food_items WHERE scope_household_id IS NULL AND name = 'Egg'), 6, 'piece'),
+    ('a1000000-0000-4000-8000-000000000000', 'a7000000-0000-4000-8000-000000000001', (SELECT fooditem_id FROM food_items WHERE scope_household_id IS NULL AND name = 'Onion'), 1, 'piece'),
+    ('a1000000-0000-4000-8000-000000000000', 'a7000000-0000-4000-8000-000000000001', (SELECT fooditem_id FROM food_items WHERE scope_household_id IS NULL AND name = 'Yogurt'), 500, 'g');
+
 COMMIT;

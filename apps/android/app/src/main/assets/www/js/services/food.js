@@ -28,6 +28,12 @@ export async function createStorage(data) {
 
 }
 
+export async function convertFood(data) {
+
+  return apiRequest(householdPath("/food/conversions"), { method: "POST", body: data });
+
+}
+
 // Read
 
 export async function getFoodItems() {
@@ -36,7 +42,6 @@ export async function getFoodItems() {
 
 }
 
-// Available stock, plus unplanned stock when asked; records include the food item name and category
 export async function getFoodStock({ unplanned = false } = {}) {
 
   const [available, unplannedStock] = await Promise.all([
@@ -48,14 +53,12 @@ export async function getFoodStock({ unplanned = false } = {}) {
 
 }
 
-// What to buy: planned meals' missing ingredients and stock below its reservations
 export async function getFoodNeeds() {
 
   return apiRequest(`${householdPath("/food/needs")}?local_date=${todayISO()}`);
 
 }
 
-// Closed records are included, so their history stays reachable
 export async function getStorage(storageId) {
 
   return apiRequest(householdPath(`/food/storage/${storageId}`));
@@ -65,6 +68,24 @@ export async function getStorage(storageId) {
 export async function getStorageAvailability(storageId) {
 
   return apiRequest(householdPath(`/food/storage/${storageId}/availability`));
+
+}
+
+export async function getStorageConversions(storageId) {
+
+  return apiRequest(householdPath(`/food/storage/${storageId}/conversions`));
+
+}
+
+export async function getStorageReservations(storageId) {
+
+  return apiRequest(householdPath(`/food/storage/${storageId}/reservations`));
+
+}
+
+export async function getUsedUpFood() {
+
+  return apiRequest(householdPath("/food/used-up"));
 
 }
 
@@ -81,10 +102,8 @@ export function findItemByName(items, name) {
 
 }
 
-// Food that has been at home this many days counts as waiting a while
 const LONG_STORED_DAYS = 7;
 
-// Use first: leftovers, then opened food, then food that has been at home a while (oldest first)
 export function useFirstStorage(stock) {
 
   const longStored = Date.now() - LONG_STORED_DAYS * 24 * 60 * 60 * 1000;
@@ -97,6 +116,17 @@ export function useFirstStorage(stock) {
 }
 
 
+export function isShort(storage) {
+
+  return Number(storage.allocated_quantity) > Number(storage.current_quantity);
+
+}
+
+export function freeQuantity(storage) {
+
+  return Math.max(Number(storage.current_quantity) - Number(storage.allocated_quantity), 0);
+
+}
 
 // Update
 
@@ -106,7 +136,6 @@ export async function updateStorage(storageId, changes) {
 
 }
 
-// The event type, as recorded in the food history, picks the endpoint
 const REDUCTION_PATHS = { CONSUMED: "consume", DISCARDED: "discard" };
 
 export async function reduceStorage(storageId, quantity, eventType) {
@@ -118,5 +147,13 @@ export async function reduceStorage(storageId, quantity, eventType) {
   }
 
   return apiRequest(householdPath(`/food/storage/${storageId}/${action}`), { method: "POST", body: { quantity } });
+
+}
+
+// Delete
+
+export async function undoConversion(storageId) {
+
+  return apiRequest(householdPath(`/food/conversions/${storageId}`), { method: "DELETE" });
 
 }

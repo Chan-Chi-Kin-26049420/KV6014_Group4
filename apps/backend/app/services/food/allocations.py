@@ -158,3 +158,39 @@ async def get_active_food_allocations_by_meal_id(
         household_id = household.household_id,
         meal_id = meal_id
     )
+
+# The planned meals that keep some of this food
+async def get_food_reservations_by_storage_id(
+    household: HouseholdAccess,
+    *,
+    storage_id: UUID
+) -> list[dict]:
+
+    storage = await food_storage.get_food_storage_by_storage_id(
+        household.connection,
+        household_id = household.household_id,
+        storage_id = storage_id
+    )
+
+    if storage is None:
+        raise HTTPException(
+            status_code = 404,
+            detail = "Food storage not found"
+        )
+
+    records = await food_allocations.get_active_food_allocations_by_storage_ids(
+        household.connection,
+        household_id = household.household_id,
+        storage_ids = [storage_id]
+    )
+
+    return [
+        {
+            "meal_id": record["meal_id"],
+            "date": record["meal_date"],
+            "type": record["meal_type"],
+            "description": record["description"],
+            "allocated_quantity": record["allocated_quantity"]
+        }
+        for record in records
+    ]

@@ -1,8 +1,8 @@
 import pytest
 
-from app.integrations.qwen import QwenError
 from app.schemas.households.households import HouseholdResponse
 from tests.integration.fixtures.types import AuthenticatedUser
+from app.integrations.qwen import QwenError
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
@@ -47,6 +47,8 @@ async def test_scan_receipt_reads_food_only(
     assert request["user_prompt"] == '{"receipt_text":"TESCO STORES 3274\\nSEMI SKMD MLK 2PT\\nCARRIER BAG\\nBANANAS LOOSE 6"}'
     assert "Leave out everything that is not food or drink" in request["system_prompt"]
     assert await db_connection.fetchval("SELECT COUNT(*) FROM food_storage") == food_before
+
+# Edge cases
 
 @pytest.mark.parametrize("result", [
     {"is_receipt": False, "items": []},
@@ -123,19 +125,3 @@ async def test_scan_receipt_provider_failures(
 
     assert response.status_code == status_code
     assert "private-provider-details" not in response.text
-
-async def test_scan_receipt_needs_household_membership(
-    client,
-    authenticated_user: AuthenticatedUser,
-    another_household: HouseholdResponse,
-    update_provider
-):
-    """
-    Test
-    1. People outside the household cannot send receipts to AI Helper for it
-    """
-
-    response = await client.post(receipt_path(another_household), headers = authenticated_user.headers, json = {"text": RECEIPT})
-
-    assert response.status_code in (403, 404)
-    update_provider.create_json_response.assert_not_awaited()

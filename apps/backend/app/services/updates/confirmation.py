@@ -19,7 +19,7 @@ from app.services.food import (
     storage as food_storage,
 )
 from app.services.households.access import HouseholdAccess
-from app.services.meals import attendance, meals
+from app.services.meals import attendance, changes as meal_changes, meals
 from app.services.updates.validation import validate_update_actions
 
 # Read
@@ -127,6 +127,28 @@ async def apply_update_change(household: HouseholdAccess, change: UpdateConfirma
             household,
             meal_id = change.meal_id,
             local_date = date.today() + timedelta(days = 1)
+        )
+
+    elif change.action == "update_meal":
+
+        # Review checked the dates against the member's day; allow for any time zone here
+        await meal_changes.update_meal(
+            household,
+            meal_id = change.meal_id,
+            local_date = meals.earliest_local_date(),
+            fields = change.get_fields()
+        )
+
+    elif change.action == "cancel_meal":
+
+        await meal_changes.cancel_meal(household, meal_id = change.meal_id)
+
+    elif change.action == "reserve_food":
+
+        await meal_changes.update_food_allocations(
+            household,
+            meal_id = change.meal_id,
+            amounts = {change.storage_id: change.quantity}
         )
 
     elif change.action == "set_attendance":

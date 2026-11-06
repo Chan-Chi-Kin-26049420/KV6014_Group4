@@ -1,15 +1,70 @@
-from decimal import Decimal
 from uuid import UUID
 
 import pytest
 
 from app.schemas.households.households import HouseholdResponse
 from tests.integration.fixtures.types import AuthenticatedUser
+from decimal import Decimal
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
 
-# Create
+# Update
+
+async def test_update_food_storage_records_each_changed_field(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_food_storage
+):
+    """
+    Test
+    1. Updating multiple fields records each actual change
+    2. An unchanged field in the same request adds no history
+    """
+
+    household_id = created_household.household_id
+    storage_id = UUID(created_food_storage["storage_id"])
+
+    response = await client.patch(
+        f"/households/{household_id}/food/storage/{storage_id}",
+        headers = authenticated_user.headers,
+        json = {
+            "current_quantity": "300.25",
+            "food_state": "COOKED",
+            "is_leftover": True,
+            "storage_location": "Fridge"
+        }
+    )
+
+    assert response.status_code == 200
+
+    records = await db_connection.fetch(
+        """
+        SELECT *
+        FROM food_history
+        WHERE household_id = $1 AND storage_id = $2
+            AND event_type = 'UPDATED'
+        """,
+        household_id,
+        storage_id
+    )
+
+    assert len(records) == 3
+
+    changes = {
+        record["change_type"]: record["change_value"]
+        for record in records
+    }
+
+    assert changes == {
+        "CURRENT_QUANTITY": "-200.00",
+        "FOOD_STATE": "COOKED",
+        "IS_LEFTOVER": "true"
+    }
+
+# Edge cases
 
 async def test_create_food_storage_records_history(
     db_connection,
@@ -49,8 +104,6 @@ async def test_create_food_storage_records_history(
     assert record["user_id"] == authenticated_user.user_id
     assert record["shopping_item_id"] is None
     assert record["occurred_at"] is not None
-
-# Read
 
 async def test_get_food_history(
     client,
@@ -223,61 +276,6 @@ async def test_get_food_history_excludes_other_storage(
     assert body[0]["event_type"] == "CREATED"
     assert body[0]["change_type"] == "CURRENT_QUANTITY"
     assert Decimal(body[0]["change_value"]) == Decimal("500.25")
-
-# Update
-
-async def test_update_food_storage_records_each_changed_field(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_food_storage
-):
-    """
-    Test
-    1. Updating multiple fields records each actual change
-    2. An unchanged field in the same request adds no history
-    """
-
-    household_id = created_household.household_id
-    storage_id = UUID(created_food_storage["storage_id"])
-
-    response = await client.patch(
-        f"/households/{household_id}/food/storage/{storage_id}",
-        headers = authenticated_user.headers,
-        json = {
-            "current_quantity": "300.25",
-            "food_state": "COOKED",
-            "is_leftover": True,
-            "storage_location": "Fridge"
-        }
-    )
-
-    assert response.status_code == 200
-
-    records = await db_connection.fetch(
-        """
-        SELECT *
-        FROM food_history
-        WHERE household_id = $1 AND storage_id = $2
-            AND event_type = 'UPDATED'
-        """,
-        household_id,
-        storage_id
-    )
-
-    assert len(records) == 3
-
-    changes = {
-        record["change_type"]: record["change_value"]
-        for record in records
-    }
-
-    assert changes == {
-        "CURRENT_QUANTITY": "-200.00",
-        "FOOD_STATE": "COOKED",
-        "IS_LEFTOVER": "true"
-    }
 
 async def test_update_food_storage_unchanged_values_add_no_history(
     client,

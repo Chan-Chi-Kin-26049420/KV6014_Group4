@@ -34,6 +34,7 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private SpeechBridge speechBridge;
     private TextBridge textBridge;
+    private SignInBridge signInBridge;
 
     private ValueCallback<Uri[]> photoCallback;
     private File cameraPhoto;
@@ -107,6 +108,11 @@ public class MainActivity extends AppCompatActivity {
         textBridge = new TextBridge(webView);
         webView.addJavascriptInterface(textBridge, TextBridge.NAME);
 
+        // GitHub sign-in opens the browser and comes back through foodplan://login
+        signInBridge = new SignInBridge(this, webView);
+        webView.addJavascriptInterface(signInBridge, SignInBridge.NAME);
+        signInBridge.receive(getIntent().getData());
+
         webView.setWebChromeClient(new WebChromeClient() {
 
             @Override
@@ -144,6 +150,16 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+
+    }
+
+    // The browser sends GitHub sign-in back here while the app is already open
+    @Override
+    protected void onNewIntent(Intent intent) {
+
+        super.onNewIntent(intent);
+        setIntent(intent);
+        signInBridge.receive(intent.getData());
 
     }
 

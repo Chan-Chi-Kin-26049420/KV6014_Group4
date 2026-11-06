@@ -16,7 +16,6 @@ export function householdSwitcher() {
 
 }
 
-// Titles are HTML, so callers escape any user text
 export function header(title, right = "") {
 
   return `<header class="page-header"><div class="page-heading"><h1>${title}</h1></div><div class="header-actions">${right}</div></header>`;
@@ -48,7 +47,6 @@ export function tabbar(active) {
 
 }
 
-// Forms and detail flows use the full screen without the tab bar
 export function hideTabbar() {
 
   tabbarElement.hidden = true;
@@ -103,6 +101,12 @@ export function statusTags(storage) {
     if (storage.food_state === "COOKED") {
       tags.push(["ok", "Cooked"]);
     }
+    if (storage.is_converted) {
+      tags.push(["blue", "Converted"]);
+    }
+    if (storage.frozen_at) {
+      tags.push(["frozen", "Frozen"]);
+    }
     if (!tags.length) {
       tags.push(["ok", "Unopened"]);
     }
@@ -121,7 +125,7 @@ function foodRow(storage) {
       ${foodImage(storage.name)}
       <span class="food-row-body">
         <span class="row between gap8"><span class="food-name">${name}</span>${statusTags(storage)}</span>
-        <span class="food-meta">${qtyLabel(storage.current_quantity, storage.unit)}</span>
+        <span class="food-meta">${amountLabel(storage)}</span>
         <span class="tiny">${escapeHtml(storage.storage_location || "No location")}</span>
       </span>
       <span class="chev" aria-hidden="true">${ICONS.chevron}</span>
@@ -129,8 +133,23 @@ function foodRow(storage) {
 
 }
 
-// The note on the fridge: the one place on screen with its own character
-// Lines are { label, value, tone, go, id }; a line with go opens that screen
+function amountLabel(storage) {
+
+  const total = Number(storage.current_quantity);
+  const reserved = Number(storage.allocated_quantity);
+
+  if (!reserved) {
+    return qtyLabel(total, storage.unit);
+  }
+
+  if (reserved >= total) {
+    return `${qtyLabel(total, storage.unit)}, all reserved for meals`;
+  }
+
+  return `${qtyLabel(total - reserved, storage.unit)} free of ${qtyLabel(total, storage.unit)}`;
+
+}
+
 export function fridgeNote(title, lines, tone = "") {
 
   return `
@@ -141,7 +160,7 @@ export function fridgeNote(title, lines, tone = "") {
 
 }
 
-function noteLine({ label, value, tone = "", go = "", id = "" }) {
+function noteLine({ label, value, tone = "", go = "", id = "", view = "" }) {
 
   const content = `<span class="note-label">${escapeHtml(label)}</span><span class="note-value">${escapeHtml(value)}</span>`;
 
@@ -149,12 +168,10 @@ function noteLine({ label, value, tone = "", go = "", id = "" }) {
     return `<li class="${tone}"><span class="note-line">${content}</span></li>`;
   }
 
-  return `<li class="${tone}"><button class="note-line" data-go="${go}" ${id ? `data-id="${escapeHtml(id)}"` : ""}>${content}</button></li>`;
+  return `<li class="${tone}"><button class="note-line" data-go="${go}" ${id ? `data-id="${escapeHtml(id)}"` : ""} ${view ? `data-view="${escapeHtml(view)}"` : ""}>${content}</button></li>`;
 
 }
 
-// The one dark green banner on a screen: a short title and a few counts
-// Stats are [number, label] pairs
 export function summaryBanner(title, stats) {
 
   return `
@@ -201,7 +218,6 @@ export function mutedCard(text) {
 
 }
 
-// Grey rows in the shape of a list stand in for the content until it loads
 export function loadingPlaceholder(label) {
 
   const row = `

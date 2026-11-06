@@ -45,3 +45,5 @@ docs/security
 /deploy/docker/.env
 /deploy/docker/.secrets/postgres_password
 /deploy/docker/.secrets/qwen_api_key
+/deploy/docker/.secrets/github_client_secret
+/caddy-root.crt

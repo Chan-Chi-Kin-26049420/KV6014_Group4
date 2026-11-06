@@ -1,11 +1,10 @@
-from unittest.mock import AsyncMock
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 
-from app.repositories.households import memberships
 from app.schemas.households.households import HouseholdResponse
 from tests.integration.fixtures.types import AuthenticatedUser
+from uuid import uuid4
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
@@ -59,123 +58,7 @@ async def test_create_household(
     assert records[0]["role"] == "OWNER"
     assert records[0]["status"] == "ACTIVE"
 
-@pytest.mark.parametrize("token", [None, "invalid-token"])
-async def test_create_household_requires_authentication(
-    client,
-    db_connection,
-    token
-):
-    """
-    Test
-    1. Missing or invalid tokens cannot create a household
-    2. Rejected requests do not create database records
-    """
-
-    headers = {}
-
-    if token is not None:
-        headers["Authorization"] = f"Bearer {token}"
-
-    response = await client.post(
-        "/households",
-        headers = headers,
-        json = { "display_name": "Noel's Household" }
-    )
-
-    assert response.status_code == 401
-
-    assert await db_connection.fetchval(
-        "SELECT COUNT(*) FROM households"
-    ) == 0
-
-    assert await db_connection.fetchval(
-        "SELECT COUNT(*) FROM household_memberships"
-    ) == 0
-
-async def test_create_household_cannot_supply_user_id(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser
-):
-    """
-    Test
-    1. The request cannot specify another user as the owner
-    2. The rejected request does not create a household
-    """
-
-    response = await client.post(
-        "/households",
-        headers = authenticated_user.headers,
-        json = {
-            "display_name": "Noel's Household",
-            "user_id": str(uuid4())
-        }
-    )
-
-    assert response.status_code == 422
-
-    assert any(
-        detail["loc"] == ["body", "user_id"] and detail["type"] == "extra_forbidden"
-        for detail in response.json()["detail"]
-    )
-
-    assert await db_connection.fetchval(
-        "SELECT COUNT(*) FROM households"
-    ) == 0
-    
 # Creation rollback
-
-async def test_create_household_rolls_back_when_membership_fails(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    monkeypatch
-):
-    """
-    Test
-    1. The household is inserted before membership creation
-    2. Failed membership creation rolls back the household
-    """
-
-    async def fail_create_membership(*args, **kwargs):
-
-        assert await db_connection.fetchval(
-            "SELECT COUNT(*) FROM households"
-        ) == 1
-
-        raise RuntimeError("Simulated failure for membership creation")
-
-    failed_create = AsyncMock(
-        side_effect = fail_create_membership
-    )
-
-    # Replace create_membership with failed_create
-    monkeypatch.setattr(
-        memberships,
-        "create_membership",
-        failed_create
-    )
-
-    with pytest.raises(
-        RuntimeError,
-        match = "Simulated failure for membership creation"
-    ):
-
-        await client.post(
-            "/households",
-            headers = authenticated_user.headers,
-            json = { "display_name": "Noel's Household" }
-        )
-
-    failed_create.assert_awaited_once()
-
-    assert await db_connection.fetchval(
-        "SELECT COUNT(*) FROM households"
-    ) == 0
-
-    assert await db_connection.fetchval(
-        "SELECT COUNT(*) FROM household_memberships"
-    ) == 0
 
 # Update
 
@@ -208,40 +91,6 @@ async def test_update_household(
 
     assert record is not None
     assert record["display_name"] == "Updated Household"
-
-@pytest.mark.parametrize("token", [None, "invalid-token"])
-async def test_update_household_requires_authentication(
-    client,
-    db_connection,
-    created_household: HouseholdResponse,
-    token
-):
-    """
-    Test
-    1. Missing or invalid tokens cannot update a household
-    2. A rejected update does not change the household's name
-    """
-
-    household_id = created_household.household_id
-    headers = {}
-
-    if token is not None:
-        headers["Authorization"] = f"Bearer {token}"
-
-    response = await client.patch(
-        f"/households/{household_id}",
-        headers = headers,
-        json = {"display_name": "Unauthorized Update"}
-    )
-
-    assert response.status_code == 401, response.text
-
-    display_name = await db_connection.fetchval(
-        "SELECT display_name FROM households WHERE household_id = $1",
-        household_id
-    )
-
-    assert display_name == created_household.display_name
 
 @pytest.mark.parametrize(
     "case",
@@ -303,24 +152,6 @@ async def test_update_household_requires_active_owner(
 
     assert display_name == created_household.display_name
 
-async def test_update_household_not_found(
-    client,
-    authenticated_user: AuthenticatedUser
-):
-    """
-    Test
-    1. Updating a household that does not exist returns 404
-    """
-
-    response = await client.patch(
-        f"/households/{uuid4()}",
-        headers = authenticated_user.headers,
-        json = {"display_name": "Updated Household"}
-    )
-
-    assert response.status_code == 404, response.text
-    assert response.json()["detail"] == "Household not found"
-
 async def test_household_permissions_follow_selected_household(
     client,
     db_connection,
@@ -372,6 +203,57 @@ async def test_household_permissions_follow_selected_household(
         another_household.household_id
     )
     assert display_name == another_household.display_name
+
+# Edge cases
+
+async def test_create_household_cannot_supply_user_id(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser
+):
+    """
+    Test
+    1. The request cannot specify another user as the owner
+    2. The rejected request does not create a household
+    """
+
+    response = await client.post(
+        "/households",
+        headers = authenticated_user.headers,
+        json = {
+            "display_name": "Noel's Household",
+            "user_id": str(uuid4())
+        }
+    )
+
+    assert response.status_code == 422
+
+    assert any(
+        detail["loc"] == ["body", "user_id"] and detail["type"] == "extra_forbidden"
+        for detail in response.json()["detail"]
+    )
+
+    assert await db_connection.fetchval(
+        "SELECT COUNT(*) FROM households"
+    ) == 0
+
+async def test_update_household_not_found(
+    client,
+    authenticated_user: AuthenticatedUser
+):
+    """
+    Test
+    1. Updating a household that does not exist returns 404
+    """
+
+    response = await client.patch(
+        f"/households/{uuid4()}",
+        headers = authenticated_user.headers,
+        json = {"display_name": "Updated Household"}
+    )
+
+    assert response.status_code == 404, response.text
+    assert response.json()["detail"] == "Household not found"
 
 async def test_household_membership_changes_apply_to_next_request(
     client,

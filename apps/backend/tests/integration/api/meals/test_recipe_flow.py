@@ -1,9 +1,10 @@
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 
 from app.schemas.households.households import HouseholdResponse
 from tests.integration.fixtures.types import AuthenticatedUser
+from uuid import uuid4
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
@@ -47,7 +48,7 @@ async def test_create_recipe(
     assert record["servings"] == 2
     assert record["source_type"] == "USER"
 
-# Read
+# Edge cases
 
 async def test_get_recipes_by_household_id(
     client,

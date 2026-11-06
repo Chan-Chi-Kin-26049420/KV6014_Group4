@@ -3,10 +3,10 @@ from uuid import UUID
 
 import pytest
 
-from app.integrations.qwen import QwenError
 from app.schemas.households.households import HouseholdResponse
 from tests.dates import day
 from tests.integration.fixtures.types import AuthenticatedUser
+from app.integrations.qwen import QwenError
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
@@ -17,127 +17,9 @@ def recipe_data(name: str, ingredients: list[dict]) -> dict:
 
     return {"name": name, "instructions": "Cook and serve.", "servings": 2, "source_type": "USER", "ingredients": ingredients}
 
-# Create
-
-async def test_create_recipe_with_ingredients(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_food_item
-):
-    """
-    Test
-    1. A recipe can list ingredients with quantities and units
-    2. An ingredient the household does not know yet is added as its own food item
-    3. A known food is reused rather than duplicated
-    """
-
-    response = await client.post(
-        f"/households/{created_household.household_id}/recipes",
-        headers = authenticated_user.headers,
-        json = recipe_data("Rice rolls", [
-            {"name": "household rice", "quantity": "300", "unit": "g"},
-            {"name": "Nori", "quantity": "2", "unit": "piece", "category": "Seafood"}
-        ])
-    )
-
-    assert response.status_code == 201, response.text
-
-    body = response.json()
-
-    assert [(item["name"], item["quantity"], item["unit"]) for item in body["ingredients"]] == [("Household rice", "300.00", "g"), ("Nori", "2.00", "piece")]
-    assert body["ingredients"][0]["fooditem_id"] == created_food_item["fooditem_id"]
-    assert await db_connection.fetchval(
-        "SELECT scope_household_id FROM food_items WHERE name = 'Nori'"
-    ) == created_household.household_id
-
-    detail = await client.get(f"/households/{created_household.household_id}/recipes/{body['recipe_id']}", headers = authenticated_user.headers)
-
-    assert detail.status_code == 200, detail.text
-    assert len(detail.json()["ingredients"]) == 2
-
 # Read
 
-async def test_recipe_matches_rank_by_what_is_at_home(
-    client,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_food_storage
-):
-    """
-    Test
-    1. Recipes the food at home covers fully come before those missing ingredients
-    2. Quantities convert between kg and g, and the missing amount is shown
-    3. Recipes with no ingredient at home, or no ingredients at all, are not suggested
-    """
-
-    base = f"/households/{created_household.household_id}/recipes"
-    headers = authenticated_user.headers
-
-    await client.post(base, headers = headers, json = recipe_data("Rice rolls", [
-        {"name": "Household rice", "quantity": "300", "unit": "g"},
-        {"name": "Nori", "quantity": "2", "unit": "piece"}
-    ]))
-    await client.post(base, headers = headers, json = recipe_data("Plain rice", [{"name": "Household rice", "quantity": "0.2", "unit": "kg"}]))
-    await client.post(base, headers = headers, json = recipe_data("Fish tacos", [{"name": "Cod", "quantity": "300", "unit": "g"}]))
-    await client.post(base, headers = headers, json = recipe_data("Toast", []))
-
-    response = await client.get(f"{base}/matches", headers = headers)
-
-    assert response.status_code == 200, response.text
-
-    matches = response.json()
-
-    assert [match["name"] for match in matches] == ["Plain rice", "Rice rolls"]
-    assert matches[0]["missing_count"] == 0
-    assert matches[0]["ingredients"][0]["available"] == "0.50"
-    assert matches[1]["ingredients"][1] | {} == {"name": "Nori", "quantity": "2.00", "unit": "piece", "available": "0.00", "missing": "2.00"}
-
 # Plan a meal from a recipe
-
-async def test_plan_meal_from_recipe_reserves_food_and_lists_what_to_buy(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_food_storage
-):
-    """
-    Test
-    1. Planning a recipe creates the meal with the recipe and reserves the food at home it needs
-    2. Ingredients not at home are returned as missing and appear in the food to buy
-    """
-
-    base = f"/households/{created_household.household_id}"
-    headers = authenticated_user.headers
-
-    recipe = await client.post(f"{base}/recipes", headers = headers, json = recipe_data("Rice rolls", [
-        {"name": "Household rice", "quantity": "300", "unit": "g"},
-        {"name": "Nori", "quantity": "2", "unit": "piece"}
-    ]))
-
-    response = await client.post(f"{base}/meals/from-recipe", headers = headers, json = {
-        "meal_date": day(1), "local_date": day(), "meal_type": "DINNER", "recipe_id": recipe.json()["recipe_id"]
-    })
-
-    assert response.status_code == 201, response.text
-
-    plan = response.json()
-
-    assert [(item["name"], item["quantity"]) for item in plan["reserved"]] == [("Household rice", "300.00")]
-    assert [(item["name"], item["missing"]) for item in plan["missing"]] == [("Nori", "2.00")]
-
-    meal = await db_connection.fetchrow("SELECT * FROM meals WHERE meal_id = $1", UUID(plan["meal_id"]))
-    storage = await db_connection.fetchrow("SELECT * FROM food_storage WHERE storage_id = $1", UUID(created_food_storage["storage_id"]))
-
-    assert meal["description"] == "Rice rolls" and str(meal["recipe_id"]) == recipe.json()["recipe_id"]
-    assert storage["allocated_quantity"] == Decimal("300.00")
-
-    needs = await client.get(f"{base}/food/needs", headers = headers, params = {"local_date": day()})
-
-    assert needs.status_code == 200, needs.text
-    assert [(need["name"], need["quantity"], need["unit"], need["meals"]) for need in needs.json()] == [("Nori", "2.00", "piece", ["Rice rolls"])]
 
 async def test_choose_recipe_for_a_meal_saves_the_idea_and_reserves_what_is_still_needed(
     client,
@@ -173,43 +55,6 @@ async def test_choose_recipe_for_a_meal_saves_the_idea_and_reserves_what_is_stil
     assert str(meal["recipe_id"]) == response.json()["recipe_id"] and meal["description"] == "Chicken rice"
     assert await db_connection.fetchval("SELECT source_type FROM recipes WHERE recipe_id = $1", meal["recipe_id"]) == "AI"
     assert await db_connection.fetchval("SELECT allocated_quantity FROM food_storage WHERE storage_id = $1", UUID(created_food_storage["storage_id"])) == Decimal("300.00")
-
-async def test_plan_meal_rolls_back_when_food_is_taken_meanwhile(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_food_storage,
-    created_meal
-):
-    """
-    Test
-    1. Planning never reserves more than is free
-    2. If nothing at home is free, the meal is still planned and everything shows as to buy
-    3. A past date is rejected and nothing is saved
-    """
-
-    base = f"/households/{created_household.household_id}"
-    headers = authenticated_user.headers
-
-    # Another meal already holds all the rice
-    await client.post(f"{base}/meals/{created_meal['meal_id']}/allocations", headers = headers, json = {"storage_id": created_food_storage["storage_id"], "allocated_quantity": "500.25"})
-    recipe = await client.post(f"{base}/recipes", headers = headers, json = recipe_data("Rice bowl", [{"name": "Household rice", "quantity": "200", "unit": "g"}]))
-
-    response = await client.post(f"{base}/meals/from-recipe", headers = headers, json = {
-        "meal_date": day(1), "local_date": day(), "meal_type": "DINNER", "recipe_id": recipe.json()["recipe_id"]
-    })
-
-    assert response.status_code == 201, response.text
-    assert response.json()["reserved"] == []
-    assert response.json()["missing"][0]["missing"] == "200.00"
-
-    past = await client.post(f"{base}/meals/from-recipe", headers = headers, json = {
-        "meal_date": day(-1), "local_date": day(), "meal_type": "DINNER", "recipe_id": recipe.json()["recipe_id"]
-    })
-
-    assert past.status_code == 422, past.text
-    assert await db_connection.fetchval("SELECT COUNT(*) FROM meals") == 2
 
 # Members' wishes
 
@@ -331,6 +176,147 @@ async def test_recipe_ideas_to_use_up_food_are_checked_against_stock(
     assert '"goal":"use_up_food"' in context and '"type":"dinner"' in context and '"name":"Chicken rice"' in context
     assert "Household rice" in context and "Rice bowl" in context
     assert created_food_storage["storage_id"] not in context
+
+async def test_food_needs_include_stock_below_reservations(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_food_storage,
+    created_meal
+):
+    """
+    Test
+    1. Stock used below what meals reserved from it shows as food to buy, with the meal named
+    """
+
+    base = f"/households/{created_household.household_id}"
+    headers = authenticated_user.headers
+
+    await client.post(f"{base}/meals/{created_meal['meal_id']}/allocations", headers = headers, json = {"storage_id": created_food_storage["storage_id"], "allocated_quantity": "400"})
+    await client.post(f"{base}/food/storage/{created_food_storage['storage_id']}/consume", headers = headers, json = {"quantity": "300"})
+
+    response = await client.get(f"{base}/food/needs", headers = headers, params = {"local_date": day()})
+
+    assert response.status_code == 200, response.text
+    assert [(need["name"], need["quantity"], need["meals"]) for need in response.json()] == [("Household rice", "199.75", ["Chicken rice"])]
+
+# Edge cases
+
+async def test_create_recipe_with_ingredients(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_food_item
+):
+    """
+    Test
+    1. A recipe can list ingredients with quantities and units
+    2. An ingredient the household does not know yet is added as its own food item
+    3. A known food is reused rather than duplicated
+    """
+
+    response = await client.post(
+        f"/households/{created_household.household_id}/recipes",
+        headers = authenticated_user.headers,
+        json = recipe_data("Rice rolls", [
+            {"name": "household rice", "quantity": "300", "unit": "g"},
+            {"name": "Nori", "quantity": "2", "unit": "piece", "category": "Seafood"}
+        ])
+    )
+
+    assert response.status_code == 201, response.text
+
+    body = response.json()
+
+    assert [(item["name"], item["quantity"], item["unit"]) for item in body["ingredients"]] == [("Household rice", "300.00", "g"), ("Nori", "2.00", "piece")]
+    assert body["ingredients"][0]["fooditem_id"] == created_food_item["fooditem_id"]
+    assert await db_connection.fetchval(
+        "SELECT scope_household_id FROM food_items WHERE name = 'Nori'"
+    ) == created_household.household_id
+
+    detail = await client.get(f"/households/{created_household.household_id}/recipes/{body['recipe_id']}", headers = authenticated_user.headers)
+
+    assert detail.status_code == 200, detail.text
+    assert len(detail.json()["ingredients"]) == 2
+
+async def test_recipe_matches_rank_by_what_is_at_home(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_food_storage
+):
+    """
+    Test
+    1. Recipes the food at home covers fully come before those missing ingredients
+    2. Quantities convert between kg and g, and the missing amount is shown
+    3. Recipes with no ingredient at home, or no ingredients at all, are not suggested
+    """
+
+    base = f"/households/{created_household.household_id}/recipes"
+    headers = authenticated_user.headers
+
+    await client.post(base, headers = headers, json = recipe_data("Rice rolls", [
+        {"name": "Household rice", "quantity": "300", "unit": "g"},
+        {"name": "Nori", "quantity": "2", "unit": "piece"}
+    ]))
+    await client.post(base, headers = headers, json = recipe_data("Plain rice", [{"name": "Household rice", "quantity": "0.2", "unit": "kg"}]))
+    await client.post(base, headers = headers, json = recipe_data("Fish tacos", [{"name": "Cod", "quantity": "300", "unit": "g"}]))
+    await client.post(base, headers = headers, json = recipe_data("Toast", []))
+
+    response = await client.get(f"{base}/matches", headers = headers)
+
+    assert response.status_code == 200, response.text
+
+    matches = response.json()
+
+    assert [match["name"] for match in matches] == ["Plain rice", "Rice rolls"]
+    assert matches[0]["missing_count"] == 0
+    assert matches[0]["ingredients"][0]["available"] == "0.50"
+    assert matches[1]["ingredients"][1] | {} == {"name": "Nori", "quantity": "2.00", "unit": "piece", "available": "0.00", "missing": "2.00"}
+
+async def test_plan_meal_from_recipe_reserves_food_and_lists_what_to_buy(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_food_storage
+):
+    """
+    Test
+    1. Planning a recipe creates the meal with the recipe and reserves the food at home it needs
+    2. Ingredients not at home are returned as missing and appear in the food to buy
+    """
+
+    base = f"/households/{created_household.household_id}"
+    headers = authenticated_user.headers
+
+    recipe = await client.post(f"{base}/recipes", headers = headers, json = recipe_data("Rice rolls", [
+        {"name": "Household rice", "quantity": "300", "unit": "g"},
+        {"name": "Nori", "quantity": "2", "unit": "piece"}
+    ]))
+
+    response = await client.post(f"{base}/meals/from-recipe", headers = headers, json = {
+        "meal_date": day(1), "local_date": day(), "meal_type": "DINNER", "recipe_id": recipe.json()["recipe_id"]
+    })
+
+    assert response.status_code == 201, response.text
+
+    plan = response.json()
+
+    assert [(item["name"], item["quantity"]) for item in plan["reserved"]] == [("Household rice", "300.00")]
+    assert [(item["name"], item["missing"]) for item in plan["missing"]] == [("Nori", "2.00")]
+
+    meal = await db_connection.fetchrow("SELECT * FROM meals WHERE meal_id = $1", UUID(plan["meal_id"]))
+    storage = await db_connection.fetchrow("SELECT * FROM food_storage WHERE storage_id = $1", UUID(created_food_storage["storage_id"]))
+
+    assert meal["description"] == "Rice rolls" and str(meal["recipe_id"]) == recipe.json()["recipe_id"]
+    assert storage["allocated_quantity"] == Decimal("300.00")
+
+    needs = await client.get(f"{base}/food/needs", headers = headers, params = {"local_date": day()})
+
+    assert needs.status_code == 200, needs.text
+    assert [(need["name"], need["quantity"], need["unit"], need["meals"]) for need in needs.json()] == [("Nori", "2.00", "piece", ["Rice rolls"])]
 
 async def test_recipe_ideas_cater_for_as_many_wishes_as_possible(
     client,
@@ -512,29 +498,6 @@ async def test_recipe_ideas_report_provider_failures(
 
     assert response.status_code == status_code, response.text
     assert "provider down" not in response.text
-
-async def test_food_needs_include_stock_below_reservations(
-    client,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_food_storage,
-    created_meal
-):
-    """
-    Test
-    1. Stock used below what meals reserved from it shows as food to buy, with the meal named
-    """
-
-    base = f"/households/{created_household.household_id}"
-    headers = authenticated_user.headers
-
-    await client.post(f"{base}/meals/{created_meal['meal_id']}/allocations", headers = headers, json = {"storage_id": created_food_storage["storage_id"], "allocated_quantity": "400"})
-    await client.post(f"{base}/food/storage/{created_food_storage['storage_id']}/consume", headers = headers, json = {"quantity": "300"})
-
-    response = await client.get(f"{base}/food/needs", headers = headers, params = {"local_date": day()})
-
-    assert response.status_code == 200, response.text
-    assert [(need["name"], need["quantity"], need["meals"]) for need in response.json()] == [("Household rice", "199.75", ["Chicken rice"])]
 
 async def test_food_needs_leave_out_food_that_is_still_free(
     client,

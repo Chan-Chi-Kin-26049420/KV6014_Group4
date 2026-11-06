@@ -22,7 +22,6 @@ function usesText(food) {
 
 }
 
-// Freed food, split into what still has a planned use and what now needs a new one
 export function affectedList(foods) {
 
   const row = food => `
@@ -44,8 +43,7 @@ export function affectedList(foods) {
 
 }
 
-// Word a recorded change from its type and the values before and after
-function changeText({ change_type: type, details }) {
+export function changeText({ change_type: type, details }) {
 
   switch (type) {
     case "RENAMED":
@@ -70,7 +68,6 @@ function changeText({ change_type: type, details }) {
 
 }
 
-// Who changed what, newest first, as the same timeline as a food's history
 export function changeList(changes) {
 
   return `

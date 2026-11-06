@@ -4,10 +4,10 @@ import { hideTabbar, toast, topbar } from "../../ui/components.js";
 import { $ } from "../../ui/dom.js";
 import { formError, inputField } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
-import { goBack } from "../../ui/navigation.js";
 import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
 import { bindStorageFields, readStorageFields, storageFields } from "./storage-fields.js";
+import { leaveFood } from "./short-food.js";
 
 // Correct a food record: its quantity, where it is kept and its state
 export function renderEditFood() {
@@ -60,11 +60,11 @@ function bindEditFood(storage, isCurrent) {
         return;
       }
 
-      await updateStorage(storage.storage_id, changes);
+      const saved = await updateStorage(storage.storage_id, changes);
 
       if (isCurrent()) {
         toast("Changes saved.");
-        goBack();
+        leaveFood(saved);
       }
 
     });

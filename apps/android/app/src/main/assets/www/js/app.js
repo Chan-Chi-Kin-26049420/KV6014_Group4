@@ -1,4 +1,5 @@
 import { clearSession, route, setRoute, state } from "./data/state.js";
+import { listenForGitHubSignIn, resumeGitHubSignIn } from "./screens/account/github-sign-in.js";
 import { loadAccount } from "./services/account.js";
 import { toast } from "./ui/components.js";
 import { $ } from "./ui/dom.js";
@@ -23,11 +24,13 @@ window.addEventListener("foodplan:session-expired", () => {
   toast("Your session has ended. Please log in again.");
 });
 
+listenForGitHubSignIn();
+
 // Load the initial route and render the app
 history.replaceState(route, "", "#/login");
 render();
 
-if (state.token) {
+if (!resumeGitHubSignIn() && state.token) {
   loadAccount().then(goToAccountHome)
     .catch(error => {
       clearSession();

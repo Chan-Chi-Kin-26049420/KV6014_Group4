@@ -11,9 +11,10 @@ from app.schemas.food.storage import (
     FoodStorageResponse,
     FoodStorageConsume,
     FoodStorageDiscard,
+    FoodReservation,
     UnplannedFoodStorageResponse,
 )
-from app.services.food import storage as food_storage_service
+from app.services.food import allocations as food_allocation_service, storage as food_storage_service
 
 router = APIRouter()
 
@@ -111,6 +112,17 @@ async def get_food_storage_availability_by_storage_id(
     )
 
     return FoodStorageAvailabilityResponse.model_validate(dict(record))
+
+@router.get(
+    "/storage/{storage_id}/reservations",
+    response_model = list[FoodReservation]
+)
+async def get_food_reservations_by_storage_id(
+    household: CurrentHouseholdMember,
+    storage_id: UUID,
+):
+
+    return await food_allocation_service.get_food_reservations_by_storage_id(household, storage_id = storage_id)
 
 # Update
 

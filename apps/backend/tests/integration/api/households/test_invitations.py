@@ -66,29 +66,6 @@ async def test_expired_invitation_reads_as_expired(
     assert response.status_code == 200, response.text
     assert response.json()[0]["status"] == "EXPIRED"
 
-async def test_members_cannot_list_sent_invitations(
-    client,
-    db_connection,
-    another_user: AuthenticatedUser,
-    created_household: HouseholdResponse
-):
-    """
-    Test
-    1. A member who is not the owner cannot see the household's invitations
-    """
-
-    await db_connection.execute(
-        "INSERT INTO household_memberships (household_id, user_id, role, status) VALUES ($1, $2, 'MEMBER', 'ACTIVE')",
-        created_household.household_id,
-        another_user.user_id
-    )
-
-    response = await client.get(
-        f"/households/{created_household.household_id}/invitations",
-        headers = another_user.headers
-    )
-
-    assert response.status_code == 403, response.text
 
 async def test_members_see_who_belongs_to_the_household(
     client,

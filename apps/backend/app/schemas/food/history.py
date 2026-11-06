@@ -17,5 +17,7 @@ class FoodHistoryResponse(BaseModel):
     change_type: str
     change_value: str | None
     user_id: UUID
+    # Who made the change
+    user_name: str | None
     shopping_item_id: UUID | None
     occurred_at: datetime

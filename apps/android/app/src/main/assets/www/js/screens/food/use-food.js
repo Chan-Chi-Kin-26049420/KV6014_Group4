@@ -5,9 +5,9 @@ import { hideTabbar, toast, topbar } from "../../ui/components.js";
 import { $ } from "../../ui/dom.js";
 import { formError, inputField, selectField } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
-import { goBack } from "../../ui/navigation.js";
 import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml, qtyLabel } from "../../utils/format.js";
+import { leaveFood } from "./short-food.js";
 
 // Record food used or thrown away, showing what will be left
 export function renderUseFood() {
@@ -76,11 +76,11 @@ function bindUseFood(storage, availability, isCurrent) {
 
     submitForm(form, async () => {
 
-      await reduceStorage(storage.storage_id, form.quantity.value, form.action.value);
+      const saved = await reduceStorage(storage.storage_id, form.quantity.value, form.action.value);
 
       if (isCurrent()) {
         toast("Saved.");
-        goBack();
+        leaveFood(saved);
       }
 
     });

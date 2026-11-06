@@ -43,10 +43,11 @@ async def get_food_history_by_storage_id(
 
     return await connection.fetch(
         """
-        SELECT *
-        FROM food_history
-        WHERE household_id = $1 AND storage_id = $2
-        ORDER BY occurred_at DESC, history_id DESC
+        SELECT history.*, users.display_name AS user_name
+        FROM food_history AS history
+        LEFT JOIN users ON users.user_id = history.user_id
+        WHERE history.household_id = $1 AND history.storage_id = $2
+        ORDER BY history.occurred_at DESC, history.history_id DESC
         """,
         household_id,
         storage_id

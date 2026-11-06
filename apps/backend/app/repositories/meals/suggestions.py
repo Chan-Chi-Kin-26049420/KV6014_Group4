@@ -96,23 +96,6 @@ async def get_meal_suggestions_by_meal_id(
         meal_id
     )
 
-async def get_meal_suggestion_by_id(
-    connection: Connection,
-    *,
-    household_id: UUID,
-    suggestion_id: UUID
-) -> Record | None:
-
-    return await connection.fetchrow(
-        """
-        SELECT *
-        FROM meal_suggestions
-        WHERE household_id = $1 AND suggestion_id = $2
-        """,
-        household_id,
-        suggestion_id
-    )
-
 # Pessimistic locking for update
 async def get_meal_suggestion_for_update(
     connection: Connection,

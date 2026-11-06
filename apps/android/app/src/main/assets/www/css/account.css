@@ -139,4 +139,26 @@
 [data-list="avoids"] .name-chip { background: var(--amber-soft); color: var(--amber-ink); }
 .name-chip button { width: 32px; height: 32px; border-radius: 50%; font-size: 18px; line-height: 1; color: inherit; }
 #preferences-form .card .field { margin-bottom: 0; }
-#preference-sharing .switch-row + .switch-row { border-top: 1px solid var(--line); }
+#preference-sharing .switch-row + .switch-row,
+#notification-settings .switch-row + .switch-row { border-top: 1px solid var(--line); }
+
+/* Messages: rows like the other lists; a dot marks the ones not seen before */
+.message-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.message-row:last-child { border-bottom: 0; }
+.message-row .grow { display: grid; gap: 2px; min-width: 0; }
+.message-text { font-weight: 600; line-height: 1.4; }
+.unread-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--green); }
+.unread-dot.read { background: transparent; }
+
+
+/* "or" between the password form and GitHub */
+.or-line { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-4) 0 var(--space-3); color: var(--muted); font-size: var(--text-sm); }
+.or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }

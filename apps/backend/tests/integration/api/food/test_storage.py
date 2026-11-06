@@ -142,46 +142,6 @@ async def test_create_storage_rejects_unavailable_food_item(
 
 # Read
 
-async def test_get_food_storage_by_storage_id(
-    client,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_food_storage
-):
-    """
-    Test
-    1. An active household member can retrieve a storage record
-    2. The response contains the correct storage information and food item name
-    """
-
-    household_id = str(created_household.household_id)
-    storage_id = created_food_storage["storage_id"]
-
-    response = await client.get(
-        f"/households/{household_id}/food/storage/{storage_id}",
-        headers = authenticated_user.headers
-    )
-
-    assert response.status_code == 200, response.text
-
-    body = response.json()
-
-    assert body["storage_id"] == storage_id
-    assert body["household_id"] == household_id
-    assert body["fooditem_id"] == created_food_storage["fooditem_id"]
-    assert body["name"] == "Household rice"
-    assert body["category"] == "Grains"
-    assert Decimal(body["current_quantity"]) == Decimal("500.25")
-    assert Decimal(body["allocated_quantity"]) == Decimal("0.00")
-    assert body["unit"] == "g"
-    assert body["is_opened"] is True
-    assert body["food_state"] == "RAW"
-    assert body["is_leftover"] is False
-    assert body["storage_location"] == "Fridge"
-    assert body["status"] == "AVAILABLE"
-    assert body["created_at"] == created_food_storage["created_at"]
-    assert body["updated_at"] == created_food_storage["updated_at"]
-
 async def test_get_available_food_storage_by_household_id(
     client,
     authenticated_user: AuthenticatedUser,
@@ -255,24 +215,6 @@ async def test_food_storage_is_scoped_to_the_requested_household(
 
     response = await client.get(
         f"/households/{another_household_id}/food/storage/{storage_id}",
-        headers = authenticated_user.headers
-    )
-
-    assert response.status_code == 404, response.text
-    assert response.json()["detail"] == "Food storage not found"
-
-async def test_get_food_storage_not_found(
-    client,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse
-):
-    """
-    Test
-    1. Reading a storage record that does not exist returns 404
-    """
-
-    response = await client.get(
-        f"/households/{created_household.household_id}/food/storage/{uuid4()}",
         headers = authenticated_user.headers
     )
 
@@ -379,45 +321,6 @@ async def test_update_food_storage_selected_field(
     assert history["user_id"] == authenticated_user.user_id
     assert history["shopping_item_id"] is None
 
-async def test_active_member_can_update_food_storage(
-    client,
-    db_connection,
-    another_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_food_storage
-):
-    """
-    Test
-    1. An active household member can update shared food storage
-    """
-
-    household_id = created_household.household_id
-    storage_id = UUID(created_food_storage["storage_id"])
-
-    await db_connection.execute(
-        """
-        INSERT INTO household_memberships (household_id, user_id, role, status)
-            VALUES ($1, $2, 'MEMBER', 'ACTIVE')
-        """,
-        household_id,
-        another_user.user_id
-    )
-
-    response = await client.patch(
-        f"/households/{household_id}/food/storage/{storage_id}",
-        headers = another_user.headers,
-        json = { "storage_location": "Freezer" }
-    )
-
-    assert response.status_code == 200
-
-    location = await db_connection.fetchval(
-        "SELECT storage_location FROM food_storage WHERE storage_id = $1",
-        storage_id
-    )
-
-    assert location == "Freezer"
-
 @pytest.mark.parametrize(
     "quantity, remaining_quantity",
     [
@@ -478,6 +381,105 @@ async def test_update_food_storage_below_allocated_quantity(
 
     assert response.status_code == 200
     assert Decimal(response.json()["remaining_quantity"]) == Decimal(remaining_quantity)
+
+# Edge cases
+
+async def test_get_food_storage_by_storage_id(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_food_storage
+):
+    """
+    Test
+    1. An active household member can retrieve a storage record
+    2. The response contains the correct storage information and food item name
+    """
+
+    household_id = str(created_household.household_id)
+    storage_id = created_food_storage["storage_id"]
+
+    response = await client.get(
+        f"/households/{household_id}/food/storage/{storage_id}",
+        headers = authenticated_user.headers
+    )
+
+    assert response.status_code == 200, response.text
+
+    body = response.json()
+
+    assert body["storage_id"] == storage_id
+    assert body["household_id"] == household_id
+    assert body["fooditem_id"] == created_food_storage["fooditem_id"]
+    assert body["name"] == "Household rice"
+    assert body["category"] == "Grains"
+    assert Decimal(body["current_quantity"]) == Decimal("500.25")
+    assert Decimal(body["allocated_quantity"]) == Decimal("0.00")
+    assert body["unit"] == "g"
+    assert body["is_opened"] is True
+    assert body["food_state"] == "RAW"
+    assert body["is_leftover"] is False
+    assert body["storage_location"] == "Fridge"
+    assert body["status"] == "AVAILABLE"
+    assert body["created_at"] == created_food_storage["created_at"]
+    assert body["updated_at"] == created_food_storage["updated_at"]
+
+async def test_get_food_storage_not_found(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. Reading a storage record that does not exist returns 404
+    """
+
+    response = await client.get(
+        f"/households/{created_household.household_id}/food/storage/{uuid4()}",
+        headers = authenticated_user.headers
+    )
+
+    assert response.status_code == 404, response.text
+    assert response.json()["detail"] == "Food storage not found"
+
+async def test_active_member_can_update_food_storage(
+    client,
+    db_connection,
+    another_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_food_storage
+):
+    """
+    Test
+    1. An active household member can update shared food storage
+    """
+
+    household_id = created_household.household_id
+    storage_id = UUID(created_food_storage["storage_id"])
+
+    await db_connection.execute(
+        """
+        INSERT INTO household_memberships (household_id, user_id, role, status)
+            VALUES ($1, $2, 'MEMBER', 'ACTIVE')
+        """,
+        household_id,
+        another_user.user_id
+    )
+
+    response = await client.patch(
+        f"/households/{household_id}/food/storage/{storage_id}",
+        headers = another_user.headers,
+        json = { "storage_location": "Freezer" }
+    )
+
+    assert response.status_code == 200
+
+    location = await db_connection.fetchval(
+        "SELECT storage_location FROM food_storage WHERE storage_id = $1",
+        storage_id
+    )
+
+    assert location == "Freezer"
 
 @pytest.mark.parametrize("storage_status", ["CONSUMED", "DISCARDED"])
 async def test_update_food_storage_requires_available_status(

@@ -46,23 +46,6 @@ async def get_active_food_allocations_by_meal_id(
         meal_id
     )
 
-async def get_food_allocation_by_id(
-    connection: Connection,
-    *,
-    household_id: UUID,
-    allocation_id: UUID
-) -> Record | None:
-
-    return await connection.fetchrow(
-        """
-        SELECT *
-        FROM food_allocations
-        WHERE household_id = $1 AND allocation_id = $2
-        """,
-        household_id,
-        allocation_id
-    )
-
 async def get_active_food_allocations_by_household_id(
     connection: Connection,
     household_id: UUID
@@ -85,7 +68,7 @@ async def get_active_food_allocations_by_storage_ids(
     *,
     household_id: UUID,
     storage_ids: list[UUID],
-    exclude_meal_id: UUID
+    exclude_meal_id: UUID | None = None
 ) -> list[Record]:
 
     return await connection.fetch(
@@ -95,13 +78,27 @@ async def get_active_food_allocations_by_storage_ids(
         FROM food_allocations AS allocations
         JOIN meals ON meals.household_id = allocations.household_id AND meals.meal_id = allocations.meal_id
         WHERE allocations.household_id = $1 AND allocations.storage_id = ANY($2::uuid[])
-          AND allocations.status = 'ACTIVE' AND meals.status = 'PLANNED' AND meals.meal_id <> $3
+          AND allocations.status = 'ACTIVE' AND meals.status = 'PLANNED' AND meals.meal_id IS DISTINCT FROM $3::uuid
         GROUP BY allocations.storage_id, meals.meal_id
         ORDER BY meals.meal_date, array_position(ARRAY['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'], meals.meal_type), meals.meal_id
         """,
         household_id,
         storage_ids,
         exclude_meal_id
+    )
+
+# Any reservation ever made from this food, including released ones
+async def count_food_allocations_by_storage_id(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    storage_id: UUID
+) -> int:
+
+    return await connection.fetchval(
+        "SELECT COUNT(*) FROM food_allocations WHERE household_id = $1 AND storage_id = $2",
+        household_id,
+        storage_id
     )
 
 # Update

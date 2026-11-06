@@ -29,20 +29,6 @@ async def create_invitation(
 
 # Read
 
-async def get_invitation_by_id(
-    connection: Connection,
-    invitation_id: UUID
-) -> Record | None:
-
-    return await connection.fetchrow(
-        """
-        SELECT *
-        FROM household_invitations
-        WHERE invitation_id = $1
-        """,
-        invitation_id
-    )
-
 async def get_pending_invitations_by_invitee_id(
     connection: Connection,
     invitee_id: UUID

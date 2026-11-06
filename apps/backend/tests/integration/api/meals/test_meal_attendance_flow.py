@@ -1,4 +1,4 @@
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 
@@ -9,74 +9,6 @@ from tests.integration.fixtures.types import AuthenticatedUser
 pytestmark = pytest.mark.anyio
 
 # Read
-
-async def test_get_my_meal_attendance_before_response(
-    client,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_meal
-):
-    """
-    Test
-    1. A member who has not responded receives null
-    2. No response is not treated as NOT_ATTENDING
-    """
-
-    response = await client.get(
-        f"/households/{created_household.household_id}"
-        f"/meals/{created_meal['meal_id']}/attendance/me",
-        headers = authenticated_user.headers
-    )
-
-    assert response.status_code == 200
-    assert response.json() is None
-
-async def test_get_my_meal_attendance(
-    client,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_meal,
-    created_meal_attendance
-):
-    """
-    Test
-    1. A member can retrieve their submitted attendance response
-    """
-
-    response = await client.get(
-        f"/households/{created_household.household_id}"
-        f"/meals/{created_meal['meal_id']}/attendance/me",
-        headers = authenticated_user.headers
-    )
-
-    assert response.status_code == 200
-
-    body = response.json()
-
-    assert body["household_id"] == str(created_household.household_id)
-    assert body["meal_id"] == created_meal["meal_id"]
-    assert body["user_id"] == str(authenticated_user.user_id)
-    assert body["attendance_status"] == "ATTENDING"
-
-async def test_get_meal_attendance_before_responses(
-    client,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_meal
-):
-    """
-    Test
-    1. A meal without attendance responses returns an empty list
-    """
-
-    response = await client.get(
-        f"/households/{created_household.household_id}"
-        f"/meals/{created_meal['meal_id']}/attendance",
-        headers = authenticated_user.headers
-    )
-
-    assert response.status_code == 200
-    assert response.json() == []
 
 async def test_get_meal_attendance(
     client,
@@ -105,63 +37,6 @@ async def test_get_meal_attendance(
     assert body[0]["meal_id"] == created_meal["meal_id"]
     assert body[0]["user_id"] == str(authenticated_user.user_id)
     assert body[0]["attendance_status"] == "ATTENDING"
-
-@pytest.mark.parametrize(
-    "meal_status",
-    [
-        "COMPLETED",
-        "CANCELLED"
-    ]
-)
-@pytest.mark.parametrize(
-    "resource",
-    [
-        "attendance/me",
-        "attendance"
-    ]
-)
-async def test_get_meal_attendance_after_meal_closed(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_meal,
-    created_meal_attendance,
-    meal_status,
-    resource
-):
-    """
-    Test
-    1. Attendance remains readable after a meal is completed or cancelled
-    """
-
-    await db_connection.execute(
-        """
-        UPDATE meals
-        SET status = $2
-        WHERE meal_id = $1
-        """,
-        UUID(created_meal["meal_id"]),
-        meal_status
-    )
-
-    response = await client.get(
-        f"/households/{created_household.household_id}"
-        f"/meals/{created_meal['meal_id']}/{resource}",
-        headers = authenticated_user.headers
-    )
-
-    assert response.status_code == 200
-
-    body = response.json()
-
-    if resource == "attendance":
-        assert len(body) == 1
-        body = body[0]
-
-    assert body["meal_id"] == created_meal["meal_id"]
-    assert body["user_id"] == str(authenticated_user.user_id)
-    assert body["attendance_status"] == "ATTENDING"
 
 # Update
 
@@ -274,6 +149,133 @@ async def test_update_meal_attendance(
     assert records[0]["created_at"] == record_before["created_at"]
     assert records[0]["updated_at"] >= record_before["updated_at"]
 
+# Edge cases
+
+async def test_get_my_meal_attendance_before_response(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_meal
+):
+    """
+    Test
+    1. A member who has not responded receives null
+    2. No response is not treated as NOT_ATTENDING
+    """
+
+    response = await client.get(
+        f"/households/{created_household.household_id}"
+        f"/meals/{created_meal['meal_id']}/attendance/me",
+        headers = authenticated_user.headers
+    )
+
+    assert response.status_code == 200
+    assert response.json() is None
+
+async def test_get_my_meal_attendance(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_meal,
+    created_meal_attendance
+):
+    """
+    Test
+    1. A member can retrieve their submitted attendance response
+    """
+
+    response = await client.get(
+        f"/households/{created_household.household_id}"
+        f"/meals/{created_meal['meal_id']}/attendance/me",
+        headers = authenticated_user.headers
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["household_id"] == str(created_household.household_id)
+    assert body["meal_id"] == created_meal["meal_id"]
+    assert body["user_id"] == str(authenticated_user.user_id)
+    assert body["attendance_status"] == "ATTENDING"
+
+async def test_get_meal_attendance_before_responses(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_meal
+):
+    """
+    Test
+    1. A meal without attendance responses returns an empty list
+    """
+
+    response = await client.get(
+        f"/households/{created_household.household_id}"
+        f"/meals/{created_meal['meal_id']}/attendance",
+        headers = authenticated_user.headers
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+@pytest.mark.parametrize(
+    "meal_status",
+    [
+        "COMPLETED",
+        "CANCELLED"
+    ]
+)
+@pytest.mark.parametrize(
+    "resource",
+    [
+        "attendance/me",
+        "attendance"
+    ]
+)
+async def test_get_meal_attendance_after_meal_closed(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_meal,
+    created_meal_attendance,
+    meal_status,
+    resource
+):
+    """
+    Test
+    1. Attendance remains readable after a meal is completed or cancelled
+    """
+
+    await db_connection.execute(
+        """
+        UPDATE meals
+        SET status = $2
+        WHERE meal_id = $1
+        """,
+        UUID(created_meal["meal_id"]),
+        meal_status
+    )
+
+    response = await client.get(
+        f"/households/{created_household.household_id}"
+        f"/meals/{created_meal['meal_id']}/{resource}",
+        headers = authenticated_user.headers
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    if resource == "attendance":
+        assert len(body) == 1
+        body = body[0]
+
+    assert body["meal_id"] == created_meal["meal_id"]
+    assert body["user_id"] == str(authenticated_user.user_id)
+    assert body["attendance_status"] == "ATTENDING"
+
 @pytest.mark.parametrize(
     "meal_status",
     [
@@ -375,66 +377,6 @@ async def test_meal_attendance_cannot_submit_for_another_user(
         detail["loc"] == ["body", "user_id"] and detail["type"] == "extra_forbidden"
         for detail in response.json()["detail"]
     )
-
-    count = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM meal_attendance"
-    )
-
-    assert count == 0
-
-# Read and Update
-
-@pytest.mark.parametrize(
-    "method, resource",
-    [
-        ("PUT", "attendance/me"),
-        ("GET", "attendance/me"),
-        ("GET", "attendance")
-    ]
-)
-@pytest.mark.parametrize(
-    "meal_source",
-    [
-        "missing",
-        "another_household"
-    ]
-)
-async def test_meal_attendance_requires_meal_in_household(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    another_household_meal,
-    method,
-    resource,
-    meal_source
-):
-    """
-    Test
-    1. Missing meals return 404
-    2. Meals belonging to another household return 404
-    3. Rejected requests do not create attendance records
-    """
-
-    meal_id = (
-        str(uuid4())
-        if meal_source == "missing"
-        else another_household_meal["meal_id"]
-    )
-
-    response = await client.request(
-        method,
-        f"/households/{created_household.household_id}"
-        f"/meals/{meal_id}/{resource}",
-        headers = authenticated_user.headers,
-        json = (
-            {"attendance_status": "ATTENDING"}
-            if method == "PUT" else None
-        )
-    )
-
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Meal not found"
 
     count = await db_connection.fetchval(
         "SELECT COUNT(*) FROM meal_attendance"

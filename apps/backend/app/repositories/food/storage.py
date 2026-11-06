@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -15,14 +16,15 @@ async def create_food_storage(
     is_opened: bool = False,
     food_state: str = "RAW",
     is_leftover: bool = False,
-    storage_location: str | None = None
+    storage_location: str | None = None,
+    is_converted: bool = False
 ) -> Record:
 
     return await connection.fetchrow(
         """
         INSERT INTO food_storage (household_id, fooditem_id, current_quantity, unit,
-            is_opened, food_state, is_leftover, storage_location)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            is_opened, food_state, is_leftover, storage_location, is_converted)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         RETURNING *
         """,
         household_id,
@@ -32,7 +34,8 @@ async def create_food_storage(
         is_opened,
         food_state,
         is_leftover,
-        storage_location
+        storage_location,
+        is_converted
     )
 
 # Read
@@ -148,6 +151,42 @@ async def get_unplanned_food_storage_by_household_id(
         household_id
     )
 
+# Food the household used up recently and has none of now, newest first, once per food
+async def get_used_up_food_by_household_id(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    since: datetime
+) -> list[Record]:
+
+    return await connection.fetch(
+        """
+        SELECT DISTINCT ON (storage.fooditem_id)
+            storage.fooditem_id, item.name, item.category, storage.unit,
+            (
+                SELECT history.change_value::numeric
+                FROM food_history AS history
+                WHERE history.household_id = storage.household_id AND history.storage_id = storage.storage_id
+                    AND history.event_type = 'CREATED'
+                ORDER BY history.occurred_at
+                LIMIT 1
+            ) AS last_quantity,
+            storage.updated_at AS used_up_at
+        FROM food_storage AS storage
+        JOIN food_items AS item ON item.fooditem_id = storage.fooditem_id
+        WHERE storage.household_id = $1 AND storage.status = 'CONSUMED' AND storage.updated_at >= $2
+            AND NOT EXISTS (
+                SELECT 1
+                FROM food_storage AS other
+                WHERE other.household_id = storage.household_id AND other.fooditem_id = storage.fooditem_id
+                    AND other.status = 'AVAILABLE' AND other.current_quantity > 0
+            )
+        ORDER BY storage.fooditem_id, storage.updated_at DESC
+        """,
+        household_id,
+        since
+    )
+
 # Update
 
 async def increase_allocated_quantity(
@@ -201,7 +240,8 @@ async def update_food_storage(
     is_opened: bool,
     food_state: str,
     is_leftover: bool,
-    storage_location: str | None
+    storage_location: str | None,
+    frozen_at: datetime | None
 ) -> Record | None:
 
     return await connection.fetchrow(
@@ -209,7 +249,7 @@ async def update_food_storage(
         UPDATE food_storage
         SET current_quantity = $3::numeric, 
             is_opened = $4, food_state = $5, is_leftover = $6, storage_location = $7,
-            updated_at = CURRENT_TIMESTAMP
+            frozen_at = $8, updated_at = CURRENT_TIMESTAMP
         WHERE household_id = $1 AND storage_id = $2 AND status = 'AVAILABLE'
         RETURNING *
         """,
@@ -219,7 +259,8 @@ async def update_food_storage(
         is_opened,
         food_state,
         is_leftover,
-        storage_location
+        storage_location,
+        frozen_at
     )
 
 async def update_food_storage_quantity_and_status(

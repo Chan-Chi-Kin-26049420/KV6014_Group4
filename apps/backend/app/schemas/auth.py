@@ -1,6 +1,7 @@
 from fastapi_users import schemas
 
 from pydantic import (
+    BaseModel,
     ConfigDict,
     Field,
     field_validator
@@ -25,3 +26,15 @@ class RegisterRequest(schemas.BaseUserCreate):
     def normalize_email(cls, value: str) -> str:
         
         return value.lower()
+
+class GitHubSessionCreate(BaseModel):
+    """ Request: The one-time code the browser brought back to the app """
+
+    model_config = ConfigDict(extra = "forbid")
+
+    code: str = Field(min_length = 1, max_length = 200, repr = False)
+
+class AuthProviders(BaseModel):
+    """ Response: Other ways to sign in that are set up """
+
+    github: bool

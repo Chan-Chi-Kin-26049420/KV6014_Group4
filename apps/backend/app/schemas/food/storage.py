@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Self
 from uuid import UUID
@@ -57,6 +57,10 @@ class FoodStorageResponse(BaseModel):
     food_state: FoodState
     is_leftover: bool
     storage_location: str | None
+    # Made from other food at home, such as a curry from chicken and rice
+    is_converted: bool
+    # When it went into the freezer; null when not frozen
+    frozen_at: datetime | None
     status: StorageStatus
     created_at: datetime
     updated_at: datetime
@@ -99,6 +103,26 @@ class FoodNeed(BaseModel):
     unit: str
     meals: list[str]
 
+class UsedUpFood(BaseModel):
+    """ Response: Food used up recently that the household has none of now """
+
+    fooditem_id: UUID
+    name: str
+    category: str | None
+    unit: str
+    # The amount the last record started with, to suggest buying the same again
+    last_quantity: Decimal | None
+    used_up_at: datetime
+
+class FoodReservation(BaseModel):
+    """ Response: A planned meal and how much of one food it keeps """
+
+    meal_id: UUID
+    date: date
+    type: str
+    description: str
+    allocated_quantity: Decimal
+
 class FoodStorageSummary(BaseModel):
     """ Response: Short summary of available food stock """
 
@@ -129,13 +153,15 @@ class FoodStorageUpdate(BaseModel):
     is_opened: bool | None = None
     food_state: FoodState | None = None
     is_leftover: bool | None = None
+    is_frozen: bool | None = None
     storage_location: StorageLocation | None = None
 
     @field_validator(
         "current_quantity",
         "is_opened",
         "food_state",
-        "is_leftover"
+        "is_leftover",
+        "is_frozen"
     )
     @classmethod
     def reject_explicit_null(cls, value):

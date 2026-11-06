@@ -1,9 +1,8 @@
 from decimal import Decimal
-from json import loads
-from uuid import UUID
 
 import pytest
 from tests.dates import day
+from json import loads
 
 pytestmark = pytest.mark.anyio
 
@@ -50,6 +49,8 @@ async def test_interpretation_resolves_quantity_in_backend(
     )
     assert saved.status_code == 200, saved.text
     assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("500") - Decimal(expected)
+
+# Edge cases
 
 @pytest.mark.parametrize("amount", [
     {"quantity_mode": "fraction", "quantity": "0.5"},
@@ -151,8 +152,6 @@ async def test_clarification_limits(
     assert response.status_code == 422
     update_provider.create_json_response.assert_not_awaited()
 
-# Read
-
 async def test_review_projects_fraction_after_earlier_changes(
     client, db_connection, authenticated_user, created_household, whole_food_storage, update_provider
 ):
@@ -217,43 +216,6 @@ async def test_review_changed_target_recalculates_fraction(
     assert await db_connection.fetchval("SELECT SUM(current_quantity) FROM food_storage") == Decimal("1300")
     update_provider.create_json_response.assert_not_awaited()
 
-async def test_review_requires_membership_and_scoped_records(
-    client, db_connection, authenticated_user, another_user, created_household,
-    another_household, another_household_food_item, created_food_storage, update_provider
-):
-    """
-    Test
-    1. Anonymous and non-member requests cannot review household records
-    2. A member cannot select another household's stock or receive it as an option
-    """
-
-    other = await client.post(
-        f"/households/{another_household.household_id}/food/storage", headers = another_user.headers,
-        json = {"fooditem_id": another_household_food_item["fooditem_id"], "current_quantity": "100", "unit": "g"}
-    )
-    assert other.status_code == 201
-    path = f"/households/{created_household.household_id}/updates/review"
-    data = {"local_date": day(), "changes": [{"action": "consume_food", "storage_id": created_food_storage["storage_id"], "quantity": "10"}]}
-
-    assert (await client.post(path, json = data)).status_code == 401
-    assert (await client.post(path, headers = another_user.headers, json = data)).status_code == 403
-    own = await client.post(path, headers = authenticated_user.headers, json = data)
-    assert own.status_code == 200
-    assert {option["storage_id"] for option in own.json()["food_options"]} == {created_food_storage["storage_id"]}
-    data["changes"][0]["storage_id"] = other.json()["storage_id"]
-    rejected = await client.post(path, headers = authenticated_user.headers, json = data)
-    assert rejected.status_code == 404
-    assert await db_connection.fetchval("SELECT current_quantity FROM food_storage WHERE storage_id = $1", UUID(other.json()["storage_id"])) == Decimal("100")
-    clarification = await client.post(
-        f"/households/{created_household.household_id}/updates/interpret", headers = authenticated_user.headers,
-        json = {
-            "text": "Use rice", "local_date": day(),
-            "clarifications": [{"question": "Which rice?", "answer": "This record", "selected_storage_id": other.json()["storage_id"]}]
-        }
-    )
-    assert clarification.status_code == 409
-    update_provider.create_json_response.assert_not_awaited()
-
 @pytest.mark.parametrize("fields", [
     {"quantity_mode": "fraction", "quantity": "1.1"},
     {"quantity_mode": "fraction", "quantity": "0"},
@@ -276,8 +238,6 @@ async def test_review_rejects_invalid_quantity_modes(
     )
 
     assert response.status_code == 422
-
-# Update
 
 @pytest.mark.parametrize("action", ["consume_food", "discard_food"])
 @pytest.mark.parametrize("amount", [

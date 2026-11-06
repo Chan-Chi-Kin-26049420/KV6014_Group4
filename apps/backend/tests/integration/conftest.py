@@ -16,8 +16,6 @@ from tests.integration.fixtures.updates import proposed_changes, update_provider
 from tests.integration.fixtures.households import (
     created_household,
     another_household,
-    household_access,
-    concurrent_household_access,
 )
 from tests.integration.fixtures.food import (
     created_food_item,
@@ -106,34 +104,6 @@ async def db_connection(
         finally:
             
             await connection.close()
-
-@pytest.fixture
-async def another_db_connection(db_connection, settings):
-
-    schema_name = await db_connection.fetchval(
-        "SELECT current_schema()"
-    )
-
-    connection = await asyncpg.connect(
-        host = settings.postgres_host,
-        port = settings.postgres_port,
-        database = settings.postgres_db,
-        user = settings.postgres_user,
-        password = settings.postgres_password.get_secret_value()
-    )
-
-    try:
-
-        await connection.execute(
-            "SELECT set_config('search_path', $1, false)",
-            schema_name
-        )
-
-        yield connection
-
-    finally:
-
-        await connection.close()
 
 @pytest.fixture
 def app(

@@ -107,6 +107,30 @@ class Settings(BaseSettings):
         min_length = 1
     )
 
+    # GitHub sign-in is hidden in the app until all three are set
+
+    github_client_id: str = Field(
+        default = "",
+        validation_alias = "GITHUB_CLIENT_ID"
+    )
+
+    github_client_secret: SecretStr = Field(
+        default = SecretStr(""),
+        validation_alias = "GITHUB_CLIENT_SECRET",
+        repr = False
+    )
+
+    # The address of /auth/github/callback the phone's browser reaches, as entered in the GitHub OAuth app
+    github_redirect_url: str = Field(
+        default = "",
+        validation_alias = "GITHUB_REDIRECT_URL"
+    )
+
+    @property
+    def github_sign_in_enabled(self) -> bool:
+
+        return bool(self.github_client_id and self.github_client_secret.get_secret_value().strip() and self.github_redirect_url)
+
     @model_validator(mode = "after")
     def validate_qwen_models(self) -> Self:
 

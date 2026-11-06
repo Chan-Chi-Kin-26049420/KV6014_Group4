@@ -5,6 +5,13 @@ export function todayISO() {
 
 }
 
+// The local calendar day of a timestamp from the backend
+export function localDateISO(value) {
+
+  return isoDate(new Date(value));
+
+}
+
 function isoDate(date) {
 
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;

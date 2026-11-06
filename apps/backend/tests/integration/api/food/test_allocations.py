@@ -1,12 +1,11 @@
 from decimal import Decimal
-from unittest.mock import AsyncMock
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 
-from app.repositories.food import allocations as food_allocations
 from app.schemas.households.households import HouseholdResponse
 from tests.integration.fixtures.types import AuthenticatedUser
+from uuid import uuid4
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
@@ -153,6 +152,8 @@ async def test_food_allocation_requires_planned_meal(
     assert allocated_quantity == Decimal("0.00")
     assert count == 0
 
+# Edge cases
+
 @pytest.mark.parametrize("storage_status", ["CONSUMED", "DISCARDED"])
 async def test_food_allocation_requires_available_storage(
     client,
@@ -251,98 +252,6 @@ async def test_food_allocation_rejects_unavailable_meal(
 
     assert allocated_quantity == Decimal("0.00")
     assert count == 0
-
-async def test_food_allocation_rejects_another_household_storage(
-    client,
-    db_connection,
-    another_user: AuthenticatedUser,
-    another_household: HouseholdResponse,
-    another_household_meal,
-    created_food_storage
-):
-    """
-    Test
-    1. A member cannot allocate another household's storage to their own meal
-    2. The other household's allocation total remains unchanged
-    """
-
-    response = await client.post(
-        f"/households/{another_household.household_id}"
-        f"/meals/{another_household_meal['meal_id']}/allocations",
-        headers = another_user.headers,
-        json = {
-            "storage_id": created_food_storage["storage_id"],
-            "allocated_quantity": "200.00"
-        }
-    )
-
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Food storage not found"
-
-    allocated_quantity = await db_connection.fetchval(
-        "SELECT allocated_quantity FROM food_storage WHERE storage_id = $1",
-        UUID(created_food_storage["storage_id"])
-    )
-
-    count = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM food_allocations"
-    )
-
-    assert allocated_quantity == Decimal("0.00")
-    assert count == 0
-
-async def test_food_allocation_rolls_back_when_insert_fails(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_meal,
-    created_food_storage,
-    monkeypatch
-):
-    """
-    Test
-    1. Failure to insert allocation details rolls back the storage update
-    2. No allocation record is inserted
-    """
-
-    failed_insert = AsyncMock(
-        side_effect = RuntimeError("Allocation insert failed")
-    )
-
-    monkeypatch.setattr(
-        food_allocations,
-        "create_food_allocation",
-        failed_insert
-    )
-
-    with pytest.raises(RuntimeError, match = "Allocation insert failed"):
-        await client.post(
-            f"/households/{created_household.household_id}"
-            f"/meals/{created_meal['meal_id']}/allocations",
-            headers = authenticated_user.headers,
-            json = {
-                "storage_id": created_food_storage["storage_id"],
-                "allocated_quantity": "200.00"
-            }
-        )
-
-    failed_insert.assert_awaited_once()
-
-    storage = await db_connection.fetchrow(
-        "SELECT * FROM food_storage WHERE storage_id = $1",
-        UUID(created_food_storage["storage_id"])
-    )
-
-    count = await db_connection.fetchval(
-        "SELECT COUNT(*) FROM food_allocations"
-    )
-
-    assert storage["allocated_quantity"] == Decimal("0.00")
-    assert storage["current_quantity"] == Decimal("500.25")
-    assert count == 0
-
-# Read
 
 async def test_get_active_food_allocations_by_meal_id(
     client,

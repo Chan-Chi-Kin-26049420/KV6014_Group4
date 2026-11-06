@@ -59,3 +59,8 @@
 .trip-extra { display: grid; gap: var(--space-2); padding: var(--space-4) 0; }
 .trip-extra + .trip-extra { border-top: 1px solid var(--line); }
 .trip-extra .link { justify-self: start; }
+
+/* Food that ran out, to add to the plan with one tap */
+.chips.wrap { flex-wrap: wrap; overflow: visible; }
+.chips.wrap .chip { display: inline-flex; align-items: center; gap: var(--space-1); }
+.profile-link.used-up { cursor: default; }

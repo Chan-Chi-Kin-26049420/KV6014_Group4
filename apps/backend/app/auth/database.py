@@ -136,8 +136,8 @@ class UserDatabase(BaseUserDatabase[User, UUID]):
             
             record = await users.update_user(
                 self.connection,
-                user.user_id,
-                data
+                user_id = user.user_id,
+                updates = data
             )
 
         except UniqueViolationError as error:

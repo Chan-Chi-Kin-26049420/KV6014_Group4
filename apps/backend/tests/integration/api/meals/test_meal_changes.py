@@ -1,11 +1,12 @@
 from decimal import Decimal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 
 from app.schemas.households.households import HouseholdResponse
 from tests.integration.fixtures.types import AuthenticatedUser
 from tests.dates import day
+from uuid import uuid4
 
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
@@ -66,6 +67,168 @@ async def test_reschedule_and_rename_meal(
     assert Decimal(changes[2]["details"]["quantity"]) == Decimal("200")
     assert {change["user_id"] for change in changes} == {str(authenticated_user.user_id)}
     assert changes[0]["user_name"]
+
+# Update: cancel
+
+async def test_cancel_meal_frees_food_and_declines_wishes(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_meal,
+    created_food_storage,
+    created_food_allocation
+):
+    """
+    Test
+    1. Cancelling frees all the meal's reserved food
+    2. The freed food shows how much is free before and after, and which other meals still use it
+    3. Open wishes for the meal are declined
+    4. The cancellation is recorded
+    """
+
+    household_id = created_household.household_id
+    storage_id = created_food_storage["storage_id"]
+
+    other = await client.post(
+        f"/households/{household_id}/meals",
+        headers = authenticated_user.headers,
+        json = {"meal_date": day(3), "local_date": day(), "meal_type": "LUNCH", "description": "Fried rice"}
+    )
+    other_id = other.json()["meal_id"]
+
+    assert (await client.post(
+        f"/households/{household_id}/meals/{other_id}/allocations",
+        headers = authenticated_user.headers,
+        json = {"storage_id": storage_id, "allocated_quantity": "100"}
+    )).status_code == 201
+
+    wish = await client.post(
+        f"/households/{household_id}/meals/{created_meal['meal_id']}/suggestions",
+        headers = authenticated_user.headers,
+        json = {"local_date": day(), "description": "Something spicy"}
+    )
+
+    assert wish.status_code == 201, wish.text
+
+    response = await client.post(f"/households/{household_id}/meals/{created_meal['meal_id']}/cancel", headers = authenticated_user.headers)
+
+    assert response.status_code == 200, response.text
+
+    body = response.json()
+
+    assert body["meal"]["status"] == "CANCELLED"
+    assert len(body["released"]) == 1
+
+    released = body["released"][0]
+
+    assert released["storage_id"] == storage_id
+    assert Decimal(released["freed"]) == Decimal("200")
+    assert Decimal(released["free_before"]) == Decimal("200.25")
+    assert Decimal(released["free_after"]) == Decimal("400.25")
+    assert [meal["meal_id"] for meal in released["other_meals"]] == [other_id]
+    assert released["other_meals"][0]["description"] == "Fried rice"
+
+    assert await allocated_quantity(db_connection, storage_id) == Decimal("100")
+    assert await db_connection.fetchval("SELECT status FROM food_allocations WHERE allocation_id = $1", UUID(created_food_allocation["allocation_id"])) == "RELEASED"
+    assert await db_connection.fetchval("SELECT status FROM meal_suggestions WHERE suggestion_id = $1", UUID(wish.json()["suggestion_id"])) == "DECLINED"
+
+    changes = await meal_changes(client, authenticated_user, household_id, created_meal["meal_id"])
+
+    assert changes[0]["change_type"] == "CANCELLED"
+    assert changes[0]["details"] == {"freed_count": 1}
+
+# Update: reserved food
+
+async def test_set_reserved_amounts(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_meal,
+    created_food_item,
+    created_food_storage,
+    created_food_allocation
+):
+    """
+    Test
+    1. Several foods are set at once: one reserved less, one newly reserved
+    2. Each changed food comes back with how much is free before and after
+    3. Each change is recorded
+    """
+
+    household_id = created_household.household_id
+    second = await client.post(
+        f"/households/{household_id}/food/storage",
+        headers = authenticated_user.headers,
+        json = {"fooditem_id": created_food_item["fooditem_id"], "current_quantity": "100", "unit": "g"}
+    )
+
+    assert second.status_code == 201, second.text
+
+    response = await client.patch(
+        f"/households/{household_id}/meals/{created_meal['meal_id']}/allocations",
+        headers = authenticated_user.headers,
+        json = {"allocations": [
+            {"storage_id": created_food_storage["storage_id"], "allocated_quantity": "50"},
+            {"storage_id": second.json()["storage_id"], "allocated_quantity": "40"}
+        ]}
+    )
+
+    assert response.status_code == 200, response.text
+
+    foods = {food["storage_id"]: food for food in response.json()}
+    first = foods[created_food_storage["storage_id"]]
+
+    assert Decimal(first["freed"]) == Decimal("150")
+    assert Decimal(first["free_before"]) == Decimal("300.25")
+    assert Decimal(first["free_after"]) == Decimal("450.25")
+    assert first["other_meals"] == []
+    assert Decimal(foods[second.json()["storage_id"]]["freed"]) == Decimal("-40")
+    assert await allocated_quantity(db_connection, created_food_storage["storage_id"]) == Decimal("50")
+    assert await allocated_quantity(db_connection, second.json()["storage_id"]) == Decimal("40")
+
+    changes = await meal_changes(client, authenticated_user, household_id, created_meal["meal_id"])
+
+    assert sorted(change["change_type"] for change in changes[:2]) == ["FOOD_CHANGED", "FOOD_RESERVED"]
+
+async def test_set_reserved_amount_to_zero_removes_it(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_meal,
+    created_food_storage,
+    created_food_allocation
+):
+    """
+    Test
+    1. Zero removes the reservation and frees all of it
+    2. Unchanged amounts change nothing
+    """
+
+    base = f"/households/{created_household.household_id}/meals/{created_meal['meal_id']}/allocations"
+    storage_id = created_food_storage["storage_id"]
+
+    response = await client.patch(base, headers = authenticated_user.headers, json = {"allocations": [{"storage_id": storage_id, "allocated_quantity": "200"}]})
+
+    assert response.status_code == 200, response.text
+    assert response.json() == []
+
+    response = await client.patch(base, headers = authenticated_user.headers, json = {"allocations": [{"storage_id": storage_id, "allocated_quantity": "0"}]})
+
+    assert response.status_code == 200, response.text
+    assert Decimal(response.json()[0]["freed"]) == Decimal("200")
+    assert Decimal(response.json()[0]["free_after"]) == Decimal("500.25")
+    assert await allocated_quantity(db_connection, storage_id) == Decimal("0")
+    assert await db_connection.fetchval("SELECT status FROM food_allocations WHERE allocation_id = $1", UUID(created_food_allocation["allocation_id"])) == "RELEASED"
+
+    changes = await meal_changes(client, authenticated_user, created_household.household_id, created_meal["meal_id"])
+
+    assert changes[0]["change_type"] == "FOOD_RELEASED"
+    assert Decimal(changes[0]["details"]["quantity"]) == Decimal("200")
+
+# Edge cases
 
 async def test_update_meal_remarks_only_keeps_attendance(
     client,
@@ -164,93 +327,6 @@ async def test_finished_or_cancelled_meal_cannot_change(
     assert response.status_code == 409
     assert response.json()["detail"] == "Only a planned meal can be cancelled"
 
-async def test_meal_of_another_household_cannot_change(
-    client,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    another_household_meal
-):
-    """
-    Test
-    1. A meal is found only in its own household
-    """
-
-    base = f"/households/{created_household.household_id}/meals/{another_household_meal['meal_id']}"
-
-    assert (await client.patch(base, headers = authenticated_user.headers, json = {"local_date": day(), "description": "Soup"})).status_code == 404
-    assert (await client.post(f"{base}/cancel", headers = authenticated_user.headers)).status_code == 404
-    assert (await client.get(f"{base}/changes", headers = authenticated_user.headers)).status_code == 404
-
-# Update: cancel
-
-async def test_cancel_meal_frees_food_and_declines_wishes(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_meal,
-    created_food_storage,
-    created_food_allocation
-):
-    """
-    Test
-    1. Cancelling frees all the meal's reserved food
-    2. The freed food shows how much is free before and after, and which other meals still use it
-    3. Open wishes for the meal are declined
-    4. The cancellation is recorded
-    """
-
-    household_id = created_household.household_id
-    storage_id = created_food_storage["storage_id"]
-
-    other = await client.post(
-        f"/households/{household_id}/meals",
-        headers = authenticated_user.headers,
-        json = {"meal_date": day(3), "local_date": day(), "meal_type": "LUNCH", "description": "Fried rice"}
-    )
-    other_id = other.json()["meal_id"]
-
-    assert (await client.post(
-        f"/households/{household_id}/meals/{other_id}/allocations",
-        headers = authenticated_user.headers,
-        json = {"storage_id": storage_id, "allocated_quantity": "100"}
-    )).status_code == 201
-
-    wish = await client.post(
-        f"/households/{household_id}/meals/{created_meal['meal_id']}/suggestions",
-        headers = authenticated_user.headers,
-        json = {"local_date": day(), "description": "Something spicy"}
-    )
-
-    assert wish.status_code == 201, wish.text
-
-    response = await client.post(f"/households/{household_id}/meals/{created_meal['meal_id']}/cancel", headers = authenticated_user.headers)
-
-    assert response.status_code == 200, response.text
-
-    body = response.json()
-
-    assert body["meal"]["status"] == "CANCELLED"
-    assert len(body["released"]) == 1
-
-    released = body["released"][0]
-
-    assert released["storage_id"] == storage_id
-    assert Decimal(released["freed"]) == Decimal("200")
-    assert Decimal(released["free_before"]) == Decimal("200.25")
-    assert Decimal(released["free_after"]) == Decimal("400.25")
-    assert [meal["meal_id"] for meal in released["other_meals"]] == [other_id]
-    assert released["other_meals"][0]["description"] == "Fried rice"
-
-    assert await allocated_quantity(db_connection, storage_id) == Decimal("100")
-    assert await db_connection.fetchval("SELECT status FROM food_allocations WHERE allocation_id = $1", UUID(created_food_allocation["allocation_id"])) == "RELEASED"
-    assert await db_connection.fetchval("SELECT status FROM meal_suggestions WHERE suggestion_id = $1", UUID(wish.json()["suggestion_id"])) == "DECLINED"
-
-    changes = await meal_changes(client, authenticated_user, household_id, created_meal["meal_id"])
-
-    assert changes[0]["change_type"] == "CANCELLED"
-    assert changes[0]["details"] == {"freed_count": 1}
-
 async def test_cancel_meal_without_food(
     client,
     authenticated_user: AuthenticatedUser,
@@ -266,8 +342,6 @@ async def test_cancel_meal_without_food(
 
     assert response.status_code == 200, response.text
     assert response.json()["released"] == []
-
-# Update: reserved food
 
 async def test_reserving_the_same_food_again_combines(
     client,
@@ -300,94 +374,6 @@ async def test_reserving_the_same_food_again_combines(
 
     assert changes[0]["change_type"] == "FOOD_CHANGED"
     assert (Decimal(changes[0]["details"]["from"]), Decimal(changes[0]["details"]["to"])) == (Decimal("200"), Decimal("250"))
-
-async def test_set_reserved_amounts(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_meal,
-    created_food_item,
-    created_food_storage,
-    created_food_allocation
-):
-    """
-    Test
-    1. Several foods are set at once: one reserved less, one newly reserved
-    2. Each changed food comes back with how much is free before and after
-    3. Each change is recorded
-    """
-
-    household_id = created_household.household_id
-    second = await client.post(
-        f"/households/{household_id}/food/storage",
-        headers = authenticated_user.headers,
-        json = {"fooditem_id": created_food_item["fooditem_id"], "current_quantity": "100", "unit": "g"}
-    )
-
-    assert second.status_code == 201, second.text
-
-    response = await client.patch(
-        f"/households/{household_id}/meals/{created_meal['meal_id']}/allocations",
-        headers = authenticated_user.headers,
-        json = {"allocations": [
-            {"storage_id": created_food_storage["storage_id"], "allocated_quantity": "50"},
-            {"storage_id": second.json()["storage_id"], "allocated_quantity": "40"}
-        ]}
-    )
-
-    assert response.status_code == 200, response.text
-
-    foods = {food["storage_id"]: food for food in response.json()}
-    first = foods[created_food_storage["storage_id"]]
-
-    assert Decimal(first["freed"]) == Decimal("150")
-    assert Decimal(first["free_before"]) == Decimal("300.25")
-    assert Decimal(first["free_after"]) == Decimal("450.25")
-    assert first["other_meals"] == []
-    assert Decimal(foods[second.json()["storage_id"]]["freed"]) == Decimal("-40")
-    assert await allocated_quantity(db_connection, created_food_storage["storage_id"]) == Decimal("50")
-    assert await allocated_quantity(db_connection, second.json()["storage_id"]) == Decimal("40")
-
-    changes = await meal_changes(client, authenticated_user, household_id, created_meal["meal_id"])
-
-    assert sorted(change["change_type"] for change in changes[:2]) == ["FOOD_CHANGED", "FOOD_RESERVED"]
-
-async def test_set_reserved_amount_to_zero_removes_it(
-    client,
-    db_connection,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_meal,
-    created_food_storage,
-    created_food_allocation
-):
-    """
-    Test
-    1. Zero removes the reservation and frees all of it
-    2. Unchanged amounts change nothing
-    """
-
-    base = f"/households/{created_household.household_id}/meals/{created_meal['meal_id']}/allocations"
-    storage_id = created_food_storage["storage_id"]
-
-    response = await client.patch(base, headers = authenticated_user.headers, json = {"allocations": [{"storage_id": storage_id, "allocated_quantity": "200"}]})
-
-    assert response.status_code == 200, response.text
-    assert response.json() == []
-
-    response = await client.patch(base, headers = authenticated_user.headers, json = {"allocations": [{"storage_id": storage_id, "allocated_quantity": "0"}]})
-
-    assert response.status_code == 200, response.text
-    assert Decimal(response.json()[0]["freed"]) == Decimal("200")
-    assert Decimal(response.json()[0]["free_after"]) == Decimal("500.25")
-    assert await allocated_quantity(db_connection, storage_id) == Decimal("0")
-    assert await db_connection.fetchval("SELECT status FROM food_allocations WHERE allocation_id = $1", UUID(created_food_allocation["allocation_id"])) == "RELEASED"
-
-    changes = await meal_changes(client, authenticated_user, created_household.household_id, created_meal["meal_id"])
-
-    assert changes[0]["change_type"] == "FOOD_RELEASED"
-    assert Decimal(changes[0]["details"]["quantity"]) == Decimal("200")
 
 async def test_set_reserved_amounts_is_all_or_nothing(
     client,

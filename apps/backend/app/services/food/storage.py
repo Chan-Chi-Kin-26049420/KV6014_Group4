@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -205,6 +206,20 @@ async def get_unplanned_food_storage_by_household_id(
         household.household_id
     )
 
+# How far back used-up food is suggested for buying again
+USED_UP_DAYS = 14
+
+async def get_used_up_food_by_household_id(
+    household: HouseholdAccess,
+) -> list[Record]:
+    """ Food used up in the last two weeks that the household has none of now, so it can be bought again """
+
+    return await food_storage.get_used_up_food_by_household_id(
+        household.connection,
+        household_id = household.household_id,
+        since = datetime.now(timezone.utc) - timedelta(days = USED_UP_DAYS)
+    )
+
 # Update
 
 async def update_food_storage(
@@ -230,6 +245,12 @@ async def update_food_storage(
 
         validate_food_storage_quantity(storage, changes.get("current_quantity"))
 
+        # Freezing keeps the day it went in; food already frozen keeps its first day
+        frozen_at = storage["frozen_at"]
+
+        if "is_frozen" in changes:
+            frozen_at = (frozen_at or datetime.now(timezone.utc)) if changes["is_frozen"] else None
+
         record = await food_storage.update_food_storage(
             household.connection,
             household_id = household.household_id,
@@ -238,7 +259,8 @@ async def update_food_storage(
             is_opened = changes.get("is_opened", storage["is_opened"]),
             food_state = changes.get("food_state", storage["food_state"]),
             is_leftover = changes.get("is_leftover", storage["is_leftover"]),
-            storage_location = changes.get("storage_location", storage["storage_location"])
+            storage_location = changes.get("storage_location", storage["storage_location"]),
+            frozen_at = frozen_at
         )
 
         if record is None:
@@ -277,6 +299,17 @@ async def update_food_storage(
                 event_type = "UPDATED",
                 change_type = field.upper(),
                 change_value = change_value,
+                user_id = household.user_id
+            )
+
+        if (storage["frozen_at"] is None) != (record["frozen_at"] is None):
+            await food_history.create_food_history(
+                household.connection,
+                household_id = household.household_id,
+                storage_id = storage_id,
+                event_type = "UPDATED",
+                change_type = "IS_FROZEN",
+                change_value = "true" if record["frozen_at"] is not None else "false",
                 user_id = household.user_id
             )
 

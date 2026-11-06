@@ -2,6 +2,8 @@ import { state } from "../data/state.js";
 import { getFoodNeeds, getFoodStock, useFirstStorage } from "../services/food.js";
 import { getInvitations } from "../services/households.js";
 import { getMeals, nextPlannedMeal } from "../services/meals.js";
+import { getNotifications } from "../services/notifications.js";
+import { ICONS } from "../ui/assets.js";
 import { fridgeNote, header, tabbar } from "../ui/components.js";
 import { mealWhenLabel } from "../ui/labels.js";
 import { loadScreen, paint } from "../ui/screen.js";
@@ -11,28 +13,37 @@ export function renderHome() {
 
   tabbar("home");
 
-  const frame = `<div class="home-greeting">${header(escapeHtml(greeting()))}</div>`;
+  const frame = homeFrame(0);
 
   loadScreen({ frame, label: "Loading your household…" }, async () => {
 
-    const [stock, meals, invitations, needs] = await Promise.all([
+    const [stock, meals, invitations, needs, messages] = await Promise.all([
       getFoodStock({ unplanned: true }),
       getMeals(),
       getInvitations(),
-      getFoodNeeds()
+      getFoodNeeds(),
+      getNotifications()
     ]);
 
-    return { stock, meals, invitations, needs };
+    return { stock, meals, invitations, needs, unread: messages.unread_count };
 
-  }, data => showHome(frame, data));
+  }, data => showHome(data));
 
 }
 
-// The kitchen note says everything Home needs at a glance; the tabs hold the detail
-function showHome(frame, { stock, meals, invitations, needs }) {
+function homeFrame(unread) {
+
+  const label = unread ? `Messages, ${plural(unread, "unread message")}` : "Messages";
+  const bell = `<button class="icon-btn bell" data-go="notifications" aria-label="${label}">${ICONS.bell}${unread ? `<span class="badge" aria-hidden="true">${unread > 9 ? "9+" : unread}</span>` : ""}</button>`;
+
+  return `<div class="home-greeting">${header(escapeHtml(greeting()), bell)}</div>`;
+
+}
+
+function showHome({ stock, meals, invitations, needs, unread }) {
 
   paint(`
-    ${frame}
+    ${homeFrame(unread)}
     ${invitations.length ? `<button class="btn btn-soft mb16" data-go="households">View ${plural(invitations.length, "household invitation")}</button>` : ""}
     ${fridgeNote("Kitchen note", noteLines(stock, meals, needs))}
     <button class="btn btn-primary" data-go="updates">Talk to AI for update</button>`);
@@ -63,14 +74,13 @@ function noteLines(stock, meals, needs) {
   }
 
   lines.push(stock.unplanned.length
-    ? { label: "Not planned", value: plural(stock.unplanned.length, "food") }
+    ? { label: "Not planned", value: plural(stock.unplanned.length, "food"), go: "inventory", view: "unplanned" }
     : { label: "Not planned", value: "Everything has a meal" });
 
   return lines;
 
 }
 
-// Show up to three names, then how many more
 function listNames(names) {
 
   const shown = names.slice(0, 3).join(", ");
@@ -78,7 +88,6 @@ function listNames(names) {
 
 }
 
-// A friendly greeting for the time of day
 function greeting() {
 
   const hour = new Date().getHours();

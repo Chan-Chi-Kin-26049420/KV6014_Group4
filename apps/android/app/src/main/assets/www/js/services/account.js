@@ -32,6 +32,13 @@ export async function loadAccount() {
 
 }
 
+export async function updateAccount(changes) {
+
+  state.user = await apiRequest("/users/me", { method: "PATCH", body: changes });
+  return state.user;
+
+}
+
 export async function logout() {
 
   await apiRequest("/auth/logout", { method: "POST" });

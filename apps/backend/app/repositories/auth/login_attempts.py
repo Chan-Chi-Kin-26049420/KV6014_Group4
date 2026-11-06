@@ -1,5 +1,4 @@
 from datetime import datetime
-from ipaddress import IPv4Address, IPv6Address
 from typing import Literal
 from uuid import UUID
 
@@ -11,19 +10,17 @@ async def create_login_attempt(
     connection: Connection,
     *,
     attempted_email: str,
-    ip_address: IPv4Address | IPv6Address | None,
     outcome: Literal["SUCCESS", "FAILED", "THROTTLED"],
     user_id: UUID | None = None
 ) -> None:
 
     await connection.execute(
         """
-        INSERT INTO login_attempts (user_id, attempted_email, ip_address, outcome)
-        VALUES ($1, $2, $3, $4)
+        INSERT INTO login_attempts (user_id, attempted_email, outcome)
+        VALUES ($1, $2, $3)
         """,
         user_id,
         attempted_email,
-        ip_address,
         outcome
     )
 

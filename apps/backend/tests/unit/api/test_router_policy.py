@@ -10,7 +10,11 @@ separately_handled_operations = {
     ("GET", "/health/db"),
     ("POST", "/auth/register"),
     ("POST", "/auth/login"),
-    ("POST", "/auth/logout")
+    ("POST", "/auth/logout"),
+    ("GET", "/auth/providers"),
+    ("GET", "/auth/github/start"),
+    ("GET", "/auth/github/callback"),
+    ("POST", "/auth/github/session")
 }
 
 protected_operations = []

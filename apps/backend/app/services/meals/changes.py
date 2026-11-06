@@ -10,6 +10,7 @@ from app.repositories.food import allocations as food_allocations, storage as fo
 from app.repositories.meals import attendance, changes, meals, suggestions
 from app.services.households.access import HouseholdAccess
 from app.services.meals.meals import get_meal_by_id, get_meal_by_id_for_update, is_upcoming_meal, validate_local_date, validate_meal_date
+from app.services.notifications.notifications import create_meal_change_notifications
 
 # Create
 
@@ -22,13 +23,21 @@ async def create_meal_change(
 ) -> None:
 
     # Dates, ids and quantities are stored as text, as they are sent in responses
-    await changes.create_meal_change(
+    record = await changes.create_meal_change(
         household.connection,
         household_id = household.household_id,
         meal_id = meal_id,
         user_id = household.user_id,
         change_type = change_type,
         details = dumps(details, default = str)
+    )
+
+    # The rest of the household is told in the same transaction, so a change that rolls back tells no one
+    await create_meal_change_notifications(
+        household.connection,
+        household_id = household.household_id,
+        meal_change_id = record["meal_change_id"],
+        changed_by = household.user_id
     )
 
 # Read

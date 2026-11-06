@@ -46,5 +46,6 @@ FoodHistoryEventType = Literal[
     "CREATED",
     "UPDATED",
     "CONSUMED",
-    "DISCARDED"
+    "DISCARDED",
+    "CONVERTED"
 ]
