@@ -38,6 +38,22 @@ function preferenceClashes(members, reserved, recipe) {
 
 }
 
+// A warning when reserved food or the recipe clashes with someone eating; empty when nothing does
+export function preferenceWarning(members, reserved, recipe) {
+
+  const clashes = preferenceClashes(members, reserved, recipe);
+
+  if (!clashes.length) {
+    return "";
+  }
+
+  return `
+    <div class="preference-warning ${clashes.some(clash => clash.allergy) ? "allergy" : ""}" role="note">
+      ${clashes.map(clash => `<p>${escapeHtml(clash.text)}</p>`).join("")}
+    </div>`;
+
+}
+
 export function preferenceSection(members, reserved, recipe) {
 
   if (!members.length) {
@@ -48,14 +64,10 @@ export function preferenceSection(members, reserved, recipe) {
       </div>`;
   }
 
-  const clashes = preferenceClashes(members, reserved, recipe);
   const label = diet => DIETS.find(([value]) => value === diet)?.[1] || diet;
 
   return `
-    ${clashes.length ? `
-      <div class="preference-warning ${clashes.some(clash => clash.allergy) ? "allergy" : ""}" role="note">
-        ${clashes.map(clash => `<p>${escapeHtml(clash.text)}</p>`).join("")}
-      </div>` : ""}
+    ${preferenceWarning(members, reserved, recipe)}
     <div class="list-card" id="meal-preferences">
       ${members.map(member => `
         <div class="preference-row">

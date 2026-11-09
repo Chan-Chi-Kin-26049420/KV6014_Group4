@@ -39,6 +39,11 @@ class MealResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+class MealListResponse(MealResponse):
+    """ Response: Meal information with how many people are eating """
+
+    attending_count: int
+
 class MealSummary(BaseModel):
     """ Response: Short summary of a planned meal """
 

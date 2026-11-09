@@ -15,7 +15,7 @@ export function renderUpdateInput(draft) {
   paint(`
     ${topbar("AI Helper")}
     <div class="helper-chat with-composer" role="log" aria-label="Conversation with AI Helper" aria-live="polite">${helperIntro()}${receiptMessages(draft)}</div>
-    ${composer("update-input", { value: draft.text, placeholder: "Type or say what changed", disabled: draft.pending, receipt: true })}`);
+    ${composer("update-input", { value: draft.text, placeholder: "What changed?", disabled: draft.pending, receipt: true })}`);
 
   bindComposer("update-input", value => draft.text = value, () => requestInterpretation(draft, draft.clarifications));
   bindReceipt(draft);

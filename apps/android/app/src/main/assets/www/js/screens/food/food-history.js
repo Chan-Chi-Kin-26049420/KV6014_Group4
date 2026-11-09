@@ -1,6 +1,30 @@
+import { route } from "../../data/state.js";
+import { getStorage, getStorageHistory } from "../../services/food.js";
+import { tabbar, topbar } from "../../ui/components.js";
+import { loadScreen, paint } from "../../ui/screen.js";
 import { dateTimeLabel, enumLabel, escapeHtml, qtyLabel } from "../../utils/format.js";
 
-export function historyList(history, unit) {
+// Every change to one food, newest first
+export function renderFoodHistory() {
+
+  tabbar("inventory");
+
+  const storageId = route.params.id;
+
+  loadScreen({ frame: topbar("History"), label: "Loading history…" }, async () => {
+
+    const [storage, history] = await Promise.all([getStorage(storageId), getStorageHistory(storageId)]);
+
+    return { storage, history };
+
+  }, ({ storage, history }) => paint(`
+    ${topbar("History")}
+    <p class="muted mb16">${escapeHtml(storage.name)}</p>
+    ${historyList(history, storage.unit)}`));
+
+}
+
+function historyList(history, unit) {
 
   return `
     <div class="card timeline">

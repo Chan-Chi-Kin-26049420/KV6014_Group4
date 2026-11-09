@@ -321,69 +321,84 @@ async def update_food_allocations(
             food = await food_storage.get_food_storage_by_storage_id(household.connection, household_id = household.household_id, storage_id = storage_id)
             free = max(Decimal(storage["current_quantity"]) - Decimal(storage["allocated_quantity"]), Decimal("0"))
 
-            if target > reserved:
-
-                if storage["status"] != "AVAILABLE" or await food_storage.increase_allocated_quantity(
-                    household.connection,
-                    household_id = household.household_id,
-                    storage_id = storage_id,
-                    allocated_quantity = target - reserved
-                ) is None:
-                    raise HTTPException(
-                        status_code = 409,
-                        detail = f"Only {quantity_label(free, storage['unit'])} more {food['name']} is free"
-                    )
-
-            elif target < reserved:
-                await food_storage.decrease_allocated_quantity(
-                    household.connection,
-                    household_id = household.household_id,
-                    storage_id = storage_id,
-                    allocated_quantity = reserved - target
-                )
-
-            # One reservation per food: keep the first, release any others
-            if target > 0 and rows:
-                await food_allocations.update_food_allocation_quantity(
-                    household.connection,
-                    household_id = household.household_id,
-                    allocation_id = rows[0]["allocation_id"],
-                    allocated_quantity = target
-                )
-            elif target > 0:
-                await food_allocations.create_food_allocation(
-                    household.connection,
-                    household_id = household.household_id,
-                    storage_id = storage_id,
-                    meal_id = meal_id,
-                    allocated_quantity = target
-                )
-
-            for row in rows[1:] if target > 0 else rows:
-                await food_allocations.update_food_allocation_status(
-                    household.connection,
-                    household_id = household.household_id,
-                    allocation_id = row["allocation_id"],
-                    status = "RELEASED"
-                )
+            await update_reserved_stock(household, storage = storage, name = food["name"], reserved = reserved, target = target)
+            await update_meal_allocations(household, meal_id = meal_id, storage_id = storage_id, rows = rows, target = target)
 
             if target == reserved:
                 continue
 
-            if not rows:
-                change_type, details = "FOOD_RESERVED", {"quantity": target}
-            elif target == 0:
-                change_type, details = "FOOD_RELEASED", {"quantity": reserved}
-            else:
-                change_type, details = "FOOD_CHANGED", {"from": reserved, "to": target}
-
-            await create_meal_change(
-                household,
-                meal_id = meal_id,
-                change_type = change_type,
-                details = {"storage_id": storage_id, "name": food["name"], "unit": storage["unit"], **details}
-            )
+            await create_reservation_change(household, meal_id = meal_id, storage = storage, name = food["name"], rows = rows, reserved = reserved, target = target)
             freed[storage_id] = reserved - target
             free_before[storage_id] = free
 
         return await get_affected_food(household, meal_id = meal_id, freed = freed, free_before = free_before) if freed else []
+
+async def update_reserved_stock(household: HouseholdAccess, *, storage: Record, name: str, reserved: Decimal, target: Decimal) -> None:
+    """ Move the food's reserved total by the difference; more is reserved only while that much is free """
+
+    free = max(Decimal(storage["current_quantity"]) - Decimal(storage["allocated_quantity"]), Decimal("0"))
+
+    if target > reserved:
+
+        if storage["status"] != "AVAILABLE" or await food_storage.increase_allocated_quantity(
+            household.connection,
+            household_id = household.household_id,
+            storage_id = storage["storage_id"],
+            allocated_quantity = target - reserved
+        ) is None:
+            raise HTTPException(
+                status_code = 409,
+                detail = f"Only {quantity_label(free, storage['unit'])} more {name} is free"
+            )
+
+    elif target < reserved:
+        await food_storage.decrease_allocated_quantity(
+            household.connection,
+            household_id = household.household_id,
+            storage_id = storage["storage_id"],
+            allocated_quantity = reserved - target
+        )
+
+async def update_meal_allocations(household: HouseholdAccess, *, meal_id: UUID, storage_id: UUID, rows: list, target: Decimal) -> None:
+    """ One reservation per food: keep the first with the new amount, release any others """
+
+    if target > 0 and rows:
+        await food_allocations.update_food_allocation_quantity(
+            household.connection,
+            household_id = household.household_id,
+            allocation_id = rows[0]["allocation_id"],
+            allocated_quantity = target
+        )
+    elif target > 0:
+        await food_allocations.create_food_allocation(
+            household.connection,
+            household_id = household.household_id,
+            storage_id = storage_id,
+            meal_id = meal_id,
+            allocated_quantity = target
+        )
+
+    for row in rows[1:] if target > 0 else rows:
+        await food_allocations.update_food_allocation_status(
+            household.connection,
+            household_id = household.household_id,
+            allocation_id = row["allocation_id"],
+            status = "RELEASED"
+        )
+
+async def create_reservation_change(household: HouseholdAccess, *, meal_id: UUID, storage: Record, name: str, rows: list, reserved: Decimal, target: Decimal) -> None:
+    """ Record on the meal whether the food was reserved, released or changed """
+
+    if not rows:
+        change_type, details = "FOOD_RESERVED", {"quantity": target}
+    elif target == 0:
+        change_type, details = "FOOD_RELEASED", {"quantity": reserved}
+    else:
+        change_type, details = "FOOD_CHANGED", {"from": reserved, "to": target}
+
+    await create_meal_change(
+        household,
+        meal_id = meal_id,
+        change_type = change_type,
+        details = {"storage_id": storage["storage_id"], "name": name, "unit": storage["unit"], **details}
+    )

@@ -1,13 +1,12 @@
 import { rememberCurrentView, state } from "../../data/state.js";
 import { renameHousehold } from "../../services/households.js";
-import { tabbar, toast, topbar } from "../../ui/components.js";
+import { linkRow, tabbar, toast, topbar } from "../../ui/components.js";
 import { $ } from "../../ui/dom.js";
 import { formError, inputField } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
 import { go } from "../../ui/navigation.js";
 import { paint } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
-import { linkRow } from "./profile.js";
 
 // The current household: its name, and the way to its members and invitations
 export function renderManageHousehold() {

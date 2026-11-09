@@ -27,6 +27,9 @@ public class SpeechBridge {
 
     public static final String NAME = "FoodPlanSpeech";
 
+    // Keep listening through pauses while the button is held; some phones may stop sooner
+    private static final long HOLD_SILENCE_MILLIS = 10000L;
+
     private final AppCompatActivity activity;
     private final WebView webView;
     private final ActivityResultLauncher<String> microphonePermission;
@@ -109,6 +112,8 @@ public class SpeechBridge {
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag());
         intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, HOLD_SILENCE_MILLIS);
+        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, HOLD_SILENCE_MILLIS);
 
         recognizer.startListening(intent);
 
@@ -136,7 +141,7 @@ public class SpeechBridge {
         switch (error) {
             case SpeechRecognizer.ERROR_NO_MATCH:
             case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
-                return "I didn't catch that. Tap the microphone and try again.";
+                return "I didn't catch that. Hold the microphone and try again.";
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
                 return "Allow microphone access for FoodPlan in Settings to talk to AI Helper.";
             case SpeechRecognizer.ERROR_NETWORK:

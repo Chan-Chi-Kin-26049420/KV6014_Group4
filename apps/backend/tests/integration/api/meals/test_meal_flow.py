@@ -73,11 +73,12 @@ async def test_get_meals_by_household_id(
     authenticated_user: AuthenticatedUser,
     created_household: HouseholdResponse,
     created_meal,
+    created_meal_attendance,
     another_household_meal
 ):
     """
     Test
-    1. The meal list contains the household's meal
+    1. The meal list contains the household's meal with how many people are eating
     2. Meals belonging to another household are excluded
     """
 
@@ -96,7 +97,8 @@ async def test_get_meals_by_household_id(
         "meal_type": "DINNER",
         "description": "Chicken rice",
         "remarks": None,
-        "status": "PLANNED"
+        "status": "PLANNED",
+        "attending_count": 1
     }]
 
 # Update

@@ -1,8 +1,8 @@
 import { route } from "../../data/state.js";
-import { getStorage, getStorageAvailability, getStorageConversions, getStorageHistory, updateStorage } from "../../services/food.js";
+import { getStorage, getStorageAvailability, getStorageConversions, updateStorage } from "../../services/food.js";
 import { compareMeals, getMeals, isUpcomingMeal } from "../../services/meals.js";
 import { emoji, tintStyle } from "../../ui/assets.js";
-import { sectionHead, statusTags, tabbar, toast, topbar } from "../../ui/components.js";
+import { linkRow, sectionHead, statusTags, tabbar, toast, topbar } from "../../ui/components.js";
 import { $ } from "../../ui/dom.js";
 import { formError } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
@@ -10,7 +10,6 @@ import { mealWhenLabel } from "../../ui/labels.js";
 import { loadScreen, paint, reloadScreen } from "../../ui/screen.js";
 import { addedLabel, enumLabel, escapeHtml, qtyLabel } from "../../utils/format.js";
 import { bindConversions, conversionSections } from "./food-conversions.js";
-import { historyList } from "./food-history.js";
 
 const UPCOMING_SHOWN = 3;
 
@@ -26,20 +25,19 @@ export function renderFood() {
     const available = storage.status === "AVAILABLE";
 
     // Only available stock has reservations to show and meals to go to
-    const [availability, history, conversions, meals] = await Promise.all([
+    const [availability, conversions, meals] = await Promise.all([
       available ? getStorageAvailability(storageId) : null,
-      getStorageHistory(storageId),
       getStorageConversions(storageId),
       available ? getMeals() : []
     ]);
 
-    return { storage, availability, history, conversions, meals };
+    return { storage, availability, conversions, meals };
 
   }, showFood);
 
 }
 
-function showFood({ storage, availability, history, conversions, meals }, isCurrent) {
+function showFood({ storage, availability, conversions, meals }, isCurrent) {
 
   const editable = storage.status === "AVAILABLE";
   const free = availability ? Number(availability.remaining_quantity) : 0;
@@ -57,11 +55,10 @@ function showFood({ storage, availability, history, conversions, meals }, isCurr
           ${free > 0 ? `<button class="btn btn-soft" data-go="convert-food" data-id="${storage.storage_id}">Make something</button>` : ""}
         </div>
         ${formError("mt4", "freeze-error")}
-      </div>` : '<p class="muted mt16 mb16">This food is used up or discarded. Its history stays below.</p>'}
+      </div>` : '<p class="muted mt16 mb16">This food is used up or discarded. Its history is kept below.</p>'}
     ${conversionSections(conversions)}
     ${free > 0 ? upcomingMeals(meals) : ""}
-    <h2 class="mb8">History</h2>
-    ${historyList(history, storage.unit)}`);
+    <div class="list-card">${linkRow("food-history", "History", "", storage.storage_id)}</div>`);
 
   if (editable) {
     bindFreeze(storage, isCurrent);

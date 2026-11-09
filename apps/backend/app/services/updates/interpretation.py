@@ -21,8 +21,66 @@ async def interpret_update(
     data: UpdateInterpretationRequest,
     qwen_client: QwenClient
 ) -> UpdateReviewResponse:
+    """ Turn a written update into proposed changes, checked and reviewed before anything is saved """
 
-    # Send only food and meal details needed to interpret this household's update
+    context, storage_by_id, meals_by_id = await get_update_context(household, data = data)
+
+    if data.clarifications:
+        validate_clarifications(data.clarifications, storage_by_id = storage_by_id, meals_by_id = meals_by_id)
+        context["clarifications"] = [answer.model_dump(mode = "json", exclude_none = True) for answer in data.clarifications]
+
+    # No household records are changed while waiting for the external service
+    interpretation = await create_interpretation(qwen_client, context)
+
+    # Clarification must finish before any part of a mixed update is offered for saving
+    if interpretation.questions:
+        interpretation.changes = []
+
+    validate_interpretation_records(interpretation, storage_by_id = storage_by_id, meals_by_id = meals_by_id)
+
+    return await review_update_changes(household, data = interpretation, local_date = data.local_date)
+
+async def create_interpretation(qwen_client: QwenClient, context: dict) -> UpdateInterpretation:
+    """ Ask AI Helper, refusing early when the prompt would not fit the model """
+
+    system_prompt = update_system_prompt + "\nJSON schema:\n" + dumps(UpdateInterpretation.model_json_schema(), separators = (",", ":"))
+    user_prompt = dumps(context, ensure_ascii = False, separators = (",", ":"))
+    model = qwen_client.get_model()
+
+    # Use a conservative byte budget and leave room for response and message framing
+    if len((system_prompt + user_prompt).encode("utf-8")) + model.default_output + 1024 > model.context_window:
+        raise HTTPException(
+            status_code = 422,
+            detail = "There is too much household context for this model. Use the manual forms."
+        )
+
+    try:
+
+        result = await qwen_client.create_json_response(
+            system_prompt = system_prompt,
+            user_prompt = user_prompt
+        )
+        return UpdateInterpretation.model_validate(result)
+
+    except QwenError as error:
+
+        raise HTTPException(
+            status_code = 503,
+            detail = "The update could not be interpreted. Please try again or use the manual forms."
+        ) from error
+
+    except ValidationError as error:
+
+        raise HTTPException(
+            status_code = 502,
+            detail = "The suggested update was invalid. Please reword your update and try again."
+        ) from error
+
+# Read
+
+async def get_update_context(household: HouseholdAccess, *, data: UpdateInterpretationRequest) -> tuple[dict, dict, dict]:
+    """ Only the food and meal details needed to interpret this household's update, with both by id for checking """
+
     storage = await food_storage.get_available_food_storage_by_household_id(household)
     planned_meals = await meals.get_meals_by_household_id(household)
     storage_by_id = {str(record["storage_id"]): record for record in storage}
@@ -70,63 +128,28 @@ async def interpret_update(
         ]
     }
 
-    if data.clarifications:
+    return context, storage_by_id, meals_by_id
 
-        for answer in data.clarifications:
+def validate_clarifications(clarifications, *, storage_by_id: dict, meals_by_id: dict) -> None:
+    """ Answers must pick food and meals that are still in the household """
 
-            if answer.selected_storage_id is not None and str(answer.selected_storage_id) not in storage_by_id:
-                raise HTTPException(
-                    status_code = 409,
-                    detail = "A selected food record is no longer available in this household. Please revise your update."
-                )
+    for answer in clarifications:
 
-            if answer.selected_meal_id is not None and str(answer.selected_meal_id) not in meals_by_id:
-                raise HTTPException(
-                    status_code = 409,
-                    detail = "A selected meal is no longer in this household's upcoming plan. Please revise your update."
-                )
+        if answer.selected_storage_id is not None and str(answer.selected_storage_id) not in storage_by_id:
+            raise HTTPException(
+                status_code = 409,
+                detail = "A selected food record is no longer available in this household. Please revise your update."
+            )
 
-        context["clarifications"] = [answer.model_dump(mode = "json", exclude_none = True) for answer in data.clarifications]
+        if answer.selected_meal_id is not None and str(answer.selected_meal_id) not in meals_by_id:
+            raise HTTPException(
+                status_code = 409,
+                detail = "A selected meal is no longer in this household's upcoming plan. Please revise your update."
+            )
 
-    system_prompt = update_system_prompt + "\nJSON schema:\n" + dumps(UpdateInterpretation.model_json_schema(), separators = (",", ":"))
-    user_prompt = dumps(context, ensure_ascii = False, separators = (",", ":"))
-    model = qwen_client.get_model()
+def validate_interpretation_records(interpretation: UpdateInterpretation, *, storage_by_id: dict, meals_by_id: dict) -> None:
+    """ Food and meals AI Helper names must come from the context it was given """
 
-    # Use a conservative byte budget and leave room for response and message framing
-    if len((system_prompt + user_prompt).encode("utf-8")) + model.default_output + 1024 > model.context_window:
-        raise HTTPException(
-            status_code = 422,
-            detail = "There is too much household context for this model. Use the manual forms."
-        )
-
-    # No household records are changed while waiting for the external service
-    try:
-
-        result = await qwen_client.create_json_response(
-            system_prompt = system_prompt,
-            user_prompt = user_prompt
-        )
-        interpretation = UpdateInterpretation.model_validate(result)
-
-    except QwenError as error:
-
-        raise HTTPException(
-            status_code = 503,
-            detail = "The update could not be interpreted. Please try again or use the manual forms."
-        ) from error
-
-    except ValidationError as error:
-
-        raise HTTPException(
-            status_code = 502,
-            detail = "The suggested update was invalid. Please reword your update and try again."
-        ) from error
-
-    # Clarification must finish before any part of a mixed update is offered for saving
-    if interpretation.questions:
-        interpretation.changes = []
-
-    # Provider identifiers must come from the context it was given
     for change in interpretation.changes:
 
         if hasattr(change, "storage_id") and str(change.storage_id) not in storage_by_id:
@@ -140,5 +163,3 @@ async def interpret_update(
                 status_code = 502,
                 detail = "The suggested meal was not in the supplied household context."
             )
-
-    return await review_update_changes(household, data = interpretation, local_date = data.local_date)

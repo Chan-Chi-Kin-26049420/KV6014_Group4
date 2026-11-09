@@ -30,7 +30,7 @@ export function renderInventory() {
 
   // Each visit starts with no search or category filter
   const view = VIEWS[route.params.view] ? route.params.view : "all";
-  const filter = { search: "", category: "All", view, sort: "use-first" };
+  const filter = { search: "", category: "All", view, sort: "use-first", open: view !== "all" };
 
   loadScreen({ frame: FRAME, label: "Loading your food…" }, () => getFoodStock(), ({ available }) => showInventory(available, filter));
 
@@ -47,15 +47,23 @@ function showInventory(stock, filter) {
   paint(`
     ${FRAME}
     ${stock.length ? kitchenSummary(stock) : ""}
-    <div class="tabs-mini views" role="group" aria-label="Show">
-      ${Object.entries(VIEWS).map(([key, label]) => `<button class="${filter.view === key ? "on" : ""}" data-view-choice="${key}" aria-pressed="${filter.view === key}">${label}</button>`).join("")}
+    <div class="search-row">
+      <div class="search">${ICONS.search}<input id="search" aria-label="Search inventory" value="${escapeHtml(filter.search)}" placeholder="Search your food"></div>
+      <button class="filter-button ${filterCount(filter) ? "on" : ""}" type="button" id="filter-button" aria-expanded="${filter.open}" aria-controls="filters">${ICONS.filter}<span>Filter${filterCount(filter) ? ` (${filterCount(filter)})` : ""}</span></button>
     </div>
-    <div class="search">${ICONS.search}<input id="search" aria-label="Search inventory" value="${escapeHtml(filter.search)}" placeholder="Search your food"></div>
+    <div class="filters card mb12" id="filters" ${filter.open ? "" : "hidden"}>
+      <p class="field-label">Show</p>
+      <div class="tabs-mini views" role="group" aria-label="Show">
+        ${Object.entries(VIEWS).map(([key, label]) => `<button class="${filter.view === key ? "on" : ""}" data-view-choice="${key}" aria-pressed="${filter.view === key}">${label}</button>`).join("")}
+      </div>
+      ${categories.length > 2 ? `
+        <p class="field-label">Category</p>
+        <div class="chips mb12">
+          ${categories.map(category => `<button class="chip ${filter.category === category ? "active" : ""}" data-category="${escapeHtml(category)}" aria-pressed="${filter.category === category}">${escapeHtml(category)}</button>`).join("")}
+        </div>` : ""}
+      <div class="inventory-sort">${selectField("Sort by", { id: "sort", name: "sort", value: filter.sort, options: SORTS })}</div>
+    </div>
     <button class="link clear-search" id="clear-search" ${isFiltered(filter) ? "" : "hidden"}>Clear search and filters</button>
-    <div class="chips mb8">
-      ${categories.map(category => `<button class="chip ${filter.category === category ? "active" : ""}" data-category="${escapeHtml(category)}" aria-pressed="${filter.category === category}">${escapeHtml(category)}</button>`).join("")}
-    </div>
-    <div class="inventory-sort">${selectField("Sort by", { id: "sort", name: "sort", value: filter.sort, options: SORTS })}</div>
     <div id="inventory-results">${inventoryResults(stock, filter)}</div>`);
 
   bindInventory(stock, filter);
@@ -182,15 +190,21 @@ function bindInventory(stock, filter) {
     };
   });
 
+  $("#filter-button").onclick = () => {
+    filter.open = !filter.open;
+    showInventory(stock, filter);
+  };
+
   $("#sort").onchange = event => {
     filter.sort = event.target.value;
-    showResults(stock, filter);
+    showInventory(stock, filter);
   };
 
   $("#clear-search").onclick = () => {
     filter.search = "";
     filter.category = "All";
     filter.view = "all";
+    filter.sort = "use-first";
     showInventory(stock, filter);
   };
 
@@ -205,6 +219,13 @@ function showResults(stock, filter) {
 
 function isFiltered(filter) {
 
-  return filter.search.trim() !== "" || filter.category !== "All" || filter.view !== "all";
+  return filter.search.trim() !== "" || filterCount(filter) > 0;
+
+}
+
+// How many of view, category and sort differ from the usual
+function filterCount(filter) {
+
+  return [filter.view !== "all", filter.category !== "All", filter.sort !== "use-first"].filter(Boolean).length;
 
 }

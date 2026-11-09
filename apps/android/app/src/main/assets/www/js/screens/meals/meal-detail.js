@@ -1,18 +1,16 @@
 import { route, state } from "../../data/state.js";
 import { getFoodStock } from "../../services/food.js";
-import { getMeal, getMealAllocations, getMealAttendance, getMealChanges, getMealWishes, isUpcomingMeal, saveMyAttendance } from "../../services/meals.js";
+import { getMeal, getMealAllocations, getMealAttendance, getMealWishes, isUpcomingMeal, saveMyAttendance } from "../../services/meals.js";
 import { getSharedFoodPreferences } from "../../services/preferences.js";
 import { getRecipe } from "../../services/recipes.js";
-import { foodImage, sectionHead, tabbar, topbar } from "../../ui/components.js";
+import { foodImage, linkRow, sectionHead, tabbar, topbar } from "../../ui/components.js";
 import { $ } from "../../ui/dom.js";
 import { formError } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
 import { mealWhenLabel } from "../../ui/labels.js";
 import { loadScreen, paint, reloadScreen } from "../../ui/screen.js";
 import { enumLabel, escapeHtml, plural, qtyLabel, todayISO } from "../../utils/format.js";
-import { changeList } from "./meal-changes.js";
-import { eatingPreferences, preferenceSection } from "./meal-preferences.js";
-import { bindWishes, wishForm, wishRow } from "./wishes.js";
+import { eatingPreferences, preferenceWarning } from "./meal-preferences.js";
 
 export function renderMeal() {
 
@@ -22,18 +20,17 @@ export function renderMeal() {
 
   loadScreen({ frame: topbar("Meal"), label: "Loading meal…" }, async () => {
 
-    const [meal, allocations, attendance, stock, wishes, changes, preferences] = await Promise.all([
+    const [meal, allocations, attendance, stock, wishes, preferences] = await Promise.all([
       getMeal(mealId),
       getMealAllocations(mealId),
       getMealAttendance(mealId),
       getFoodStock(),
       getMealWishes(mealId),
-      getMealChanges(mealId),
       getSharedFoodPreferences()
     ]);
     const recipe = meal.recipe_id ? await getRecipe(meal.recipe_id) : null;
 
-    return { meal, recipe, allocations, attendance, stock: stock.available, wishes, changes, preferences };
+    return { meal, recipe, allocations, attendance, stock: stock.available, wishes, preferences };
 
   }, showMeal);
 
@@ -42,14 +39,14 @@ export function renderMeal() {
 // A picture for the kind of meal, on the meal colour
 const MEAL_PICTURES = { BREAKFAST: "🍳", LUNCH: "🥪", DINNER: "🍲", SNACK: "🍎" };
 
-function showMeal({ meal, recipe, allocations, attendance, stock, wishes, changes, preferences }, isCurrent) {
+// The meal page keeps what is needed every day; wishes and changes open their own pages
+function showMeal({ meal, recipe, allocations, attendance, stock, wishes, preferences }, isCurrent) {
 
-  // Attendance and reservations can only change while the meal is planned; wishes and recipes while it is still to come
+  // Attendance and reservations can only change while the meal is planned
   const planned = meal.status === "PLANNED";
-  const upcoming = isUpcomingMeal(meal);
   const canFinish = planned && meal.meal_date <= todayISO();
   const reserved = reservedFoods(allocations, stock);
-  const eaters = eatingPreferences(preferences, attendance);
+  const waiting = wishes.filter(wish => wish.status === "OPEN").length;
 
   paint(`
     ${topbar("Meal", planned ? `<button class="pill" data-go="edit-meal" data-id="${meal.meal_id}">Edit</button>` : "")}
@@ -59,30 +56,22 @@ function showMeal({ meal, recipe, allocations, attendance, stock, wishes, change
       <button class="btn ${canFinish ? "btn-primary" : "btn-soft"} mb8" data-go="finish-meal" data-id="${meal.meal_id}" ${canFinish ? "" : "disabled"}>Mark finished</button>
       ${canFinish ? "" : '<p class="tiny mb16">You can mark the meal finished from its day onwards.</p>'}` : ""}
 
-    ${sectionHead("What members want")}
-    <div class="list-card" id="wishes">
-      ${wishes.map(wish => wishRow(wish, eaters)).join("") || `<p class="muted wish-empty">${upcoming ? "Nobody has asked for anything yet." : "No wishes for this meal."}</p>`}
-      ${upcoming ? wishForm() : ""}
-    </div>
-    ${upcoming ? `<button class="btn btn-outline mt12" data-go="meal-ideas" data-id="${meal.meal_id}">${recipe ? "Find a different recipe" : "Find recipes"}</button>` : ""}
+    ${preferenceWarning(eatingPreferences(preferences, attendance), reserved, recipe)}
 
     ${sectionHead("Who is eating")}
     <div class="card">${attendanceSection(attendance, planned)}</div>
 
-    ${sectionHead("Food preferences")}
-    ${preferenceSection(eaters, reserved, recipe)}
-
     ${sectionHead("Reserved food", planned && reserved.length ? `<button class="pill" data-go="reserve-food" data-id="${meal.meal_id}">Edit</button>` : "")}
     ${reservedList(reserved, planned ? meal.meal_id : null)}
 
-    ${sectionHead("Changes")}
-    ${changeList(changes)}`);
+    <div class="list-card mt16">
+      ${linkRow("meal-wishes", "What members want", waiting ? `<span class="tag soon">${waiting} waiting</span>` : "", meal.meal_id)}
+      ${linkRow("meal-history", "Changes", "", meal.meal_id)}
+    </div>`);
 
   if (planned) {
     bindAttendance(meal, isCurrent);
   }
-
-  bindWishes($("#wishes"), meal.meal_id, isCurrent);
 
 }
 
@@ -98,13 +87,23 @@ function mealHero(meal, recipe, attendance, reserved) {
         <h2>${escapeHtml(meal.description)}</h2>
         <p class="muted mt4">${escapeHtml(mealWhenLabel(meal.meal_date, meal.meal_type))}</p>
         <dl class="facts">
-          <div><dt>Recipe</dt><dd>${recipe ? `<button class="link" data-go="recipe" data-id="${recipe.recipe_id}">${escapeHtml(recipe.name)}</button>` : "Not chosen yet"}</dd></div>
+          <div><dt>Recipe</dt><dd>${recipeLink(meal, recipe)}</dd></div>
           <div><dt>Eating</dt><dd>${eating === 1 ? "1 person" : `${eating} people`}</dd></div>
           <div><dt>Reserved</dt><dd>${reserved.length ? plural(reserved.length, "food") : "Nothing yet"}</dd></div>
           ${meal.remarks ? `<div><dt>Remarks</dt><dd>${escapeHtml(meal.remarks)}</dd></div>` : ""}
         </dl>
       </div>
     </section>`;
+
+}
+
+function recipeLink(meal, recipe) {
+
+  if (recipe) {
+    return `<button class="link" data-go="recipe" data-id="${recipe.recipe_id}">${escapeHtml(recipe.name)}</button>`;
+  }
+
+  return isUpcomingMeal(meal) ? `<button class="link" data-go="meal-ideas" data-id="${meal.meal_id}">Find recipes</button>` : "Not chosen";
 
 }
 
@@ -130,7 +129,7 @@ function attendanceSection(responses, editable) {
 
 // One line per food, adding up any separate reservations of it; reserved food may have been used up since,
 // so it is not always in the available stock
-function reservedFoods(allocations, stock) {
+export function reservedFoods(allocations, stock) {
 
   const stockById = new Map(stock.map(storage => [storage.storage_id, storage]));
   const foods = new Map();

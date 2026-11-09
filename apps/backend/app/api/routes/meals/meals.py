@@ -4,7 +4,7 @@ from fastapi import APIRouter, status
 
 from app.api.dependencies import CurrentHouseholdMember
 from app.schemas.meals.changes import MealCancelResponse, MealChangeResponse, MealUpdate
-from app.schemas.meals.meals import MealCompletion, MealCreateRequest, MealResponse
+from app.schemas.meals.meals import MealCompletion, MealCreateRequest, MealListResponse, MealResponse
 from app.schemas.meals.recipes import MealFromRecipe, MealPlanResponse, MealRecipeChoice
 from app.services.meals import changes, meals as meal_service, planning
 
@@ -52,7 +52,7 @@ async def plan_meal_from_recipe(
 
 @router.get(
     "",
-    response_model = list[MealResponse]
+    response_model = list[MealListResponse]
 )
 async def get_meals_by_household_id(
     household: CurrentHouseholdMember,
@@ -63,7 +63,7 @@ async def get_meals_by_household_id(
     )
 
     return [
-        MealResponse.model_validate(dict(record))
+        MealListResponse.model_validate(dict(record))
         for record in records
     ]
 

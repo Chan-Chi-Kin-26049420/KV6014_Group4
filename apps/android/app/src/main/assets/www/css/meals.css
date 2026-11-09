@@ -153,6 +153,7 @@
 .meal-hero .visual { height: 150px; background: var(--blue-soft); }
 .meal-hero .big-emoji { font-size: 64px; }
 .meal-hero .facts dd .link { font-weight: 700; text-align: left; }
+.meal-hero .facts div { align-items: center; }
 .reserved-row { display: flex; align-items: center; gap: var(--space-3); padding: 10px 0; }
 .reserved-row + .reserved-row { border-top: 1px solid var(--line); }
 .reserved-row span { flex: 1; min-width: 0; font-weight: 600; }

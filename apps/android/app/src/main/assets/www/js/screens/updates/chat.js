@@ -32,6 +32,8 @@ export function renderUpdateChat(draft) {
 
 }
 
+const HOLD_HINT = "Hold the microphone while you talk.";
+
 // The message box fixed at the bottom of the chat
 // The microphone and camera need the Android app; the camera, for a receipt photo, only shows where asked for
 export function composer(id, { value = "", placeholder = "Type a message", disabled = false, receipt = false } = {}) {
@@ -45,7 +47,7 @@ export function composer(id, { value = "", placeholder = "Type a message", disab
           <input type="file" id="receipt-photo" accept="image/*" hidden>` : ""}
         <label class="sr-only" for="${id}-text">Message to AI Helper</label>
         <textarea id="${id}-text" rows="1" maxlength="4000" required placeholder="${placeholder}">${escapeHtml(value)}</textarea>
-        ${isSpeechAvailable() ? `<button class="composer-tool" type="button" id="${id}-speech" aria-label="Talk instead of typing" aria-pressed="false">${ICONS.mic}</button>` : ""}
+        ${isSpeechAvailable() ? `<button class="composer-tool hold-to-talk" type="button" id="${id}-speech" aria-label="Hold to talk" aria-pressed="false">${ICONS.mic}</button>` : ""}
         <button class="composer-send" type="submit" aria-label="Send to AI Helper">${ICONS.send}</button>
       </fieldset>
     </form>`;
@@ -88,7 +90,7 @@ function fitText(text) {
 
 }
 
-// Tap the microphone to talk and again to stop; what is heard is added after any typed text
+// Hold the microphone to talk and let go to stop; what is heard is added after any typed text
 // Returns a function that stops listening
 function bindSpeech(form, text, showText) {
 
@@ -101,6 +103,11 @@ function bindSpeech(form, text, showText) {
   const placeholder = text.placeholder;
   let typed = "";
   let listening = false;
+  let held = false;
+  // From pressing the button until the phone's last event for that press
+  let waiting = false;
+  // Let go before the phone was ready to listen
+  let tooShort = false;
 
   const setListening = on => {
     listening = on;
@@ -113,6 +120,12 @@ function bindSpeech(form, text, showText) {
     showText([typed, said.trim()].filter(Boolean).join(" "));
   };
 
+  const finish = () => {
+    waiting = false;
+    setListening(false);
+    forgetSpeech(onSpeech);
+  };
+
   const onSpeech = ({ type, text: said }) => {
 
     // The screen was left while listening
@@ -123,41 +136,71 @@ function bindSpeech(form, text, showText) {
     }
 
     if (type === "listening") {
-      setListening(true);
+
+      if (held) {
+        setListening(true);
+      } else {
+        tooShort = true;
+        stopSpeech();
+      }
+
     } else if (type === "partial") {
       heard(said);
     } else if (type === "result") {
+
       heard(said);
-      setListening(false);
-      forgetSpeech(onSpeech);
-    } else {
-      setListening(false);
-      forgetSpeech(onSpeech);
-      if (type === "error") {
-        showFormError(form, said);
+      finish();
+
+      if (tooShort && !said.trim()) {
+        showFormError(form, HOLD_HINT);
       }
+
+    } else {
+
+      finish();
+
+      if (type === "error") {
+        showFormError(form, tooShort ? HOLD_HINT : said);
+      }
+
     }
 
   };
 
-  button.onclick = () => {
+  const release = () => {
+
+    held = false;
 
     if (listening) {
+      setListening(false);
       stopSpeech();
+    }
+
+  };
+
+  button.onpointerdown = event => {
+
+    if (waiting) {
       return;
     }
 
+    // Keep the press even if the finger slides off the button
+    button.setPointerCapture(event.pointerId);
+
+    held = true;
+    waiting = true;
+    tooShort = false;
     typed = text.value.trim();
     showFormError(form, "");
     startSpeech(onSpeech);
 
   };
 
-  return () => {
-    if (listening) {
-      stopSpeech();
-    }
-  };
+  button.onpointerup = release;
+  button.onpointercancel = release;
+  button.oncontextmenu = event => event.preventDefault();
+
+  return release;
 
 }
 

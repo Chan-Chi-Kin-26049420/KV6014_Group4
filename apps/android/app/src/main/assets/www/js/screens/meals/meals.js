@@ -139,10 +139,16 @@ function mealCard(meal, recipeNames) {
       <div class="meal-card-body">
         <p class="tiny meal-type-pill">${enumLabel(meal.meal_type)}</p>
         <strong>${escapeHtml(meal.description)}</strong>
-        <p class="tiny mt8">${recipeName ? escapeHtml(recipeName) : "View meal and reserved food"}</p>
+        <p class="tiny mt8">${eatingLabel(meal.attending_count)}${recipeName ? `, ${escapeHtml(recipeName)}` : ""}</p>
       </div>
       <span class="pill">${enumLabel(meal.status)}</span>
     </button>`;
+
+}
+
+function eatingLabel(count = 0) {
+
+  return count === 1 ? "1 person eating" : `${count} people eating`;
 
 }
 

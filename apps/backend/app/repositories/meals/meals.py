@@ -40,7 +40,13 @@ async def get_meals_by_household_id(
 
     return await connection.fetch(
         """
-        SELECT *
+        SELECT
+            meals.*,
+            (
+                SELECT COUNT(*)
+                FROM meal_attendance
+                WHERE meal_attendance.meal_id = meals.meal_id AND attendance_status = 'ATTENDING'
+            ) AS attending_count
         FROM meals
         WHERE household_id = $1
         ORDER BY meal_date, created_at, meal_id

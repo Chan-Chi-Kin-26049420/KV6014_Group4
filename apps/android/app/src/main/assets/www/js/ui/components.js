@@ -60,6 +60,13 @@ export function sectionHead(title, action = "") {
 
 }
 
+// A row in a list card that opens another page
+export function linkRow(route, label, extra = "", id = "") {
+
+  return `<button class="profile-link" data-go="${route}"${id ? ` data-id="${id}"` : ""}><span>${escapeHtml(label)}</span><span class="row gap8">${extra}<span class="chev">${ICONS.chevron}</span></span></button>`;
+
+}
+
 export function mealNavigation(active) {
 
   return `

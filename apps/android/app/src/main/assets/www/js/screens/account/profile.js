@@ -3,8 +3,7 @@ import { DIETS } from "../../data/options.js";
 import { getHouseholds, getInvitations } from "../../services/households.js";
 import { getNotificationPreferences, updateNotificationPreference } from "../../services/notifications.js";
 import { getMyFoodPreferences } from "../../services/preferences.js";
-import { ICONS } from "../../ui/assets.js";
-import { header, sectionHead, tabbar, toast } from "../../ui/components.js";
+import { header, linkRow, sectionHead, tabbar, toast } from "../../ui/components.js";
 import { screenElement } from "../../ui/dom.js";
 import { checkField } from "../../ui/fields.js";
 import { loadScreen, paint } from "../../ui/screen.js";
@@ -107,11 +106,5 @@ function preferenceSummary(preferences, households) {
       ${preferences.notes ? `<p class="mt8">${escapeHtml(preferences.notes)}</p>` : ""}
       <p class="tiny mt12">${shared.length ? `Shared with ${escapeHtml(shared.join(", "))}` : "Private: no household can see them"}</p>
     </div>`;
-
-}
-
-export function linkRow(route, label, extra = "") {
-
-  return `<button class="profile-link" data-go="${route}"><span>${escapeHtml(label)}</span><span class="row gap8">${extra}<span class="chev">${ICONS.chevron}</span></span></button>`;
 
 }
