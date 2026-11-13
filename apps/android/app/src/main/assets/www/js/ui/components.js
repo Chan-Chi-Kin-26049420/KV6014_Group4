@@ -179,10 +179,10 @@ function noteLine({ label, value, tone = "", go = "", id = "", view = "" }) {
 
 }
 
-export function summaryBanner(title, stats) {
+export function summaryBanner(title, stats, tone = "") {
 
   return `
-    <section class="summary-banner" aria-label="${escapeHtml(title)}">
+    <section class="summary-banner${tone ? ` ${escapeHtml(tone)}` : ""}" aria-label="${escapeHtml(title)}">
       <h2>${escapeHtml(title)}</h2>
       <dl>${stats.map(([number, label]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(number)}</dd></div>`).join("")}</dl>
     </section>`;

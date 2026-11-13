@@ -3,37 +3,86 @@
 .icon-btn.amber { background: var(--amber); color: var(--amber-ink); box-shadow: var(--shadow-soft); }
 .btn-amber { background: var(--amber); color: var(--amber-ink); box-shadow: var(--shadow-soft); }
 
+/* Amber summary, matching Inventory's green banner */
+.summary-banner.shopping {
+  background: linear-gradient(145deg, #f6d078 0%, var(--amber) 55%, #e8b84a 100%);
+  color: var(--amber-ink);
+  box-shadow: 0 10px 22px rgba(106, 71, 11, .18);
+}
+.summary-banner.shopping h2,
+.summary-banner.shopping dd { color: var(--amber-ink); }
+.summary-banner.shopping dt { color: rgba(106, 71, 11, .72); }
+
+/* Empty plans: same centred empty pattern as Inventory */
+.shopping-empty-state { padding: 28px var(--space-5) 24px; }
+.shopping-empty-icon {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 22px;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+  box-shadow: inset 0 0 0 1px rgba(106, 71, 11, .08);
+}
+.shopping-empty-icon svg { width: 34px; height: 34px; }
+.shopping-empty-state .btn { max-width: 240px; margin-left: auto; margin-right: auto; }
+
+/* Soft tip under fridge note / used-up list */
+.shopping-tip {
+  margin: calc(-1 * var(--space-3)) var(--space-1) 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-xs);
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
 /* Plans on the Shopping tab */
-.plan-list { display: grid; gap: var(--space-2); }
+.plan-list { display: grid; gap: var(--space-3); }
 .plan-card {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  padding: 14px var(--space-4);
+  padding: 16px var(--space-4);
   border-radius: var(--radius-sm);
   background: var(--card);
+  border: 1px solid transparent;
   box-shadow: var(--shadow-soft);
   text-align: left;
+  transition: transform .12s ease, box-shadow .12s ease;
 }
-.plan-card .grow { display: grid; gap: 2px; min-width: 0; }
+.plan-card:active { transform: scale(.985); }
+.plan-card .grow { display: grid; gap: 3px; min-width: 0; }
 .plan-card-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
-  border-radius: var(--radius-xs);
+  border-radius: 14px;
   background: var(--amber-soft);
   color: var(--amber-ink);
 }
 .plan-card-icon svg { width: 22px; height: 22px; }
-.plan-card-name { font-weight: 800; font-size: var(--text-lg); overflow-wrap: anywhere; }
-.plan-card-count { font-weight: 700; font-size: var(--text-sm); color: var(--amber-ink); white-space: nowrap; }
-.plan-card.recorded { box-shadow: none; border: 1px solid var(--line); }
+.plan-card-name { font-weight: 800; font-size: var(--text-lg); overflow-wrap: anywhere; letter-spacing: -.01em; }
+.plan-card-count {
+  font-weight: 800;
+  font-size: var(--text-sm);
+  color: var(--amber-ink);
+  white-space: nowrap;
+  padding: 5px 10px;
+  border-radius: var(--round);
+  background: var(--amber-soft);
+}
+.plan-card.recorded { box-shadow: none; border-color: var(--line); background: var(--field); }
 .plan-card.recorded .plan-card-icon { background: var(--green-soft); color: var(--green-dark); }
-.plan-card.recorded .plan-card-count { color: var(--muted); }
+.plan-card.recorded .plan-card-count { color: var(--muted); background: var(--neutral-soft); }
 
 /* Items on a plan, with the warning when buying may be unnecessary */
 .shopping-empty { padding: var(--space-4) 0; }
@@ -63,4 +112,20 @@
 /* Food that ran out, to add to the plan with one tap */
 .chips.wrap { flex-wrap: wrap; overflow: visible; }
 .chips.wrap .chip { display: inline-flex; align-items: center; gap: var(--space-1); }
-.profile-link.used-up { cursor: default; }
+.profile-link.used-up {
+  cursor: default;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.profile-link.used-up .grow { display: grid; gap: 2px; min-width: 0; }
+.used-up-name { font-weight: 800; font-size: var(--text-lg); letter-spacing: -.01em; }
+.used-up-mark {
+  width: 10px;
+  height: 10px;
+  margin-top: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 0 4px var(--amber-soft);
+}
+.used-up-list .profile-link.used-up:last-child { border-bottom: 0; }
