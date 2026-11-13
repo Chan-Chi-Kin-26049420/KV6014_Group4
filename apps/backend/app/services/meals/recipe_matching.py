@@ -46,7 +46,7 @@ def match_ingredients(ingredients, stock, *, now: datetime | None = None) -> tup
             if remaining <= 0:
                 continue
 
-            take = convert_quantity(min(remaining, spare_here), ingredient["unit"], storage["unit"]).quantize(QUANTITY_STEP, ROUND_DOWN)
+            take = min(convert_quantity(remaining, ingredient["unit"], storage["unit"]).quantize(QUANTITY_STEP, ROUND_UP), spare)
 
             if take <= 0:
                 continue

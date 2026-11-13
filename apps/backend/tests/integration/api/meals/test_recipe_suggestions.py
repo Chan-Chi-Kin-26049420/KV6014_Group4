@@ -52,6 +52,40 @@ async def test_choose_recipe_for_a_meal(
     assert await db_connection.fetchval("SELECT source_type FROM recipes WHERE recipe_id = $1", meal["recipe_id"]) == "AI"
     assert await db_connection.fetchval("SELECT allocated_quantity FROM food_storage WHERE storage_id = $1", UUID(created_food_storage["storage_id"])) == Decimal("300.00")
 
+async def test_new_recipe_lets_go_of_food_it_does_not_use(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_food_storage,
+    created_meal
+):
+    """
+    Test
+    1. Choosing a recipe that does not use food kept for the meal lets that food go
+    2. The meal's history says the food was let go
+    """
+
+    base = f"/households/{created_household.household_id}"
+    headers = authenticated_user.headers
+    meal_id = created_meal["meal_id"]
+    storage_id = UUID(created_food_storage["storage_id"])
+
+    await client.patch(f"{base}/meals/{meal_id}/allocations", headers = headers, json = {"allocations": [{"storage_id": str(storage_id), "allocated_quantity": "100"}]})
+
+    response = await client.post(f"{base}/meals/{meal_id}/recipe", headers = headers, json = {
+        "local_date": day(),
+        "recipe": recipe_data("Plain pasta", [{"name": "Pasta", "quantity": "200", "unit": "g"}])
+    })
+
+    assert response.status_code == 200, response.text
+    assert await db_connection.fetchval("SELECT allocated_quantity FROM food_storage WHERE storage_id = $1", storage_id) == Decimal("0.00")
+    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_allocations WHERE storage_id = $1 AND status = 'ACTIVE'", storage_id) == 0
+    assert await db_connection.fetchval(
+        "SELECT COUNT(*) FROM meal_changes WHERE meal_id = $1 AND change_type = 'FOOD_RELEASED'",
+        UUID(meal_id)
+    ) == 1
+
 # Members' wishes
 
 async def test_meal_wishes_are_catered(

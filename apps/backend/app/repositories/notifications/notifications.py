@@ -90,11 +90,16 @@ async def get_notifications_by_user_id(
         LEFT JOIN household_invitations AS invitations ON invitations.invitation_id = notifications.invitation_id
         LEFT JOIN users AS inviter ON inviter.user_id = invitations.inviter_id
         WHERE notifications.user_id = $1
-            AND (notifications.household_id IS NULL OR notifications.notification_type = 'INVITATION' OR EXISTS (
+        AND 
+        CASE
+            WHEN notifications.notification_type = 'INVITATION' THEN invitations.status = 'PENDING'
+                AND invitations.expires_at > CURRENT_TIMESTAMP
+            ELSE notifications.household_id IS NULL OR EXISTS (
                 SELECT 1 FROM household_memberships AS membership
                 WHERE membership.household_id = notifications.household_id
                     AND membership.user_id = $1 AND membership.status = 'ACTIVE'
-            ))
+            )
+        END
         ORDER BY notifications.created_at DESC, notifications.notification_id
         LIMIT $2
         """,
@@ -113,11 +118,19 @@ async def count_unread_notifications(
         SELECT COUNT(*)
         FROM notifications
         WHERE user_id = $1 AND read_at IS NULL
-            AND (household_id IS NULL OR notification_type = 'INVITATION' OR EXISTS (
+        AND 
+        CASE
+            WHEN notification_type = 'INVITATION' THEN EXISTS (
+                SELECT 1 FROM household_invitations AS invitations
+                WHERE invitations.invitation_id = notifications.invitation_id
+                    AND invitations.status = 'PENDING' AND invitations.expires_at > CURRENT_TIMESTAMP
+            )
+            ELSE household_id IS NULL OR EXISTS (
                 SELECT 1 FROM household_memberships AS membership
                 WHERE membership.household_id = notifications.household_id
                     AND membership.user_id = $1 AND membership.status = 'ACTIVE'
-            ))
+            )
+        END
         """,
         user_id
     )

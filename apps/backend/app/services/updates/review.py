@@ -69,6 +69,8 @@ async def review_update_changes(
             calculations.append(calculation)
             shortages.append(shortage)
 
+    finishing = {str(change.meal_id) for change in resolved_changes if change.action == "complete_meal"}
+
     if questions:
         resolved_changes = []
         calculations = []
@@ -103,6 +105,7 @@ async def review_update_changes(
             }
             for record in planned_meals
             if meals.is_upcoming_meal(record, local_date)
+            or (meals.is_unfinished_meal(record, local_date) and str(record["meal_id"]) in finishing)
         ]
     )
 
@@ -160,8 +163,13 @@ async def review_food_change(household: HouseholdAccess, reviewed: dict, change)
     if change.quantity > record["current_quantity"]:
         same_food = get_same_food_storage(reviewed, record)
 
-    if change.quantity > record["current_quantity"] + sum(other["current_quantity"] for other in same_food):
-        food_storage.validate_food_reduction(record, change.quantity)
+    at_home = record["current_quantity"] + sum(other["current_quantity"] for other in same_food)
+
+    if change.quantity > at_home:
+        raise FoodQuantityError(
+            f"Only {Decimal(at_home).normalize():f} {record['unit']} {record['name']} is at home. "
+            "How much was used or thrown away?"
+        )
 
     status = "CONSUMED" if change.action == "consume_food" else "DISCARDED"
     wanted = change.quantity

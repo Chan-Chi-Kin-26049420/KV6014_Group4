@@ -46,6 +46,21 @@ async def test_repeated_failures_block_sign_in(client, db_connection, authentica
     assert messages[0]["details"] == {"failed_count": 5, "blocked_minutes": 15}
     assert messages[0]["household_id"] is None
 
+async def test_successful_sign_in_starts_the_count_again(client, db_connection, authenticated_user: AuthenticatedUser):
+    """
+    Test
+    1. Failures before a successful sign-in do not count towards the limit
+    2. No sign-in alert is sent when five failures were not in a row
+    """
+
+    for _ in range(4):
+        assert (await sign_in(client, "Wrong123!")).status_code == 400
+
+    assert (await sign_in(client, "Test123!")).status_code == 200
+    assert (await sign_in(client, "Wrong123!")).status_code == 400
+    assert (await sign_in(client, "Test123!")).status_code == 200
+    assert await db_connection.fetchval("SELECT COUNT(*) FROM notifications") == 0
+
 async def test_failed_sign_in_alerts_can_be_turned_off(client, db_connection, authenticated_user: AuthenticatedUser):
     """
     Test

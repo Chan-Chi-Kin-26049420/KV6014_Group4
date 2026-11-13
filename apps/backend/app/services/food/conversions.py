@@ -266,6 +266,17 @@ async def delete_food_conversion(
                 user_id = household.user_id
             )
 
+            if source["status"] != "AVAILABLE":
+                await food_history.create_food_history(
+                    connection,
+                    household_id = household_id,
+                    storage_id = record["source_storage_id"],
+                    event_type = "CONVERTED",
+                    change_type = "STATUS",
+                    change_value = "AVAILABLE",
+                    user_id = household.user_id
+                )
+
         await conversions.delete_converted_food_storage(connection, household_id = household_id, storage_id = storage_id)
 
         return {"restored": [source_link(record) for record in sources]}

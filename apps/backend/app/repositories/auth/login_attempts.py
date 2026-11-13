@@ -38,6 +38,11 @@ async def count_failed_attempts(
         SELECT COUNT(*)
         FROM login_attempts
         WHERE attempted_email = $1 AND outcome = 'FAILED' AND attempted_at >= $2
+        AND attempted_at > COALESCE((
+            SELECT MAX(attempted_at)
+            FROM login_attempts
+            WHERE attempted_email = $1 AND outcome = 'SUCCESS'
+        ), '-infinity'::timestamptz)
         """,
         attempted_email,
         cutoff

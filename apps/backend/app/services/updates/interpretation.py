@@ -22,10 +22,10 @@ async def interpret_update(
     qwen_client: QwenClient
 ) -> UpdateReviewResponse:
 
-    context, storage_by_id, meals_by_id = await get_update_context(household, data = data)
+    context, storage_by_id, meals_by_id, unfinished_by_id = await get_update_context(household, data = data)
 
     if data.clarifications:
-        validate_clarifications(data.clarifications, storage_by_id = storage_by_id, meals_by_id = meals_by_id)
+        validate_clarifications(data.clarifications, storage_by_id = storage_by_id, meals_by_id = {**meals_by_id, **unfinished_by_id})
         context["clarifications"] = [answer.model_dump(mode = "json", exclude_none = True) for answer in data.clarifications]
 
     interpretation = await create_interpretation(qwen_client, context)
@@ -33,7 +33,7 @@ async def interpret_update(
     if interpretation.questions:
         interpretation.changes = []
 
-    validate_interpretation_records(interpretation, storage_by_id = storage_by_id, meals_by_id = meals_by_id)
+    validate_interpretation_records(interpretation, storage_by_id = storage_by_id, meals_by_id = meals_by_id, unfinished_by_id = unfinished_by_id)
 
     return await review_update_changes(household, data = interpretation, local_date = data.local_date)
 
@@ -73,15 +73,22 @@ async def create_interpretation(qwen_client: QwenClient, context: dict) -> Updat
 
 # Read
 
-async def get_update_context(household: HouseholdAccess, *, data: UpdateInterpretationRequest) -> tuple[dict, dict, dict]:
+async def get_update_context(household: HouseholdAccess, *, data: UpdateInterpretationRequest) -> tuple[dict, dict, dict, dict]:
 
     storage = await food_storage.get_available_food_storage_by_household_id(household)
     planned_meals = await meals.get_meals_by_household_id(household)
     storage_by_id = {str(record["storage_id"]): record for record in storage}
+    
     meals_by_id = {
         str(record["meal_id"]): record
         for record in planned_meals
         if meals.is_upcoming_meal(record, data.local_date)
+    }
+    
+    unfinished_by_id = {
+        str(record["meal_id"]): record
+        for record in planned_meals
+        if meals.is_unfinished_meal(record, data.local_date)
     }
 
     reserved: dict[str, list] = {}
@@ -121,7 +128,18 @@ async def get_update_context(household: HouseholdAccess, *, data: UpdateInterpre
         ]
     }
 
-    return context, storage_by_id, meals_by_id
+    if unfinished_by_id:
+        context["unfinished_meals"] = [
+            {
+                "meal_id": meal_id,
+                "date": record["meal_date"].isoformat(),
+                "type": record["meal_type"],
+                "description": record["description"]
+            }
+            for meal_id, record in unfinished_by_id.items()
+        ]
+
+    return context, storage_by_id, meals_by_id, unfinished_by_id
 
 def validate_clarifications(clarifications, *, storage_by_id: dict, meals_by_id: dict) -> None:
 
@@ -139,9 +157,11 @@ def validate_clarifications(clarifications, *, storage_by_id: dict, meals_by_id:
                 detail = "A selected meal is no longer in this household's upcoming plan. Please revise your update."
             )
 
-def validate_interpretation_records(interpretation: UpdateInterpretation, *, storage_by_id: dict, meals_by_id: dict) -> None:
+def validate_interpretation_records(interpretation: UpdateInterpretation, *, storage_by_id: dict, meals_by_id: dict, unfinished_by_id: dict) -> None:
 
     for change in interpretation.changes:
+
+        allowed_meals = {**meals_by_id, **unfinished_by_id} if change.action == "complete_meal" else meals_by_id
 
         if hasattr(change, "storage_id") and str(change.storage_id) not in storage_by_id:
             raise HTTPException(
@@ -149,7 +169,7 @@ def validate_interpretation_records(interpretation: UpdateInterpretation, *, sto
                 detail = "The suggested food record was not in the supplied household context."
             )
 
-        if hasattr(change, "meal_id") and str(change.meal_id) not in meals_by_id:
+        if hasattr(change, "meal_id") and str(change.meal_id) not in allowed_meals:
             raise HTTPException(
                 status_code = 502,
                 detail = "The suggested meal was not in the supplied household context."

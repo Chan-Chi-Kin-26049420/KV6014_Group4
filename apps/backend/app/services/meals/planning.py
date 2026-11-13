@@ -86,7 +86,27 @@ async def choose_meal_recipe(household: HouseholdAccess, *, meal_id: UUID, data:
                 recipe_id = recipe["recipe_id"]
             )
 
+        await release_food_not_in_recipe(household, meal_id = meal_id, recipe_id = recipe["recipe_id"])
+
         return await reserve_recipe_food(household, meal_id = meal_id, recipe_id = recipe["recipe_id"])
+
+async def release_food_not_in_recipe(household: HouseholdAccess, *, meal_id: UUID, recipe_id: UUID) -> None:
+
+    ingredients = await recipes.get_recipe_ingredients(household, recipe_id = recipe_id)
+    used = {ingredient["fooditem_id"] for ingredient in ingredients}
+
+    unused = {
+        allocation["storage_id"]
+        for allocation in await food_allocation_repository.get_active_food_allocations_by_household_id(household.connection, household.household_id)
+        if allocation["meal_id"] == meal_id and allocation["fooditem_id"] not in used
+    }
+
+    if unused:
+        await changes.update_food_allocations(
+            household,
+            meal_id = meal_id,
+            amounts = {storage_id: Decimal("0") for storage_id in unused}
+        )
 
 async def reserve_recipe_food(household: HouseholdAccess, *, meal_id: UUID, recipe_id: UUID) -> dict:
 

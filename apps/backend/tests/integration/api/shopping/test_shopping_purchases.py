@@ -104,10 +104,12 @@ async def test_scan_shopping_receipt(
     1. AI Helper is given the planned items by number and the receipt's text
     2. Its matches are returned with the item IDs, and food not planned as extras
     3. Amounts are rounded to two decimal places; nothing is saved
+    4. A match in a unit that cannot be compared with the plan (eggs in kg) is left for the member to enter
     """
 
     update_provider.create_json_response.return_value = {"is_receipt": True, "matches": [
-        {"item": 1, "quantity": 1, "unit": "kg"}
+        {"item": 1, "quantity": 1, "unit": "kg"},
+        {"item": 2, "quantity": 0.4, "unit": "kg"}
     ], "extras": [
         {"name": "Apple crisps", "quantity": 80, "unit": "g"},
         {"name": "Milk", "quantity": 2.272, "unit": "l"}
@@ -209,6 +211,29 @@ async def test_record_shopping_trip_rejects_incomplete_answers(
     assert response.status_code == status_code, response.text
     assert await db_connection.fetchval("SELECT COUNT(*) FROM food_storage") == storage_count
     assert await db_connection.fetchval("SELECT status FROM shopping_plans WHERE plan_id = $1", UUID(planned_trip["plan_id"])) == "OPEN"
+
+async def test_record_shopping_trip_rejects_unit_that_cannot_be_compared(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    planned_trip
+):
+    """
+    Test
+    1. Food planned in kg cannot be recorded in bags, because it would never count towards what meals need
+    2. Nothing is saved
+    """
+
+    storage_count = await db_connection.fetchval("SELECT COUNT(*) FROM food_storage")
+
+    response = await client.post(f"{planned_trip['path']}/purchases", headers = authenticated_user.headers, json = {"items": [
+        {"shopping_item_id": planned_trip["rice"]["shopping_item_id"], "quantity": "1", "unit": "bag"},
+        {"shopping_item_id": planned_trip["eggs"]["shopping_item_id"], "quantity": "6"}
+    ]})
+
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"] == "Record Household rice in kg, or a unit that converts to it"
+    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_storage") == storage_count
 
 async def test_record_empty_shopping_trip(
     client,

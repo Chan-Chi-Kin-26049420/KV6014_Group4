@@ -7,12 +7,14 @@ from asyncpg import Record
 from fastapi import HTTPException
 
 from app.repositories.food import (
+    allocations as food_allocations,
     history as food_history,
     items as food_items,
     storage as food_storage,
 )
 from app.schemas.food.storage import FoodShortage
 from app.services.households.access import HouseholdAccess
+from app.services.meals.history import create_meal_change
 
 # Create
 
@@ -307,6 +309,29 @@ async def update_food_storage(
                 user_id = household.user_id
             )
 
+        # Setting the amount to 0 means the food is used up
+        if record["current_quantity"] == 0:
+
+            await release_food_storage_allocations(household, storage_id = storage_id)
+
+            record = await food_storage.update_food_storage_quantity_and_status(
+                household.connection,
+                household_id = household.household_id,
+                storage_id = storage_id,
+                current_quantity = Decimal("0"),
+                status = "CONSUMED"
+            )
+
+            await food_history.create_food_history(
+                household.connection,
+                household_id = household.household_id,
+                storage_id = storage_id,
+                event_type = "UPDATED",
+                change_type = "STATUS",
+                change_value = "CONSUMED",
+                user_id = household.user_id
+            )
+
         return record
 
 async def decrease_food_storage_quantity(
@@ -339,6 +364,9 @@ async def decrease_food_storage_quantity(
             
         current_quantity = validate_food_reduction(storage, quantity)
         storage_status = get_food_status_after_reduction(current_quantity, event_type)
+
+        if storage_status != "AVAILABLE":
+            await release_food_storage_allocations(household, storage_id = storage_id)
 
         record = await food_storage.update_food_storage_quantity_and_status(
             household.connection,
@@ -376,3 +404,43 @@ async def decrease_food_storage_quantity(
             )
 
         return record
+
+async def release_food_storage_allocations(household: HouseholdAccess, *, storage_id: UUID) -> None:
+
+    allocations = await food_allocations.get_active_food_allocations_by_storage_id(
+        household.connection,
+        household_id = household.household_id,
+        storage_id = storage_id
+    )
+
+    if not allocations:
+        return
+
+    food = await food_storage.get_food_storage_by_storage_id(
+        household.connection,
+        household_id = household.household_id,
+        storage_id = storage_id
+    )
+
+    for allocation in allocations:
+
+        await food_allocations.update_food_allocation_status(
+            household.connection,
+            household_id = household.household_id,
+            allocation_id = allocation["allocation_id"],
+            status = "RELEASED"
+        )
+
+        await create_meal_change(
+            household,
+            meal_id = allocation["meal_id"],
+            change_type = "FOOD_RELEASED",
+            details = {"storage_id": storage_id, "name": food["name"], "unit": food["unit"], "quantity": allocation["allocated_quantity"]}
+        )
+
+    await food_storage.decrease_allocated_quantity(
+        household.connection,
+        household_id = household.household_id,
+        storage_id = storage_id,
+        allocated_quantity = sum((Decimal(allocation["allocated_quantity"]) for allocation in allocations), Decimal("0"))
+    )

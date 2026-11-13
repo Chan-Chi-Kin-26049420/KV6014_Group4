@@ -264,6 +264,35 @@ async def test_update_meal_remarks_only_keeps_attendance(
 
     assert [(change["change_type"], change["details"]) for change in changes[:2]] == [("REMARKS_CHANGED", {"removed": True}), ("REMARKS_CHANGED", {"removed": False})]
 
+async def test_empty_remarks_are_not_reported_removed(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. A meal planned with empty remarks has no remarks
+    2. Renaming it later does not also say its remarks were removed
+    """
+
+    base = f"/households/{created_household.household_id}/meals"
+
+    created = await client.post(base, headers = authenticated_user.headers, json = {
+        "meal_date": day(1), "local_date": day(), "meal_type": "LUNCH", "description": "Soup", "remarks": ""
+    })
+
+    assert created.status_code == 201, created.text
+    assert created.json()["remarks"] is None
+
+    meal_id = created.json()["meal_id"]
+    response = await client.patch(f"{base}/{meal_id}", headers = authenticated_user.headers, json = {"local_date": day(), "description": "Tomato soup"})
+
+    assert response.status_code == 200, response.text
+
+    changes = await meal_changes(client, authenticated_user, created_household.household_id, meal_id)
+
+    assert [change["change_type"] for change in changes] == ["RENAMED", "CREATED"]
+
 @pytest.mark.parametrize(("body", "status_code"), [
     ({}, 422),
     ({"description": None}, 422),

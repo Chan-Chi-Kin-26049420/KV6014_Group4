@@ -88,6 +88,23 @@ async def get_invitation_for_update(
 
 # Update
 
+async def expire_pending_invitations(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    invitee_id: UUID
+) -> None:
+
+    await connection.execute(
+        """
+        UPDATE household_invitations
+        SET status = 'EXPIRED', updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND invitee_id = $2 AND status = 'PENDING' AND expires_at <= CURRENT_TIMESTAMP
+        """,
+        household_id,
+        invitee_id
+    )
+
 async def update_invitation_status(
     connection: Connection,
     *,

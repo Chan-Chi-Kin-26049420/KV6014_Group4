@@ -16,7 +16,7 @@ class MealCreate(BaseModel):
     meal_type: Literal["BREAKFAST", "LUNCH", "DINNER", "SNACK"]
     description: str = Field(min_length = 1, max_length = 200)
     recipe_id: UUID | None = None
-    remarks: str | None = None
+    remarks: str | None = Field(default = None, max_length = 1000)
 
 class MealCreateRequest(MealCreate):
     """ Request: Create a meal, with the user's local date """

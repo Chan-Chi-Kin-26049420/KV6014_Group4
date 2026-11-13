@@ -50,4 +50,8 @@ CREATE TABLE household_invitations (
 
 );
 
+CREATE UNIQUE INDEX unique_pending_invitation
+    ON household_invitations (household_id, invitee_id)
+    WHERE status = 'PENDING';
+
 COMMIT;

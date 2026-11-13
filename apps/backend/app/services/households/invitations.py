@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from asyncpg import Connection, Record
+from asyncpg import Connection, Record, UniqueViolationError
 from fastapi import HTTPException
 
 from app.repositories.auth import users
@@ -34,24 +34,37 @@ async def create_invitation(
     if membership is not None and membership["status"] == "ACTIVE":
         raise HTTPException(status_code = 409, detail = "This account is already a member")
 
-    async with household.connection.transaction():
+    try:
 
-        invitation = await invitations.create_invitation(
-            household.connection,
-            household_id = household.household_id,
-            inviter_id = household.user_id,
-            invitee_id = invitee["user_id"],
-            expires_at = datetime.now(timezone.utc) + timedelta(days = expires_in_days)
-        )
+        async with household.connection.transaction():
 
-        await create_invitation_notification(
-            household.connection,
-            household_id = household.household_id,
-            invitation_id = invitation["invitation_id"],
-            user_id = invitee["user_id"]
-        )
+            # An invitation that ran out no longer stops a new one
+            await invitations.expire_pending_invitations(
+                household.connection,
+                household_id = household.household_id,
+                invitee_id = invitee["user_id"]
+            )
 
-        return invitation
+            invitation = await invitations.create_invitation(
+                household.connection,
+                household_id = household.household_id,
+                inviter_id = household.user_id,
+                invitee_id = invitee["user_id"],
+                expires_at = datetime.now(timezone.utc) + timedelta(days = expires_in_days)
+            )
+
+            await create_invitation_notification(
+                household.connection,
+                household_id = household.household_id,
+                invitation_id = invitation["invitation_id"],
+                user_id = invitee["user_id"]
+            )
+
+            return invitation
+
+    except UniqueViolationError as error:
+
+        raise HTTPException(status_code = 409, detail = "This account already has an invitation waiting") from error
 
 # Read
 
@@ -100,3 +113,30 @@ async def accept_invitation(
         )
 
         return await households.get_household_by_id(connection, invitation["household_id"])
+
+async def decline_invitation(
+    connection: Connection,
+    *,
+    invitation_id: UUID,
+    user_id: UUID
+) -> None:
+
+    async with connection.transaction():
+
+        invitation = await invitations.get_invitation_for_update(
+            connection,
+            invitation_id = invitation_id,
+            invitee_id = user_id
+        )
+
+        if invitation is None:
+            raise HTTPException(status_code = 404, detail = "Invitation not found")
+
+        if invitation["status"] != "PENDING" or not invitation["is_valid"]:
+            raise HTTPException(status_code = 409, detail = "Invitation is no longer available")
+
+        await invitations.update_invitation_status(
+            connection,
+            invitation_id = invitation_id,
+            status = "DECLINED"
+        )

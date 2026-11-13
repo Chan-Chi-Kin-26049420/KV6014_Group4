@@ -147,6 +147,7 @@ async def test_invitation_notifies_the_invited_account(
     Test
     1. Inviting an account tells it who invited it and to which household
     2. The message is shown before the account is a member
+    3. The message goes away once the invitation is accepted
     """
 
     response = await client.post(
@@ -167,6 +168,18 @@ async def test_invitation_notifies_the_invited_account(
     assert invitation["household_name"] == created_household.display_name
     assert invitation["invited_by_name"] == "Noel"
     assert invitation["meal"] is None
+
+    accepted = await client.post(
+        f"/users/me/invitations/{response.json()['invitation_id']}/accept",
+        headers = another_user.headers
+    )
+
+    assert accepted.status_code == 200, accepted.text
+
+    messages = await inbox(client, another_user)
+
+    assert messages["unread_count"] == 0
+    assert messages["notifications"] == []
 
 # Update
 

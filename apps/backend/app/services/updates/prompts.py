@@ -13,6 +13,8 @@ first one; backend code takes any amount it lacks from the others.
 Food context omits default values: is_opened=false, is_leftover=false, food_state=RAW.
 Use local_date for relative dates. Attendance is always for the current user.
 Do not create a meal to fulfil attendance when the requested meal is missing.
+unfinished_meals are planned meals from earlier days that nobody marked finished; use them
+only for complete_meal.
 When the user says a planned meal was eaten or finished, add complete_meal with its
 meal_id, and record each food they say was used or thrown away with consume_food or
 discard_food. Completing a meal releases its reservations. Meals cannot be added for a

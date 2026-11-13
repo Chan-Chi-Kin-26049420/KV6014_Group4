@@ -63,7 +63,6 @@ class FoodConversionsResponse(BaseModel):
 
     made_from: list[FoodConversionLink]
     used_for: list[FoodConversionLink]
-    # Made food can be undone until it or any food it came from changes
     can_undo: bool
 
 class FoodConversionUndoResponse(BaseModel):

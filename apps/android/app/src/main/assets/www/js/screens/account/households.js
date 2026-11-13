@@ -1,12 +1,12 @@
 import { state } from "../../data/state.js";
-import { acceptInvitation, createHousehold, getHouseholds, getInvitations, selectHousehold } from "../../services/households.js";
+import { acceptInvitation, createHousehold, declineInvitation, getHouseholds, getInvitations, selectHousehold } from "../../services/households.js";
 import { ICONS } from "../../ui/assets.js";
 import { header, hideTabbar, sectionHead, tabbar, topbar } from "../../ui/components.js";
 import { $, screenElement } from "../../ui/dom.js";
 import { formError, inputField } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
 import { go } from "../../ui/navigation.js";
-import { loadScreen, paint } from "../../ui/screen.js";
+import { loadScreen, paint, reloadScreen } from "../../ui/screen.js";
 import { escapeHtml, initials } from "../../utils/format.js";
 
 export function renderHouseholds() {
@@ -77,6 +77,7 @@ function invitationList(invitations) {
         <div class="invitation-row">
           <span class="household-badge" aria-hidden="true">${escapeHtml(initials(invitation.household_name))}</span>
           <strong class="grow">${escapeHtml(invitation.household_name)}</strong>
+          <button class="btn btn-text" data-decline-invitation="${escapeHtml(invitation.invitation_id)}">Decline</button>
           <button class="btn btn-soft" data-invitation="${escapeHtml(invitation.invitation_id)}">Join</button>
         </div>`).join("") || '<p class="muted">No invitations right now.</p>'}
       <p class="tiny mt12">To join a household, ask its owner to invite <strong>${escapeHtml(state.user.email)}</strong>.</p>
@@ -99,6 +100,13 @@ function bindHouseholds(households) {
     button.onclick = () => submitForm(button, async () => {
       const household = await acceptInvitation(button.dataset.invitation);
       await openNewHousehold(household.household_id);
+    }, error);
+  });
+
+  screenElement.querySelectorAll("[data-decline-invitation]").forEach(button => {
+    button.onclick = () => submitForm(button, async () => {
+      await declineInvitation(button.dataset.declineInvitation);
+      reloadScreen();
     }, error);
   });
 

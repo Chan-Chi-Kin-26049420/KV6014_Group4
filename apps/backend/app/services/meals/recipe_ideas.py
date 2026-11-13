@@ -1,5 +1,5 @@
 from datetime import date, datetime, timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from json import dumps
 from uuid import UUID
 
@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from app.integrations.qwen import QwenClient, QwenError
 from app.repositories.meals import suggestions as meal_suggestions
 from app.schemas.households.preferences import unique_names
-from app.schemas.meals.recipes import RecipeIdeas
+from app.schemas.meals.recipes import RecipeIdea, RecipeIdeas
 from app.services.food import storage as food_storage
 from app.services.households import preferences as household_preferences
 from app.services.households.access import HouseholdAccess
@@ -260,7 +260,7 @@ async def create_ideas(qwen_client: QwenClient, context: dict) -> RecipeIdeas:
             system_prompt = system_prompt,
             user_prompt = user_prompt
         )
-        return RecipeIdeas.model_validate(result)
+        return read_ideas(result)
 
     except QwenError as error:
 
@@ -275,3 +275,55 @@ async def create_ideas(qwen_client: QwenClient, context: dict) -> RecipeIdeas:
             status_code = 502,
             detail = "The recipe ideas were invalid. Please try again."
         ) from error
+
+def read_ideas(result: dict) -> RecipeIdeas:
+
+    ideas = result.get("ideas")
+
+    if not isinstance(ideas, list):
+        raise HTTPException(
+            status_code = 502,
+            detail = "The recipe ideas were invalid. Please try again."
+        )
+
+    valid = []
+
+    for raw in ideas[:3]:
+
+        try:
+            valid.append(RecipeIdea.model_validate(round_ingredient_quantities(raw)))
+        except ValidationError:
+            continue
+
+    if ideas and not valid:
+        raise HTTPException(
+            status_code = 502,
+            detail = "The recipe ideas were invalid. Please try again."
+        )
+
+    return RecipeIdeas(ideas = valid)
+
+def round_ingredient_quantities(raw):
+
+    if not isinstance(raw, dict) or not isinstance(raw.get("ingredients"), list):
+        return raw
+
+    ingredients = []
+
+    for ingredient in raw["ingredients"]:
+
+        if isinstance(ingredient, dict) and isinstance(ingredient.get("quantity"), (int, float, str)):
+
+            try:
+
+                quantity = Decimal(str(ingredient["quantity"]))
+
+                if quantity.is_finite() and quantity.as_tuple().exponent < -2:
+                    ingredient = {**ingredient, "quantity": quantity.quantize(Decimal("0.01"), ROUND_HALF_UP)}
+
+            except InvalidOperation:
+                pass
+
+        ingredients.append(ingredient)
+
+    return {**raw, "ingredients": ingredients}

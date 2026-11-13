@@ -46,7 +46,8 @@ async def create_meal(
             meal_type = meal_type,
             description = description,
             recipe_id = recipe_id,
-            remarks = remarks
+            # Empty remarks are stored as none, as when a meal is changed
+            remarks = remarks or None
         )
 
         await create_meal_change(
@@ -97,6 +98,12 @@ def validate_meal_completion(meal, local_date: date) -> None:
 def is_upcoming_meal(record, local_date: date) -> bool:
 
     return record["status"] == "PLANNED" and record["meal_date"] >= local_date
+
+UNFINISHED_DAYS = 7
+
+def is_unfinished_meal(record, local_date: date) -> bool:
+
+    return record["status"] == "PLANNED" and local_date - timedelta(days = UNFINISHED_DAYS) <= record["meal_date"] < local_date
 
 async def get_meals_by_household_id(
     household: HouseholdAccess,

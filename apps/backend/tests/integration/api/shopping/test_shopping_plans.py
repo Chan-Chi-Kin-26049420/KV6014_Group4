@@ -322,6 +322,44 @@ async def test_add_what_planned_meals_need(
 
     assert [(item["name"], item["planned_quantity"], item["unit"]) for item in items] == [("Nori", "2.00", "piece")]
 
+async def test_add_needs_counts_what_is_already_listed(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. Each meal's need is added even when two meals need the same food in different units
+    2. Food already on the list by hand is counted, and only the rest is added
+    """
+
+    base = f"/households/{created_household.household_id}"
+    headers = authenticated_user.headers
+
+    for name, quantity, unit, meal_date in (("Bread", "500", "g", day(1)), ("Cake", "1", "kg", day(2))):
+
+        recipe = await client.post(f"{base}/recipes", headers = headers, json = {
+            "name": name, "instructions": "Bake.", "servings": 2, "source_type": "USER",
+            "ingredients": [{"name": "Strong flour", "quantity": quantity, "unit": unit}]
+        })
+        meal = await client.post(f"{base}/meals/from-recipe", headers = headers, json = {
+            "meal_date": meal_date, "local_date": day(), "meal_type": "DINNER", "recipe_id": recipe.json()["recipe_id"]
+        })
+
+        assert meal.status_code == 201, meal.text
+
+    plan = await create_plan(client, authenticated_user, created_household)
+    await add_item(client, authenticated_user, created_household, plan, "Strong flour", "100", "g")
+
+    response = await client.post(f"{plans_path(created_household)}/{plan['plan_id']}/needs", headers = headers, json = {"local_date": day()})
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"added_count": 2}
+
+    items = (await get_plan(client, authenticated_user, created_household, plan))["items"]
+
+    assert sorted((item["planned_quantity"], item["unit"]) for item in items) == [("1.00", "kg"), ("100.00", "g"), ("400.00", "g")]
+
 async def test_shopping_check_leaves_out_reserved_food(
     client,
     authenticated_user: AuthenticatedUser,

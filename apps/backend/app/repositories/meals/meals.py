@@ -85,7 +85,7 @@ async def get_meal_by_id_for_update(
         SELECT *
         FROM meals
         WHERE household_id = $1 AND meal_id = $2
-        FOR UPDATE
+        FOR NO KEY UPDATE
         """,
         household_id,
         meal_id

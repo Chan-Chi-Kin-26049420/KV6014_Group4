@@ -88,3 +88,19 @@ async def accept_household_invitation(
     )
 
     return HouseholdResponse.model_validate(dict(record))
+
+@router.post(
+    "/users/me/invitations/{invitation_id}/decline",
+    status_code = status.HTTP_204_NO_CONTENT
+)
+async def decline_household_invitation(
+    invitation_id: UUID,
+    connection: DatabaseConnection,
+    user: CurrentUser
+):
+
+    await invitations.decline_invitation(
+        connection,
+        invitation_id = invitation_id,
+        user_id = user.user_id
+    )
