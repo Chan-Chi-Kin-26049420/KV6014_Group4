@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 # Create
 
 class MealSuggestionCreate(BaseModel):
-    """ Request: Say what you would like for a planned meal """
+    """ Request: Create meal suggestion """
 
     model_config = ConfigDict(extra = "forbid", str_strip_whitespace = True)
 
@@ -18,7 +18,7 @@ class MealSuggestionCreate(BaseModel):
 # Read
 
 class MealSuggestionResponse(BaseModel):
-    """ Response: A member's wish for a meal, and whether the meal caters for it """
+    """ Response: A member's wish for a meal """
 
     suggestion_id: UUID
     household_id: UUID

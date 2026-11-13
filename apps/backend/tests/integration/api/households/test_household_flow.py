@@ -58,8 +58,6 @@ async def test_create_household(
     assert records[0]["role"] == "OWNER"
     assert records[0]["status"] == "ACTIVE"
 
-# Creation rollback
-
 # Update
 
 async def test_update_household(
@@ -167,7 +165,7 @@ async def test_household_permissions_follow_selected_household(
 
     headers = authenticated_user.headers
 
-    # Add the same user as a member of the second household.
+    # Add the same user as a member of the second household
     await db_connection.execute(
         """
         INSERT INTO household_memberships (household_id, user_id, role, status)
@@ -177,7 +175,7 @@ async def test_household_permissions_follow_selected_household(
         authenticated_user.user_id
     )
 
-    # Owner permissions apply only to the household the user owns.
+    # Owner permissions apply only to the household the user owns
     response = await client.patch(
         f"/households/{created_household.household_id}",
         headers = headers,

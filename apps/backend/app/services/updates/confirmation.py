@@ -31,7 +31,6 @@ async def validate_update_records(
     changes: list[UpdateConfirmationChange]
 ) -> None:
 
-    # Lock referenced records in a stable order before checking the reviewed versions
     storage_ids = sorted({str(change.storage_id) for change in changes if hasattr(change, "storage_id")})
     meal_ids = sorted({str(change.meal_id) for change in changes if hasattr(change, "meal_id")})
 
@@ -122,7 +121,6 @@ async def apply_update_change(household: HouseholdAccess, change: UpdateConfirma
 
     elif change.action == "complete_meal":
 
-        # Food used is recorded by the batch's own food changes, so reservations are released
         await meals.complete_meal(
             household,
             meal_id = change.meal_id,
@@ -131,7 +129,6 @@ async def apply_update_change(household: HouseholdAccess, change: UpdateConfirma
 
     elif change.action == "update_meal":
 
-        # Review checked the dates against the member's day; allow for any time zone here
         await meal_changes.update_meal(
             household,
             meal_id = change.meal_id,
@@ -167,7 +164,6 @@ async def confirm_update_changes(
 
     validate_update_actions(data.changes)
 
-    # Save only the confirmed food and meal changes, all in one transaction
     async with household.connection.transaction():
 
         await validate_update_records(

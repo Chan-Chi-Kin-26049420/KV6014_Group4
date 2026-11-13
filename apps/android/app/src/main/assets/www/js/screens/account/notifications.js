@@ -15,7 +15,7 @@ export function renderNotifications() {
 
     paint(`
       ${topbar("Messages")}
-      ${notifications.length ? dayGroups(notifications) : mutedCard("No messages yet. You will see here when someone else changes a meal.")}`);
+      ${notifications.length ? dayGroups(notifications) : mutedCard("No messages yet. You will see here when someone else plans or changes a meal, or invites you to a household.")}`);
 
     const unread = notifications.filter(message => !message.read).map(message => message.notification_id);
 
@@ -69,6 +69,18 @@ function messageRow(message) {
         <span class="grow">
           <span class="message-text">${message.details.failed_count} wrong passwords were tried on your account, so signing in was paused for ${message.details.blocked_minutes} minutes.</span>
           <span class="tiny">${escapeHtml(timeLabel(message.created_at))}. If it was not you, change your password.</span>
+        </span>
+        <span class="chev" aria-hidden="true">${ICONS.chevron}</span>
+      </button>`;
+  }
+
+  if (message.notification_type === "INVITATION") {
+    return `
+      <button class="message-row" data-go="households">
+        ${dot}
+        <span class="grow">
+          <span class="message-text">${escapeHtml(message.invited_by_name || "A former member")} invited you to join ${escapeHtml(message.household_name)}</span>
+          <span class="tiny">${escapeHtml(timeLabel(message.created_at))}. Open your invitations to accept or decline.</span>
         </span>
         <span class="chev" aria-hidden="true">${ICONS.chevron}</span>
       </button>`;

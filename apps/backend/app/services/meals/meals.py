@@ -9,6 +9,7 @@ from app.repositories.food import allocations as food_allocations, storage as fo
 from app.repositories.meals import meals, recipes
 from app.services.food import storage as food_storage
 from app.services.households.access import HouseholdAccess
+from app.services.meals.history import create_meal_change
 
 # Create
 
@@ -36,19 +37,29 @@ async def create_meal(
                 detail = "Recipe not found"
             )
 
-    return await meals.create_meal(
-        household.connection,
-        household_id = household.household_id,
-        meal_date = meal_date,
-        meal_type = meal_type,
-        description = description,
-        recipe_id = recipe_id,
-        remarks = remarks
-    )
+    async with household.connection.transaction():
+
+        meal = await meals.create_meal(
+            household.connection,
+            household_id = household.household_id,
+            meal_date = meal_date,
+            meal_type = meal_type,
+            description = description,
+            recipe_id = recipe_id,
+            remarks = remarks
+        )
+
+        await create_meal_change(
+            household,
+            meal_id = meal["meal_id"],
+            change_type = "CREATED",
+            details = {}
+        )
+
+        return meal
 
 # Read
 
-# The user's local date is trusted only within a day of the server's, which covers every time zone
 def validate_local_date(local_date: date) -> None:
 
     if abs((local_date - date.today()).days) > 1:
@@ -65,7 +76,6 @@ def validate_meal_date(meal_date: date, local_date: date) -> None:
             detail = "Meals cannot be planned for a past date"
         )
 
-# Confirming a written update has no local date, so allow the earliest date any time zone could have
 def earliest_local_date() -> date:
 
     return date.today() - timedelta(days = 1)
@@ -117,7 +127,6 @@ async def get_meal_by_id(
 
     return record
 
-# Pessimistic locking for update; call inside a transaction
 async def get_meal_by_id_for_update(
     household: HouseholdAccess,
     *,
@@ -147,12 +156,7 @@ async def complete_meal(
     local_date: date,
     used: dict[UUID, Decimal] | None = None
 ) -> Record:
-    """
-    Mark a planned meal finished and settle its reservations in one transaction.
-    With used amounts, each reservation's food is recorded as used by that amount and the rest is
-    released; without them, as for a written update that records food separately, all are released.
-    """
-
+    
     async with household.connection.transaction():
 
         meal = await get_meal_by_id_for_update(household, meal_id = meal_id)
@@ -171,7 +175,6 @@ async def complete_meal(
                 detail = "The reserved food changed. Please check the meal again."
             )
 
-        # Lock stock in a stable order so concurrent changes cannot deadlock
         for allocation in sorted(allocations, key = lambda record: str(record["storage_id"])):
 
             quantity = used[allocation["allocation_id"]] if used is not None else Decimal("0")

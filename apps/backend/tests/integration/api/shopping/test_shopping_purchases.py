@@ -15,7 +15,6 @@ RECEIPT = "TESCO STORES 3274\nHOUSEHOLD RICE 1KG\nCTN Apple Crisp 80G\nCARRIER B
 
 @pytest.fixture
 async def planned_trip(client, authenticated_user: AuthenticatedUser, created_household: HouseholdResponse, created_food_storage) -> dict:
-    """ A plan to buy 1 kg of rice, which the household has kept in the fridge before, and 6 eggs """
 
     path = f"/households/{created_household.household_id}/shopping/plans"
 

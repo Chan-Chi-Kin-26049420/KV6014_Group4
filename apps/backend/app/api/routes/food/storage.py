@@ -81,8 +81,7 @@ async def get_unplanned_food_storage_by_household_id(
 
 @router.get(
     "/storage/{storage_id}",
-    response_model = FoodStorageDetailResponse,
-    operation_id = "get_food_storage_by_id_households__household_id__food_storage__storage_id__get"
+    response_model = FoodStorageDetailResponse
 )
 async def get_food_storage_by_storage_id(
     household: CurrentHouseholdMember,
@@ -98,8 +97,7 @@ async def get_food_storage_by_storage_id(
 
 @router.get(
     "/storage/{storage_id}/availability",
-    response_model = FoodStorageAvailabilityResponse,
-    operation_id = "get_food_storage_availability_by_id_households__household_id__food_storage__storage_id__availability_get"
+    response_model = FoodStorageAvailabilityResponse
 )
 async def get_food_storage_availability_by_storage_id(
     household: CurrentHouseholdMember,
@@ -122,7 +120,10 @@ async def get_food_reservations_by_storage_id(
     storage_id: UUID,
 ):
 
-    return await food_allocation_service.get_food_reservations_by_storage_id(household, storage_id = storage_id)
+    return await food_allocation_service.get_food_reservations_by_storage_id(
+        household, 
+        storage_id = storage_id
+    )
 
 # Update
 

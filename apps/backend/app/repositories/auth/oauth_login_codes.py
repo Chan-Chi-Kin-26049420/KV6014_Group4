@@ -25,7 +25,6 @@ async def create_oauth_login_code(
 
 # Read
 
-# Only a code that is unused and still valid; locked so it can be used once
 async def get_oauth_login_code_for_update(
     connection: Connection,
     code_hash: str

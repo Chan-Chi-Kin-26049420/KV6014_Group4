@@ -33,7 +33,7 @@ ShoppingItemStatus = Literal["PLANNED", "BOUGHT", "NOT_BOUGHT"]
 # Create
 
 class ShoppingPlanCreate(BaseModel):
-    """ Request: Create a shopping plan, such as "Saturday big shop" """
+    """ Request: Create a shopping plan """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -41,7 +41,7 @@ class ShoppingPlanCreate(BaseModel):
     shop_date: date | None = None
 
 class ShoppingItemCreate(BaseModel):
-    """ Request: Add food to buy to a shopping plan; a new food name is added to the household's food """
+    """ Request: Add food to buy to a shopping plan """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -60,10 +60,7 @@ class ShoppingNeedsCreate(BaseModel):
 # Read
 
 class ShoppingCheck(BaseModel):
-    """
-    Response: What the household has and needs of an item's food, in the item's unit.
-    needed_quantity is what planned meals still need after their reservations and the free food at home.
-    """
+    """ Response: Shopping check for a food on a shopping plan """
 
     needed_quantity: Decimal
     free_quantity: Decimal
@@ -71,7 +68,7 @@ class ShoppingCheck(BaseModel):
     warning: Literal["ENOUGH_AT_HOME", "MORE_THAN_NEEDED"] | None
 
 class ShoppingItemResponse(BaseModel):
-    """ Response: Food on a shopping plan; planned_quantity is empty for food bought that was not on the plan """
+    """ Response: Food on a shopping plan """
 
     shopping_item_id: UUID
     plan_id: UUID
@@ -87,7 +84,7 @@ class ShoppingItemResponse(BaseModel):
     check: ShoppingCheck | None = None
 
 class ShoppingPlanSummary(BaseModel):
-    """ Response: A shopping plan with how many items it has and how many were bought """
+    """ Response: A shopping plan summary """
 
     plan_id: UUID
     household_id: UUID
@@ -115,7 +112,7 @@ class ShoppingNeedsResponse(BaseModel):
 # Update
 
 class ShoppingPlanUpdate(BaseModel):
-    """ Request: Rename a shopping plan or change its day; a null day clears it """
+    """ Request: Rename a shopping plan or change its day """
 
     model_config = ConfigDict(extra = "forbid")
 

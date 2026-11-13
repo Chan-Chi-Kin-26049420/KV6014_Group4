@@ -14,7 +14,6 @@ async def scan_receipt(
     data: ReceiptScanRequest,
     qwen_client: QwenClient
 ) -> ReceiptScanResponse:
-    """ Turn a receipt's text into the food bought; the text is only passed on, never stored or logged """
 
     system_prompt = receipt_system_prompt + "\nJSON schema:\n" + dumps(ReceiptScan.model_json_schema(), separators = (",", ":"))
 

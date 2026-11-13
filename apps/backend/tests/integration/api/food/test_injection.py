@@ -6,7 +6,6 @@ from tests.integration.fixtures.types import AuthenticatedUser
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
 
-# Text that would change a query if it were pasted into the SQL instead of sent as a parameter
 PAYLOADS = [
     "Rice'); DROP TABLE food_items; --",
     "x' OR '1'='1"
@@ -50,8 +49,6 @@ async def test_text_is_stored_as_text(
     added = await client.post(f"{base}/shopping/plans/{plan.json()['plan_id']}/items", headers = headers, json = {"name": payload[:100], "quantity": "1", "unit": "g"})
 
     assert added.status_code == 201, added.text
-
-    # The same name is found again as the same food, not as every food
     assert added.json()["fooditem_id"] == item.json()["fooditem_id"]
 
     items = await client.get(f"{base}/food/items", headers = headers)

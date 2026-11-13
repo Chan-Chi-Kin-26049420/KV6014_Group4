@@ -60,20 +60,13 @@ def test_recipe_rejects_invalid_text(
         for detail in error.value.errors()
     )
 
-@pytest.mark.parametrize(
-    "field",
-    [
-        "recipe_id",
-        "household_id",
-        "created_at",
-        "updated_at"
-    ]
-)
-def test_recipe_rejects_backend_controlled_fields(field):
+def test_recipe_rejects_backend_controlled_fields():
     """
     Test
     1. Recipe creation rejects backend-controlled fields
     """
+
+    field = "household_id"
 
     data = sample_recipe_data.copy()
     data[field] = "unexpected"

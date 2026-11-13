@@ -213,7 +213,7 @@ async def test_undo_making_food(
 
     assert links["can_undo"] is True
 
-    response = await client.delete(f"{base}/conversions/{curry['storage_id']}", headers = authenticated_user.headers)
+    response = await client.delete(f"{base}/storage/{curry['storage_id']}/conversions", headers = authenticated_user.headers)
 
     assert response.status_code == 200, response.text
     assert {(link["name"], Decimal(link["quantity"])) for link in response.json()["restored"]} == {("Chicken", Decimal("200")), ("Rice", Decimal("300"))}

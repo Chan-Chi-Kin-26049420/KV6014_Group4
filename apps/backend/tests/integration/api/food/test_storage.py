@@ -286,7 +286,6 @@ async def test_update_food_storage_selected_field(
     else:
         expected[field] = value
 
-    # Test all records are ok
     assert record is not None
 
     for name, expected_value in expected.items():
@@ -298,7 +297,6 @@ async def test_update_food_storage_selected_field(
     assert record["allocated_quantity"] == Decimal("200.00")
     assert record["status"] == "AVAILABLE"
 
-    # Check the history written by same update
     history_records = await db_connection.fetch(
         """
         SELECT *

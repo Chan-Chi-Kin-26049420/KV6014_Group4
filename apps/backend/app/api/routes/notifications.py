@@ -23,16 +23,21 @@ async def get_my_notifications(
     user: CurrentUser
 ):
 
-    return await notifications.get_notifications_by_user_id(connection, user_id = user.user_id)
+    return await notifications.get_notifications_by_user_id(
+        connection, 
+        user_id = user.user_id
+    )
 
-# Which types of message the member wants
 @router.get("/preferences", response_model = list[NotificationPreference])
 async def get_my_notification_preferences(
     connection: DatabaseConnection,
     user: CurrentUser
 ):
 
-    return await notifications.get_notification_preferences_by_user_id(connection, user_id = user.user_id)
+    return await notifications.get_notification_preferences_by_user_id(
+        connection, 
+        user_id = user.user_id
+    )
 
 # Update
 

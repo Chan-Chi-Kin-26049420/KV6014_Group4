@@ -3,23 +3,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
-
-# Create
-
-class FoodAllocationCreate(BaseModel):
-    """ Request: Create food allocation record """
-
-    model_config = ConfigDict(extra = "forbid")
-
-    storage_id: UUID
-
-    allocated_quantity: Decimal = Field(
-        gt = 0,
-        max_digits = 12,
-        decimal_places = 2,
-        allow_inf_nan = False
-    )
+from pydantic import BaseModel
 
 # Read
 

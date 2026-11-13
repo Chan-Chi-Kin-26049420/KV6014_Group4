@@ -40,9 +40,11 @@ async def get_active_households_by_user_id(
     *,
     user_id: UUID
 ) -> list[Record]:
-    """List only households with an active membership for this user."""
 
-    return await households.get_active_households_by_user_id(connection, user_id)
+    return await households.get_active_households_by_user_id(
+        connection, 
+        user_id
+    )
 
 # Update
 

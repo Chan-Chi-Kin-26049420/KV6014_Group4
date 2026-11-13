@@ -8,6 +8,7 @@ from app.repositories.auth import users
 from app.repositories.households import households, invitations, memberships
 from app.services.households.access import HouseholdAccess
 from app.services.households.permissions import require_household_owner
+from app.services.notifications.notifications import create_invitation_notification
 
 # Create
 
@@ -17,7 +18,6 @@ async def create_invitation(
     email: str,
     expires_in_days: int
 ) -> Record:
-    """Allow an owner to invite an existing active account."""
 
     require_household_owner(household)
     invitee = await users.get_user_by_email(household.connection, email.lower())
@@ -34,24 +34,33 @@ async def create_invitation(
     if membership is not None and membership["status"] == "ACTIVE":
         raise HTTPException(status_code = 409, detail = "This account is already a member")
 
-    return await invitations.create_invitation(
-        household.connection,
-        household_id = household.household_id,
-        inviter_id = household.user_id,
-        invitee_id = invitee["user_id"],
-        expires_at = datetime.now(timezone.utc) + timedelta(days = expires_in_days)
-    )
+    async with household.connection.transaction():
+
+        invitation = await invitations.create_invitation(
+            household.connection,
+            household_id = household.household_id,
+            inviter_id = household.user_id,
+            invitee_id = invitee["user_id"],
+            expires_at = datetime.now(timezone.utc) + timedelta(days = expires_in_days)
+        )
+
+        await create_invitation_notification(
+            household.connection,
+            household_id = household.household_id,
+            invitation_id = invitation["invitation_id"],
+            user_id = invitee["user_id"]
+        )
+
+        return invitation
 
 # Read
 
 async def get_household_invitations(household: HouseholdAccess) -> list[Record]:
-    """List the invitations an owner's household has sent."""
 
     require_household_owner(household)
     return await invitations.get_invitations_by_household_id(household.connection, household.household_id)
 
 async def get_my_invitations(connection: Connection, *, user_id: UUID) -> list[Record]:
-    """List pending, unexpired invitations addressed to this account."""
 
     return await invitations.get_pending_invitations_by_invitee_id(connection, user_id)
 
@@ -63,7 +72,6 @@ async def accept_invitation(
     invitation_id: UUID,
     user_id: UUID
 ) -> Record:
-    """Accept an invitation and create or reactivate membership atomically."""
 
     async with connection.transaction():
 
@@ -78,8 +86,7 @@ async def accept_invitation(
 
         if invitation["status"] != "PENDING" or not invitation["is_valid"]:
             raise HTTPException(status_code = 409, detail = "Invitation is no longer available")
-
-        # Serialize acceptance of separate invitations for the same household/user.
+        
         await memberships.join_household(
             connection,
             household_id = invitation["household_id"],

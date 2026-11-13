@@ -153,9 +153,9 @@ export async function updateMealAllocations(mealId, allocations) {
 }
 
 // A wish the meal cannot cater for this time
-export async function declineMealSuggestion(suggestionId) {
+export async function declineMealSuggestion(mealId, suggestionId) {
 
-  return apiRequest(householdPath(`/meal-suggestions/${suggestionId}/decline`), { method: "POST" });
+  return apiRequest(householdPath(`/meals/${mealId}/suggestions/${suggestionId}/decline`), { method: "POST" });
 
 }
 

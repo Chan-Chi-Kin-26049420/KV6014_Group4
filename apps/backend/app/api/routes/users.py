@@ -25,18 +25,19 @@ async def get_current_user(
 
     return UserResponse.model_validate(user)
 
-# My food preferences and the households that can see them; empty until saved
 @router.get("/me/food-preferences", response_model = FoodPreferencesResponse)
 async def get_my_food_preferences(
     connection: DatabaseConnection,
     user: CurrentUser
 ):
 
-    return await preferences.get_my_food_preferences(connection, user_id = user.user_id)
+    return await preferences.get_my_food_preferences(
+        connection, 
+        user_id = user.user_id
+    )
 
 # Update
 
-# Change my name, email or password
 @router.patch("/me", response_model = UserResponse)
 async def update_current_user(
     user_token: Annotated[tuple, Depends(fastapi_users.authenticator.current_user_token(active = True))],
@@ -45,7 +46,12 @@ async def update_current_user(
 ) -> UserResponse:
 
     user, token = user_token
-    updated = await accounts.update_my_account(user_manager, user = user, token = token, data = data)
+    updated = await accounts.update_my_account(
+        user_manager, 
+        user = user, 
+        token = token, 
+        data = data
+    )
 
     return UserResponse.model_validate(updated)
 
@@ -56,4 +62,7 @@ async def update_my_food_preferences(
     data: FoodPreferencesUpdate
 ):
 
-    return await preferences.update_my_food_preferences(connection, user_id = user.user_id, data = data)
+    return await preferences.update_my_food_preferences(
+        connection, 
+        user_id = user.user_id, 
+        data = data)

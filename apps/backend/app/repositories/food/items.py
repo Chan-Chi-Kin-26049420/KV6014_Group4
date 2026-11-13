@@ -41,7 +41,6 @@ async def get_food_item_by_id(
         fooditem_id
     )
 
-# Prefer the household's own item over a common item with the same name
 async def get_visible_food_item_by_name(
     connection: Connection,
     *,

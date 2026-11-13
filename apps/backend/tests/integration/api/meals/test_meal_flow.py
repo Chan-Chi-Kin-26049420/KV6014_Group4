@@ -115,14 +115,17 @@ async def todays_meal(client, authenticated_user: AuthenticatedUser, created_hou
     )
     assert meal.status_code == 201, meal.text
 
-    allocation = await client.post(
-        f"{base}/meals/{meal.json()['meal_id']}/allocations",
+    path = f"{base}/meals/{meal.json()['meal_id']}/allocations"
+    reserved = await client.patch(
+        path,
         headers = authenticated_user.headers,
-        json = {"storage_id": created_food_storage["storage_id"], "allocated_quantity": "200.00"}
+        json = {"allocations": [{"storage_id": created_food_storage["storage_id"], "allocated_quantity": "200.00"}]}
     )
-    assert allocation.status_code == 201, allocation.text
+    assert reserved.status_code == 200, reserved.text
 
-    return {"meal": meal.json(), "allocation": allocation.json()}
+    allocations = await client.get(path, headers = authenticated_user.headers)
+
+    return {"meal": meal.json(), "allocation": allocations.json()[0]}
 
 @pytest.mark.parametrize(("used", "stock_after", "allocation_status"), [
     ("150", Decimal("350.25"), "CONSUMED"),

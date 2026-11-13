@@ -10,7 +10,7 @@ from app.schemas.meals.meals import MealResponse, MealSummary
 # Update
 
 class MealUpdate(BaseModel):
-    """ Request: Rename, reschedule or add remarks to a meal still to come; only the fields given change """
+    """ Request: Rename, reschedule or add remarks to a meal """
 
     model_config = ConfigDict(extra = "forbid", str_strip_whitespace = True)
 
@@ -34,7 +34,7 @@ class MealUpdate(BaseModel):
         return self
 
 class FoodAllocationQuantity(BaseModel):
-    """ Request: How much of one food the meal should have reserved; zero removes it """
+    """ Request: How much of one food the meal should have reserved """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -47,7 +47,7 @@ class FoodAllocationQuantity(BaseModel):
     )
 
 class FoodAllocationsUpdate(BaseModel):
-    """ Request: Set the reserved amounts of several foods at once; food not listed stays as it is """
+    """ Request: Set the reserved amounts of several foods at once """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -64,34 +64,33 @@ class FoodAllocationsUpdate(BaseModel):
 # Read
 
 class AffectedFood(BaseModel):
-    """ Response: A food whose reservation changed, how much is free before and after, and its other planned meals """
+    """ Response: A food whose reservation changed """
 
     storage_id: UUID
     name: str
     unit: str
-    # Positive when food was freed, negative when more was reserved
     freed: Decimal
     free_before: Decimal
     free_after: Decimal
-    # Empty when the food has no other planned use and needs a new one
     other_meals: list[MealSummary]
 
 class MealCancelResponse(BaseModel):
-    """ Response: The cancelled meal and the food it no longer needs """
+    """ Response: The cancelled meal """
 
     meal: MealResponse
     released: list[AffectedFood]
 
 class MealChangeResponse(BaseModel):
-    """ Response: One recorded change to a meal; the app words it from the type and details """
+    """ Response: One recorded change to a meal """
 
     meal_change_id: UUID
     meal_id: UUID
     user_id: UUID | None
     user_name: str | None
     change_type: Literal[
-        "RENAMED", "RESCHEDULED", "REMARKS_CHANGED", "CANCELLED",
-        "FOOD_RESERVED", "FOOD_CHANGED", "FOOD_RELEASED", "RECIPE_CHOSEN"
+        "CREATED", "RENAMED", "RESCHEDULED", "REMARKS_CHANGED", "CANCELLED",
+        "FOOD_RESERVED", "FOOD_CHANGED", "FOOD_RELEASED", "RECIPE_CHOSEN",
+        "ATTENDANCE_CHANGED", "WISH_ADDED", "WISH_DECLINED"
     ]
     details: dict[str, Any]
     created_at: datetime

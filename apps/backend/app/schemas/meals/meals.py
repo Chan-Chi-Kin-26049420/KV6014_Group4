@@ -19,7 +19,7 @@ class MealCreate(BaseModel):
     remarks: str | None = None
 
 class MealCreateRequest(MealCreate):
-    """ Request: Create a meal, with the user's local date so past dates can be rejected """
+    """ Request: Create a meal, with the user's local date """
 
     local_date: date
 
@@ -40,7 +40,7 @@ class MealResponse(BaseModel):
     updated_at: datetime
 
 class MealListResponse(MealResponse):
-    """ Response: Meal information with how many people are eating """
+    """ Response: Meal information with attendance count """
 
     attending_count: int
 

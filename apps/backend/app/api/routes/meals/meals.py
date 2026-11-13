@@ -6,7 +6,7 @@ from app.api.dependencies import CurrentHouseholdMember
 from app.schemas.meals.changes import MealCancelResponse, MealChangeResponse, MealUpdate
 from app.schemas.meals.meals import MealCompletion, MealCreateRequest, MealListResponse, MealResponse
 from app.schemas.meals.recipes import MealFromRecipe, MealPlanResponse, MealRecipeChoice
-from app.services.meals import changes, meals as meal_service, planning
+from app.services.meals import changes as meal_change_service, meals as meal_service, planning as meal_planning_service
 
 router = APIRouter()
 
@@ -46,7 +46,10 @@ async def plan_meal_from_recipe(
     data: MealFromRecipe,
 ):
 
-    return await planning.plan_meal_from_recipe(household, data = data)
+    return await meal_planning_service.plan_meal_from_recipe(
+        household, 
+        data = data
+    )
 
 # Read
 
@@ -92,7 +95,7 @@ async def get_meal_changes_by_meal_id(
     meal_id: UUID,
 ):
 
-    records = await changes.get_meal_changes_by_meal_id(
+    records = await meal_change_service.get_meal_changes_by_meal_id(
         household,
         meal_id = meal_id
     )
@@ -114,7 +117,7 @@ async def update_meal(
     data: MealUpdate,
 ):
 
-    record = await changes.update_meal(
+    record = await meal_change_service.update_meal(
         household,
         meal_id = meal_id,
         local_date = data.local_date,
@@ -132,7 +135,7 @@ async def cancel_meal(
     meal_id: UUID,
 ):
 
-    result = await changes.cancel_meal(
+    result = await meal_change_service.cancel_meal(
         household,
         meal_id = meal_id
     )
@@ -149,7 +152,11 @@ async def choose_meal_recipe(
     data: MealRecipeChoice,
 ):
 
-    return await planning.choose_meal_recipe(household, meal_id = meal_id, data = data)
+    return await meal_planning_service.choose_meal_recipe(
+        household, 
+        meal_id = meal_id, 
+        data = data
+    )
 
 @router.post(
     "/{meal_id}/complete",

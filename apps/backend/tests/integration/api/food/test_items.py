@@ -72,8 +72,6 @@ async def test_food_items_exclude_other_households(
     3. Another household's private food items are not visible
     """
 
-    # Create a shared item without depending on specific seed names or IDs
-
     common_food_item = await food_items.create_food_item(
         db_connection,
         scope_household_id = None,

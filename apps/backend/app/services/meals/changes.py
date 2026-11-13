@@ -1,6 +1,6 @@
 from datetime import date
 from decimal import Decimal
-from json import dumps, loads
+from json import loads
 from uuid import UUID
 
 from asyncpg import Record
@@ -10,35 +10,7 @@ from app.repositories.food import allocations as food_allocations, storage as fo
 from app.repositories.meals import attendance, changes, meals, suggestions
 from app.services.households.access import HouseholdAccess
 from app.services.meals.meals import get_meal_by_id, get_meal_by_id_for_update, is_upcoming_meal, validate_local_date, validate_meal_date
-from app.services.notifications.notifications import create_meal_change_notifications
-
-# Create
-
-async def create_meal_change(
-    household: HouseholdAccess,
-    *,
-    meal_id: UUID,
-    change_type: str,
-    details: dict
-) -> None:
-
-    # Dates, ids and quantities are stored as text, as they are sent in responses
-    record = await changes.create_meal_change(
-        household.connection,
-        household_id = household.household_id,
-        meal_id = meal_id,
-        user_id = household.user_id,
-        change_type = change_type,
-        details = dumps(details, default = str)
-    )
-
-    # The rest of the household is told in the same transaction, so a change that rolls back tells no one
-    await create_meal_change_notifications(
-        household.connection,
-        household_id = household.household_id,
-        meal_change_id = record["meal_change_id"],
-        changed_by = household.user_id
-    )
+from app.services.meals.history import create_meal_change
 
 # Read
 
@@ -69,10 +41,6 @@ async def get_affected_food(
     freed: dict[UUID, Decimal],
     free_before: dict[UUID, Decimal]
 ) -> list[dict]:
-    """
-    For each food whose reservation changed: how much was freed, how much is free before and after,
-    and the other planned meals that still use it, so food with no other use can be found a new one
-    """
 
     uses = await food_allocations.get_active_food_allocations_by_storage_ids(
         household.connection,
@@ -80,6 +48,7 @@ async def get_affected_food(
         storage_ids = list(freed),
         exclude_meal_id = meal_id
     )
+    
     results = []
 
     for storage_id, quantity in freed.items():
@@ -116,10 +85,6 @@ async def update_meal(
     local_date: date,
     fields: dict
 ) -> Record:
-    """
-    Rename, reschedule or change the remarks of a meal still to come. The reserved food stays with
-    the meal; moving it to another day or meal asks members again who is eating.
-    """
 
     validate_local_date(local_date)
 
@@ -186,10 +151,6 @@ async def cancel_meal(
     *,
     meal_id: UUID
 ) -> dict:
-    """
-    Cancel a planned meal in one transaction: its reserved food is freed, its open wishes are declined,
-    and the freed food is returned with whether another meal still uses it
-    """
 
     async with household.connection.transaction():
 
@@ -209,10 +170,10 @@ async def cancel_meal(
         freed: dict[UUID, Decimal] = {}
         free_before: dict[UUID, Decimal] = {}
 
-        # Lock stock in a stable order so concurrent changes cannot deadlock
         for allocation in sorted(allocations, key = lambda record: (str(record["storage_id"]), str(record["allocation_id"]))):
 
             storage_id = allocation["storage_id"]
+            
             storage = await food_storage.get_food_storage_by_storage_id_for_update(
                 household.connection,
                 household_id = household.household_id,
@@ -228,12 +189,14 @@ async def cancel_meal(
                 storage_id = storage_id,
                 allocated_quantity = allocation["allocated_quantity"]
             )
+            
             await food_allocations.update_food_allocation_status(
                 household.connection,
                 household_id = household.household_id,
                 allocation_id = allocation["allocation_id"],
                 status = "RELEASED"
             )
+            
             freed[storage_id] = freed.get(storage_id, Decimal("0")) + Decimal(allocation["allocated_quantity"])
 
         await suggestions.decline_open_meal_suggestions_by_meal_id(
@@ -267,15 +230,9 @@ async def update_food_allocations(
     meal_id: UUID,
     amounts: dict[UUID, Decimal]
 ) -> list[dict]:
-    """
-    Set how much of each listed food a planned meal has reserved, in one transaction: zero removes it,
-    more is reserved only while that much is free, and food not listed is left as it is. Each food
-    ends with one reservation, so earlier separate ones are combined.
-    """
 
     async with household.connection.transaction():
 
-        # Lock the meal first, as completing it does, so the two cannot interleave
         meal = await get_meal_by_id_for_update(household, meal_id = meal_id)
 
         if meal["status"] != "PLANNED":
@@ -296,7 +253,6 @@ async def update_food_allocations(
         freed: dict[UUID, Decimal] = {}
         free_before: dict[UUID, Decimal] = {}
 
-        # Lock stock in a stable order so concurrent changes cannot deadlock
         for storage_id in sorted(amounts, key = str):
 
             target = amounts[storage_id]
@@ -334,7 +290,6 @@ async def update_food_allocations(
         return await get_affected_food(household, meal_id = meal_id, freed = freed, free_before = free_before) if freed else []
 
 async def update_reserved_stock(household: HouseholdAccess, *, storage: Record, name: str, reserved: Decimal, target: Decimal) -> None:
-    """ Move the food's reserved total by the difference; more is reserved only while that much is free """
 
     free = max(Decimal(storage["current_quantity"]) - Decimal(storage["allocated_quantity"]), Decimal("0"))
 
@@ -360,7 +315,6 @@ async def update_reserved_stock(household: HouseholdAccess, *, storage: Record, 
         )
 
 async def update_meal_allocations(household: HouseholdAccess, *, meal_id: UUID, storage_id: UUID, rows: list, target: Decimal) -> None:
-    """ One reservation per food: keep the first with the new amount, release any others """
 
     if target > 0 and rows:
         await food_allocations.update_food_allocation_quantity(
@@ -387,7 +341,6 @@ async def update_meal_allocations(household: HouseholdAccess, *, meal_id: UUID, 
         )
 
 async def create_reservation_change(household: HouseholdAccess, *, meal_id: UUID, storage: Record, name: str, rows: list, reserved: Decimal, target: Decimal) -> None:
-    """ Record on the meal whether the food was reserved, released or changed """
 
     if not rows:
         change_type, details = "FOOD_RESERVED", {"quantity": target}

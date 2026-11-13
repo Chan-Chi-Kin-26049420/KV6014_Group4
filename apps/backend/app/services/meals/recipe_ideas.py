@@ -56,12 +56,6 @@ async def suggest_recipe_ideas(
     exclude: list[str],
     qwen_client: QwenClient
 ) -> list[dict]:
-    """
-    Ask AI Helper for recipes: for a planned meal, to use up food at home or to cater for as many of
-    its members' wishes as possible; or general recipes, for what the member fancies or to use up
-    food. Every idea is checked against the real stock, and ideas with a food someone eating is
-    allergic to are dropped.
-    """
 
     meals.validate_local_date(local_date)
     meal = await get_upcoming_meal(household, meal_id = meal_id, local_date = local_date)
@@ -71,7 +65,6 @@ async def suggest_recipe_ideas(
 
     wishes = await get_open_wishes(household, meal_id = meal_id, allergies = allergies) if goal == "MEMBER_WISHES" else []
 
-    # Wishes and requests can be cooked with bought food; using up food needs some food to use
     use_up_food = goal == "USE_UP_FOOD" and request is None
     free_stock = await get_free_stock(household)
 
@@ -96,13 +89,12 @@ async def suggest_recipe_ideas(
     )
     ideas = await create_ideas(qwen_client, context)
 
-    # Check every idea against the real stock: ideas to use up food must use some of it, and ideas for
-    # members' wishes must meet at least one, numbered as they were sent
     checks = {
         "allergies": allergies,
         "avoids": unique_names([name for record in food_preferences for name in record["avoids"]]),
         "diets": list(dict.fromkeys(diet for record in food_preferences for diet in record["diets"]))
     }
+    
     excluded = {name.casefold() for name in exclude}
     results = []
 
@@ -122,7 +114,6 @@ async def suggest_recipe_ideas(
     return results
 
 async def get_upcoming_meal(household: HouseholdAccess, *, meal_id: UUID | None, local_date: date):
-    """ The meal the ideas are for, which must still be to come; None for general ideas """
 
     if meal_id is None:
         return None
@@ -138,8 +129,7 @@ async def get_upcoming_meal(household: HouseholdAccess, *, meal_id: UUID | None,
     return meal
 
 async def get_open_wishes(household: HouseholdAccess, *, meal_id: UUID, allergies: list[str]) -> list:
-    """ Open wishes for the meal, leaving out any for a food someone eating is allergic to """
-
+    
     wishes = [
         wish
         for wish in await meal_suggestions.get_meal_suggestions_by_meal_id(household.connection, household_id = household.household_id, meal_id = meal_id)
@@ -152,7 +142,6 @@ async def get_open_wishes(household: HouseholdAccess, *, meal_id: UUID, allergie
             detail = "Nobody has asked for anything for this meal yet"
         )
 
-    # A wish for a food someone eating is allergic to cannot be catered for, so AI Helper is not asked for it
     wishes = [wish for wish in wishes if not any(household_preferences.is_food_named(wish["description"], allergy) for allergy in allergies)]
 
     if not wishes:
@@ -164,14 +153,12 @@ async def get_open_wishes(household: HouseholdAccess, *, meal_id: UUID, allergie
     return wishes
 
 async def get_free_stock(household: HouseholdAccess) -> list:
-    """ Food at home with some left that no meal has reserved """
 
     stock = await food_storage.get_available_food_storage_by_household_id(household)
 
     return [storage for storage in stock if Decimal(storage["current_quantity"]) > Decimal(storage["allocated_quantity"])]
 
 async def get_saved_recipes(household: HouseholdAccess) -> tuple[dict, dict]:
-    """ The household's own recipes with ingredients, by name, so AI Helper can suggest them and they can be checked against stock """
 
     ingredients_by_recipe: dict = {}
 
@@ -187,10 +174,6 @@ async def get_saved_recipes(household: HouseholdAccess) -> tuple[dict, dict]:
     return saved, ingredients_by_recipe
 
 def get_ideas_context(*, meal, wishes, request, free_stock, saved, food_preferences, upcoming, exclude) -> dict:
-    """
-    Only what the ideas need: the goal, the meal and its wishes (without names), food names, free amounts and units,
-    saved recipe names, upcoming meal names and the shared food preferences of those eating (without names)
-    """
 
     now = datetime.now(timezone.utc)
 
@@ -223,9 +206,7 @@ def get_ideas_context(*, meal, wishes, request, free_stock, saved, food_preferen
     }
 
 def check_idea(idea, *, saved, ingredients_by_recipe, free_stock, wishes, checks) -> dict | None:
-    """ One idea matched against the stock, with the preferences checked; None when it has a food someone is allergic to """
 
-    # A saved recipe is shown with its own ingredients and chosen by its id; nothing new is saved for it
     recipe = saved.get(idea.name.casefold())
 
     if recipe is not None:
@@ -241,23 +222,27 @@ def check_idea(idea, *, saved, ingredients_by_recipe, free_stock, wishes, checks
         )
         result["ingredients_to_save"] = [ingredient.model_dump(mode = "json") for ingredient in idea.ingredients]
 
-    # An idea with a food someone is allergic to is never shown, whatever AI Helper said
     if any(household_preferences.is_food_named(match["name"], allergy) for match in result["ingredients"] for allergy in checks["allergies"]):
         return None
 
-    # What was checked, so the member can see the preferences were allowed for: allergies the server confirmed are
-    # absent, avoided foods the idea still has, and the diets AI Helper was asked to suit (these cannot be checked)
     result["allergies_checked"] = checks["allergies"]
-    result["avoids_found"] = [name for name in checks["avoids"] if any(household_preferences.is_food_named(match["name"], name) for match in result["ingredients"])]
+    result["avoids_found"] = [
+        name 
+        for name in checks["avoids"] 
+        if any(household_preferences.is_food_named(match["name"], name) for match in result["ingredients"])
+    ]
     result["diets_considered"] = checks["diets"]
-    result["caters_for"] = [wishes[number - 1]["suggestion_id"] for number in sorted(set(idea.wishes_met)) if 1 <= number <= len(wishes)]
+    result["caters_for"] = [
+        wishes[number - 1]["suggestion_id"] 
+        for number in sorted(set(idea.wishes_met)) 
+        if 1 <= number <= len(wishes)
+    ]
 
     return result
 
 # Create
 
 async def create_ideas(qwen_client: QwenClient, context: dict) -> RecipeIdeas:
-    """ Ask AI Helper, refusing early when the prompt would not fit the model """
 
     system_prompt = recipe_ideas_prompt + "\nJSON schema:\n" + dumps(RecipeIdeas.model_json_schema(), separators = (",", ":"))
     user_prompt = dumps(context, ensure_ascii = False, separators = (",", ":"))

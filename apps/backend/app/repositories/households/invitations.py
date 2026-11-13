@@ -45,7 +45,6 @@ async def get_pending_invitations_by_invitee_id(
         invitee_id
     )
 
-# Invitations sent by a household, newest first; a pending invitation past its expiry reads as expired
 async def get_invitations_by_household_id(
     connection: Connection,
     household_id: UUID
@@ -75,7 +74,6 @@ async def get_invitation_for_update(
     invitation_id: UUID,
     invitee_id: UUID
 ) -> Record | None:
-    """Lock an invitation addressed to the authenticated user."""
 
     return await connection.fetchrow(
         """

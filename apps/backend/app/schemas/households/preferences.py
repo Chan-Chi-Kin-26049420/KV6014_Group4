@@ -44,7 +44,6 @@ class FoodPreferencesUpdate(BaseModel):
     @model_validator(mode = "after")
     def tidy_lists(self) -> Self:
 
-        # A food listed as an allergy does not also need avoiding
         allergies = {name.casefold() for name in self.allergies}
         self.diets = list(dict.fromkeys(self.diets))
         self.allergies = unique_names(self.allergies)

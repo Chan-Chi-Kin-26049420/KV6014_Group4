@@ -57,9 +57,7 @@ class FoodStorageResponse(BaseModel):
     food_state: FoodState
     is_leftover: bool
     storage_location: str | None
-    # Made from other food at home, such as a curry from chicken and rice
     is_converted: bool
-    # When it went into the freezer; null when not frozen
     frozen_at: datetime | None
     status: StorageStatus
     created_at: datetime
@@ -87,7 +85,7 @@ class FoodStorageAvailabilityResponse(BaseModel):
     unit: str
 
 class FoodShortage(BaseModel):
-    """ Response: Reserved quantity that stock would no longer cover """
+    """ Response: Shortage of food """
 
     current_quantity: Decimal
     allocated_quantity: Decimal
@@ -95,7 +93,7 @@ class FoodShortage(BaseModel):
     unit: str
 
 class FoodNeed(BaseModel):
-    """ Response: Food to buy for planned meals, or because stock fell below its reservations """
+    """ Response: Food to buy for planned meals or stock fell below its reservations """
 
     fooditem_id: UUID
     name: str
@@ -104,13 +102,12 @@ class FoodNeed(BaseModel):
     meals: list[str]
 
 class UsedUpFood(BaseModel):
-    """ Response: Food used up recently that the household has none of now """
+    """ Response: Food used up recently """
 
     fooditem_id: UUID
     name: str
     category: str | None
     unit: str
-    # The amount the last record started with, to suggest buying the same again
     last_quantity: Decimal | None
     used_up_at: datetime
 

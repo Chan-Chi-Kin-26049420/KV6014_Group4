@@ -12,7 +12,7 @@ pytestmark = pytest.mark.anyio
 
 # Create
 
-async def test_create_food_allocation(
+async def test_reserve_food_for_meal(
     client,
     db_connection,
     authenticated_user: AuthenticatedUser,
@@ -22,28 +22,34 @@ async def test_create_food_allocation(
 ):
     """
     Test
-    1. An active member can allocate food to a planned meal
+    1. An active member can reserve food for a planned meal
     2. Allocation details and the storage total are updated together
     3. Actual stock quantity remains unchanged
     """
 
     storage_id = UUID(created_food_storage["storage_id"])
 
-    response = await client.post(
+    response = await client.patch(
         f"/households/{created_household.household_id}"
         f"/meals/{created_meal['meal_id']}/allocations",
         headers = authenticated_user.headers,
-        json = {
+        json = {"allocations": [{
             "storage_id": str(storage_id),
             "allocated_quantity": "200.00"
-        }
+        }]}
     )
 
-    assert response.status_code == 201
+    assert response.status_code == 200, response.text
+
+    # The response lists the food whose free amount changed
+    [affected] = response.json()
+    assert affected["storage_id"] == str(storage_id)
+    assert Decimal(affected["freed"]) == Decimal("-200")
+    assert Decimal(affected["free_after"]) == Decimal("300.25")
+    assert affected["other_meals"] == []
 
     allocation = await db_connection.fetchrow(
-        "SELECT * FROM food_allocations WHERE allocation_id = $1",
-        UUID(response.json()["allocation_id"])
+        "SELECT * FROM food_allocations"
     )
 
     storage = await db_connection.fetchrow(
@@ -80,18 +86,18 @@ async def test_food_allocation_rejects_insufficient_quantity(
         "SELECT COUNT(*) FROM food_allocations"
     )
 
-    response = await client.post(
+    response = await client.patch(
         f"/households/{created_household.household_id}"
         f"/meals/{created_meal['meal_id']}/allocations",
         headers = authenticated_user.headers,
-        json = {
+        json = {"allocations": [{
             "storage_id": str(storage_id),
-            "allocated_quantity": "300.26"
-        }
+            "allocated_quantity": "500.26"
+        }]}
     )
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "Insufficient unallocated food quantity"
+    assert response.json()["detail"] == "Only 300.25 g more Household rice is free"
 
     allocated_quantity = await db_connection.fetchval(
         "SELECT allocated_quantity FROM food_storage WHERE storage_id = $1",
@@ -127,18 +133,18 @@ async def test_food_allocation_requires_planned_meal(
         UUID(created_meal["meal_id"])
     )
 
-    response = await client.post(
+    response = await client.patch(
         f"/households/{created_household.household_id}"
         f"/meals/{created_meal['meal_id']}/allocations",
         headers = authenticated_user.headers,
-        json = {
+        json = {"allocations": [{
             "storage_id": created_food_storage["storage_id"],
             "allocated_quantity": "200.00"
-        }
+        }]}
     )
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "Food can only be allocated to a planned meal"
+    assert response.json()["detail"] == "Reserved food can only change for a planned meal"
 
     allocated_quantity = await db_connection.fetchval(
         "SELECT allocated_quantity FROM food_storage WHERE storage_id = $1",
@@ -182,18 +188,18 @@ async def test_food_allocation_requires_available_storage(
         storage_id
     )
 
-    response = await client.post(
+    response = await client.patch(
         f"/households/{created_household.household_id}"
         f"/meals/{created_meal['meal_id']}/allocations",
         headers = authenticated_user.headers,
-        json = {
+        json = {"allocations": [{
             "storage_id": str(storage_id),
             "allocated_quantity": "200.00"
-        }
+        }]}
     )
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "Food storage is not available"
+    assert response.json()["detail"] == "Only 0 g more Household rice is free"
 
     allocated_quantity = await db_connection.fetchval(
         "SELECT allocated_quantity FROM food_storage WHERE storage_id = $1",
@@ -228,14 +234,14 @@ async def test_food_allocation_rejects_unavailable_meal(
     if meal_case == "another_household":
         meal_id = another_household_meal["meal_id"]
 
-    response = await client.post(
+    response = await client.patch(
         f"/households/{created_household.household_id}"
         f"/meals/{meal_id}/allocations",
         headers = authenticated_user.headers,
-        json = {
+        json = {"allocations": [{
             "storage_id": created_food_storage["storage_id"],
             "allocated_quantity": "200.00"
-        }
+        }]}
     )
 
     assert response.status_code == 404

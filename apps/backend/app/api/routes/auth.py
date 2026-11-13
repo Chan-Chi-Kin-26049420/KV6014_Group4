@@ -59,8 +59,7 @@ async def get_auth_providers(client: GitHubClient):
 
     return AuthProviders(github = client is not None)
 
-# GitHub sign-in: the app opens this in the browser, GitHub returns to the callback,
-# and the callback sends the browser back to the app with a one-time code
+# GitHub sign-in
 
 @router.get("/github/start", response_class = RedirectResponse, status_code = status.HTTP_302_FOUND)
 async def start_github_sign_in(
@@ -72,7 +71,10 @@ async def start_github_sign_in(
         raise HTTPException(status_code = status.HTTP_404_NOT_FOUND, detail = "Signing in with GitHub is not set up")
 
     settings = request.app.state.settings
-    url, state = await github.get_github_authorization_url(client, settings = settings)
+    url, state = await github.get_github_authorization_url(
+        client, 
+        settings = settings
+    )
 
     response = RedirectResponse(url, status_code = status.HTTP_302_FOUND)
     response.set_cookie(

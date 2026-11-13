@@ -16,7 +16,6 @@ async def update_my_account(
     token: str,
     data: AccountUpdate
 ) -> User:
-    """ Change my own account; a new email or password needs the current password """
 
     changes = data.model_dump(exclude_unset = True, exclude = {"current_password"})
 
@@ -33,7 +32,6 @@ async def update_my_account(
     if "new_password" in changes:
         changes["password"] = changes.pop("new_password")
 
-    # Unchanged values are left out, so saving the same email does not count as a change
     if changes.get("email") == user.email:
         changes.pop("email")
 

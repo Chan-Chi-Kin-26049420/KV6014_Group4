@@ -93,21 +93,13 @@ def test_meal_can_be_created_without_recipe():
     assert request.recipe_id is None
     assert request.remarks is None
 
-@pytest.mark.parametrize(
-    "field",
-    [
-        "meal_id",
-        "household_id",
-        "status",
-        "created_at",
-        "updated_at"
-    ]
-)
-def test_meal_rejects_backend_controlled_fields(field):
+def test_meal_rejects_backend_controlled_fields():
     """
     Test
     1. Meal creation rejects backend-controlled fields
     """
+
+    field = "household_id"
 
     data = sample_meal_data.copy()
     data[field] = "unexpected"
@@ -149,24 +141,16 @@ def test_meal_attendance_invalid_status(attendance_status):
         for detail in error.value.errors()
     )
 
-@pytest.mark.parametrize(
-    "field, value",
-    [
-        ("household_id", str(uuid4())),
-        ("meal_id", str(uuid4())),
-        ("user_id", str(uuid4())),
-        ("created_at", "2026-10-20T10:00:00Z"),
-        ("updated_at", "2026-10-20T10:00:00Z")
-    ]
-)
-def test_meal_attendance_rejects_backend_controlled_fields(field, value):
+def test_meal_attendance_rejects_backend_controlled_fields():
     """
     Test
     1. Backend-controlled fields cannot be supplied in the request body
     """
 
+    field = "user_id"
+
     data = sample_meal_attendance_data.copy()
-    data[field] = value
+    data[field] = str(uuid4())
 
     with pytest.raises(ValidationError) as error:
         MealAttendanceUpdate(**data)

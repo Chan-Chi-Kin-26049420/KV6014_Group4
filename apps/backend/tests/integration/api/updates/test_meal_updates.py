@@ -25,7 +25,7 @@ async def review_and_confirm(client, headers, base, changes) -> dict:
 
     return review.json()
 
-# Update: meals through a written update
+# Update
 
 async def test_written_update_changes_a_meal_with_food(
     client,
@@ -55,7 +55,7 @@ async def test_written_update_changes_a_meal_with_food(
     assert (meal["description"], meal["meal_date"].isoformat(), meal["meal_type"], meal["remarks"]) == ("Fried rice", day(2), "DINNER", "Use the old rice")
     assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("400.25")
     assert await db_connection.fetchval("SELECT COUNT(*) FROM meal_attendance WHERE meal_id = $1", UUID(meal_id)) == 0
-    assert {record["change_type"] for record in await db_connection.fetch("SELECT change_type FROM meal_changes")} == {"RENAMED", "RESCHEDULED", "REMARKS_CHANGED"}
+    assert {record["change_type"] for record in await db_connection.fetch("SELECT change_type FROM meal_changes")} == {"CREATED", "ATTENDANCE_CHANGED", "RENAMED", "RESCHEDULED", "REMARKS_CHANGED"}
 
 @pytest.mark.parametrize("quantity, allocated", [("300", "300"), ("0", "0")])
 async def test_written_update_sets_reserved_food(

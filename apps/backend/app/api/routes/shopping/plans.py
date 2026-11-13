@@ -89,8 +89,14 @@ async def get_shopping_plans_by_household_id(
     household: CurrentHouseholdMember,
 ):
 
-    records = await shopping_plan_service.get_shopping_plans_by_household_id(household)
-    return [ShoppingPlanSummary.model_validate(dict(record)) for record in records]
+    records = await shopping_plan_service.get_shopping_plans_by_household_id(
+        household
+    )
+    
+    return [
+        ShoppingPlanSummary.model_validate(dict(record)) 
+        for record in records
+    ]
 
 @router.get(
     "/plans/{plan_id}",
@@ -162,7 +168,10 @@ async def delete_shopping_plan(
     plan_id: UUID,
 ):
 
-    await shopping_plan_service.delete_shopping_plan(household, plan_id = plan_id)
+    await shopping_plan_service.delete_shopping_plan(
+        household, 
+        plan_id = plan_id
+    )
 
 @router.delete(
     "/plans/{plan_id}/items/{shopping_item_id}",

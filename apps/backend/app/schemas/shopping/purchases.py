@@ -11,7 +11,7 @@ from app.schemas.updates.receipts import ReceiptItem
 # Create
 
 class ShoppingPurchase(BaseModel):
-    """ Request: How much of a planned item was bought; 0 when it was not bought """
+    """ Request: How much of a planned item was bought """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -23,7 +23,6 @@ class ShoppingPurchase(BaseModel):
         allow_inf_nan = False
     )
 
-    # The planned unit when not given, such as 80 g bought for 1 bag planned
     unit: FoodUnit | None = None
 
 class ShoppingExtraPurchase(BaseModel):
@@ -37,7 +36,7 @@ class ShoppingExtraPurchase(BaseModel):
     unit: FoodUnit
 
 class ShoppingPurchases(BaseModel):
-    """ Request: What was actually bought; every planned item is answered once """
+    """ Request: What was actually bought """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -55,7 +54,7 @@ class ShoppingPurchases(BaseModel):
         return self
 
 class ShoppingReceiptMatch(BaseModel):
-    """ A planned item AI Helper found on the receipt, by its number in the list it was given """
+    """ A planned item AI Helper found on the receipt """
 
     model_config = ConfigDict(extra = "forbid", str_strip_whitespace = True)
 
@@ -64,7 +63,7 @@ class ShoppingReceiptMatch(BaseModel):
     unit: str = Field(min_length = 1, max_length = 20)
 
 class ShoppingReceiptScan(BaseModel):
-    """ AI Helper's matching of a receipt to a plan; also the JSON it is asked to return """
+    """ AI Helper's matching of a receipt to a plan """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -88,7 +87,7 @@ class ShoppingReceiptItem(BaseModel):
     unit: str
 
 class ShoppingReceiptResponse(BaseModel):
-    """ Response: The receipt read against the plan, for the member to check before recording it """
+    """ Response: The receipt read against the plan """
 
     matches: list[ShoppingReceiptItem]
     extras: list[ReceiptItem]

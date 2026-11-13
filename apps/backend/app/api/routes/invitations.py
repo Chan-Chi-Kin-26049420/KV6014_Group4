@@ -50,14 +50,27 @@ async def invite_household_member(
 )
 async def get_household_invitations(household: CurrentHouseholdOwner):
 
-    records = await invitations.get_household_invitations(household)
-    return [HouseholdSentInvitation.model_validate(dict(record)) for record in records]
+    records = await invitations.get_household_invitations(
+        household
+    )
+    
+    return [
+        HouseholdSentInvitation.model_validate(dict(record)) 
+        for record in records
+    ]
 
 @router.get("/users/me/invitations", response_model = list[HouseholdInvitationSummary])
 async def get_my_invitations(connection: DatabaseConnection, user: CurrentUser):
 
-    records = await invitations.get_my_invitations(connection, user_id = user.user_id)
-    return [HouseholdInvitationSummary.model_validate(dict(record)) for record in records]
+    records = await invitations.get_my_invitations(
+        connection, 
+        user_id = user.user_id
+    )
+    
+    return [
+        HouseholdInvitationSummary.model_validate(dict(record)) 
+        for record in records
+    ]
 
 # Update
 

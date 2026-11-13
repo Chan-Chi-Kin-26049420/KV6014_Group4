@@ -7,10 +7,10 @@ from fastapi import HTTPException
 from app.repositories.meals import recipes, suggestions as meal_suggestions
 from app.services.households.access import HouseholdAccess
 from app.services.meals import meals
+from app.services.meals.history import create_meal_change
 
 # Create
 
-# A wish is for a meal someone has already planned, such as tonight's dinner
 async def create_meal_suggestion(
     household: HouseholdAccess,
     *,
@@ -35,27 +35,27 @@ async def create_meal_suggestion(
             detail = "Recipe not found"
         )
 
-    return await meal_suggestions.create_meal_suggestion(
-        household.connection,
-        household_id = household.household_id,
-        meal_id = meal_id,
-        user_id = household.user_id,
-        description = description,
-        recipe_id = recipe_id
-    )
+    async with household.connection.transaction():
+
+        suggestion = await meal_suggestions.create_meal_suggestion(
+            household.connection,
+            household_id = household.household_id,
+            meal_id = meal_id,
+            user_id = household.user_id,
+            description = description,
+            recipe_id = recipe_id
+        )
+
+        await create_meal_change(
+            household,
+            meal_id = meal_id,
+            change_type = "WISH_ADDED",
+            details = {"suggestion_id": suggestion["suggestion_id"], "description": suggestion["description"]}
+        )
+
+        return suggestion
 
 # Read
-
-# Wishes still waiting on meals that are still to come
-async def get_open_meal_suggestions(household: HouseholdAccess, *, local_date: date) -> list[Record]:
-
-    meals.validate_local_date(local_date)
-
-    return await meal_suggestions.get_open_meal_suggestions(
-        household.connection,
-        household_id = household.household_id,
-        from_date = local_date
-    )
 
 async def get_meal_suggestions_by_meal_id(household: HouseholdAccess, *, meal_id: UUID) -> list[Record]:
 
@@ -69,8 +69,7 @@ async def get_meal_suggestions_by_meal_id(household: HouseholdAccess, *, meal_id
 
 # Update
 
-# Not every wish can be met; the member who asked, or the owner, can mark it as not this time
-async def decline_meal_suggestion(household: HouseholdAccess, *, suggestion_id: UUID) -> None:
+async def decline_meal_suggestion(household: HouseholdAccess, *, meal_id: UUID, suggestion_id: UUID) -> None:
 
     async with household.connection.transaction():
 
@@ -80,7 +79,7 @@ async def decline_meal_suggestion(household: HouseholdAccess, *, suggestion_id: 
             suggestion_id = suggestion_id
         )
 
-        if suggestion is None:
+        if suggestion is None or suggestion["meal_id"] != meal_id:
             raise HTTPException(
                 status_code = 404,
                 detail = "Meal suggestion not found"
@@ -105,7 +104,13 @@ async def decline_meal_suggestion(household: HouseholdAccess, *, suggestion_id: 
             status = "DECLINED"
         )
 
-# A wish the meal's recipe caters for; it must be open and for this meal
+        await create_meal_change(
+            household,
+            meal_id = meal_id,
+            change_type = "WISH_DECLINED",
+            details = {"suggestion_id": suggestion_id, "description": suggestion["description"]}
+        )
+
 async def accept_meal_suggestion(household: HouseholdAccess, *, suggestion_id: UUID, meal_id: UUID, recipe_id: UUID) -> None:
 
     suggestion = await meal_suggestions.get_meal_suggestion_for_update(

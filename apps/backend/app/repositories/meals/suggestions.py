@@ -1,9 +1,7 @@
-from datetime import date
 from uuid import UUID
 
 from asyncpg import Connection, Record
 
-# A wish with who asked and the meal it is for
 SUGGESTION_COLUMNS = """
     suggestions.*,
     users.display_name AS user_name,
@@ -49,34 +47,6 @@ async def create_meal_suggestion(
 
 # Read
 
-# Open wishes on planned meals from a date on, in meal order
-async def get_open_meal_suggestions(
-    connection: Connection,
-    *,
-    household_id: UUID,
-    from_date: date
-) -> list[Record]:
-
-    return await connection.fetch(
-        f"""
-        SELECT {SUGGESTION_COLUMNS}
-        FROM meal_suggestions AS suggestions
-        {SUGGESTION_JOINS}
-        WHERE suggestions.household_id = $1
-            AND suggestions.status = 'OPEN'
-            AND meals.status = 'PLANNED'
-            AND meals.meal_date >= $2
-        ORDER BY
-            meals.meal_date,
-            array_position(ARRAY['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'], meals.meal_type),
-            suggestions.created_at,
-            suggestions.suggestion_id
-        """,
-        household_id,
-        from_date
-    )
-
-# Every wish for one meal, oldest first
 async def get_meal_suggestions_by_meal_id(
     connection: Connection,
     *,

@@ -87,19 +87,22 @@ async def created_food_allocation(
     created_food_storage
 ):
 
-    response = await client.post(
-        f"/households/{created_household.household_id}"
-        f"/meals/{created_meal['meal_id']}/allocations",
+    path = f"/households/{created_household.household_id}/meals/{created_meal['meal_id']}/allocations"
+
+    response = await client.patch(
+        path,
         headers = authenticated_user.headers,
-        json = {
+        json = {"allocations": [{
             "storage_id": created_food_storage["storage_id"],
             "allocated_quantity": "200.00"
-        }
+        }]}
     )
 
-    assert response.status_code == 201
+    assert response.status_code == 200, response.text
 
-    return response.json()
+    allocations = await client.get(path, headers = authenticated_user.headers)
+
+    return allocations.json()[0]
 
 # Update
 

@@ -23,7 +23,7 @@ router = APIRouter(
     tags = ["Households"]
 )
 
-# Household: Create
+# Create
 
 @router.post(
     "",
@@ -44,7 +44,7 @@ async def create_household(
 
     return HouseholdResponse.model_validate(dict(household))
 
-# Household: Read
+# Read
 
 @router.get("", response_model = list[HouseholdSummaryResponse])
 async def get_my_households(
@@ -57,7 +57,10 @@ async def get_my_households(
         user_id = user.user_id
     )
 
-    return [HouseholdSummaryResponse.model_validate(dict(record)) for record in records]
+    return [
+        HouseholdSummaryResponse.model_validate(dict(record))
+        for record in records
+    ]
 
 @router.get(
     "/{household_id}/members",
@@ -66,10 +69,15 @@ async def get_my_households(
 )
 async def get_household_members(household: CurrentHouseholdMember):
 
-    records = await household_service.get_household_members(household)
-    return [HouseholdMemberResponse.model_validate(dict(record)) for record in records]
+    records = await household_service.get_household_members(
+        household
+    )
+    
+    return [
+        HouseholdMemberResponse.model_validate(dict(record)) 
+        for record in records
+    ]
 
-# Food preferences of the members who share them with this household; others are not listed
 @router.get(
     "/{household_id}/food-preferences",
     response_model = list[MemberFoodPreferencesResponse],
@@ -77,10 +85,16 @@ async def get_household_members(household: CurrentHouseholdMember):
 )
 async def get_shared_food_preferences(household: CurrentHouseholdMember):
 
-    records = await preferences.get_shared_food_preferences(household)
-    return [MemberFoodPreferencesResponse.model_validate(dict(record)) for record in records]
+    records = await preferences.get_shared_food_preferences(
+        household
+    )
+    
+    return [
+        MemberFoodPreferencesResponse.model_validate(dict(record)) 
+        for record in records
+    ]
 
-# Household: Update
+# Update
 
 @router.patch(
     "/{household_id}",

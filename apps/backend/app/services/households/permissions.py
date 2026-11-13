@@ -17,7 +17,6 @@ async def require_household_access(
     required_role: Literal["MEMBER", "OWNER"] = "MEMBER"
 ) -> HouseholdAccess:
 
-    # Resolve the household before checking the user's membership.
     household = await households.get_household_by_id(connection, household_id)
 
     if household is None:
@@ -29,7 +28,6 @@ async def require_household_access(
         user_id = user_id
     )
 
-    # Keep the existing member and owner rejection messages.
     if membership is None or membership["status"] != "ACTIVE":
 
         detail = (

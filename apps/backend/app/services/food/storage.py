@@ -43,7 +43,6 @@ async def create_food_storage(
 
         scope_household_id = food_item["scope_household_id"]
 
-        # Check if the food item is visible to the household
         if scope_household_id is not None and scope_household_id != household.household_id:
             raise HTTPException(
                 status_code = 404,
@@ -91,7 +90,6 @@ def validate_food_storage_quantity(record, quantity: Decimal | None) -> None:
     if quantity is None:
         return
 
-    # Stock may fall below reservations; the shortage is shown instead of rejected
     if not quantity.is_finite() or quantity < 0:
         raise HTTPException(
             status_code = 422,
@@ -133,7 +131,6 @@ def get_food_status_after_reduction(quantity: Decimal, event_type: str) -> str:
 
 def get_food_shortage(record) -> FoodShortage | None:
 
-    # Reservations are kept when stock falls below them, so report the gap
     shortage = record["allocated_quantity"] - record["current_quantity"]
 
     if shortage <= 0:
@@ -206,13 +203,11 @@ async def get_unplanned_food_storage_by_household_id(
         household.household_id
     )
 
-# How far back used-up food is suggested for buying again
 USED_UP_DAYS = 14
 
 async def get_used_up_food_by_household_id(
     household: HouseholdAccess,
 ) -> list[Record]:
-    """ Food used up in the last two weeks that the household has none of now, so it can be bought again """
 
     return await food_storage.get_used_up_food_by_household_id(
         household.connection,
@@ -245,7 +240,6 @@ async def update_food_storage(
 
         validate_food_storage_quantity(storage, changes.get("current_quantity"))
 
-        # Freezing keeps the day it went in; food already frozen keeps its first day
         frozen_at = storage["frozen_at"]
 
         if "is_frozen" in changes:

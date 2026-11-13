@@ -30,10 +30,10 @@ async def review_update_changes(
     storage = await food_storage.get_available_food_storage_by_household_id(household)
     planned_meals = await meals.get_meals_by_household_id(household)
 
-    # Records read so far in this batch, so later changes see what earlier ones would do
     reviewed = {
         "snapshots": empty_snapshots(),
         "storage": {},
+        "available": storage,
         "reserved": await get_reserved_amounts(household)
     }
     resolved_changes = []
@@ -43,13 +43,12 @@ async def review_update_changes(
 
     for change in data.changes:
 
-        calculation = None
-        shortage = None
+        reviewed_changes = [(change, None, None)]
 
         try:
 
             if change.action in FOOD_ACTIONS:
-                change, calculation, shortage = await review_food_change(household, reviewed, change)
+                reviewed_changes = await review_food_change(household, reviewed, change)
 
             elif change.action in MEAL_ACTIONS:
                 await review_meal_change(household, reviewed, change, local_date)
@@ -65,11 +64,11 @@ async def review_update_changes(
             questions.append(str(error))
             continue
 
-        resolved_changes.append(change)
-        calculations.append(calculation)
-        shortages.append(shortage)
+        for change, calculation, shortage in reviewed_changes:
+            resolved_changes.append(change)
+            calculations.append(calculation)
+            shortages.append(shortage)
 
-    # Clarification must finish before any part of the batch is offered for saving
     if questions:
         resolved_changes = []
         calculations = []
@@ -111,7 +110,6 @@ def empty_snapshots() -> dict:
 
     return {"storage": {}, "meals": {}, "attendance": {}}
 
-# What each meal keeps of each food, so a new total can be checked against what is free
 async def get_reserved_amounts(household: HouseholdAccess) -> dict[tuple[str, str], Decimal]:
 
     reserved = {}
@@ -125,7 +123,6 @@ async def get_reserved_amounts(household: HouseholdAccess) -> dict[tuple[str, st
 
     return reserved
 
-# Each food record is read once, after interpretation, and its version kept for confirmation
 async def get_reviewed_storage(household: HouseholdAccess, reviewed: dict, storage_id) -> dict:
 
     key = str(storage_id)
@@ -141,37 +138,87 @@ async def get_reviewed_storage(household: HouseholdAccess, reviewed: dict, stora
 
     return record
 
-async def review_food_change(household: HouseholdAccess, reviewed: dict, change):
-    """ Resolve the amount, check it against stock as earlier changes leave it, and warn of a shortage """
+async def review_food_change(household: HouseholdAccess, reviewed: dict, change) -> list[tuple]:
 
     record = await get_reviewed_storage(household, reviewed, change.storage_id)
-    calculation = None
 
     if change.action == "update_food":
 
         quantity = change.changes.current_quantity
         food_storage.validate_food_storage_quantity(record, quantity)
 
-    else:
+        if quantity is None:
+            return [(change, None, None)]
 
-        change, calculation = resolve_food_reduction_intent(record, change)
-        quantity = food_storage.validate_food_reduction(record, change.quantity)
+        record["current_quantity"] = quantity
 
-    if quantity is None:
-        return change, calculation, None
+        return [(change, None, food_storage.get_food_shortage(record))]
 
-    record["current_quantity"] = quantity
+    change, calculation = resolve_food_reduction_intent(record, change)
+    same_food = []
 
-    if change.action in ("consume_food", "discard_food"):
-        record["status"] = food_storage.get_food_status_after_reduction(
-            quantity,
-            "CONSUMED" if change.action == "consume_food" else "DISCARDED"
-        )
+    if change.quantity > record["current_quantity"]:
+        same_food = get_same_food_storage(reviewed, record)
 
-    return change, calculation, food_storage.get_food_shortage(record)
+    if change.quantity > record["current_quantity"] + sum(other["current_quantity"] for other in same_food):
+        food_storage.validate_food_reduction(record, change.quantity)
+
+    status = "CONSUMED" if change.action == "consume_food" else "DISCARDED"
+    wanted = change.quantity
+    reviewed_changes = []
+
+    for other in [record, *same_food]:
+
+        if wanted <= 0:
+            break
+
+        target = await get_reviewed_storage(household, reviewed, other["storage_id"])
+        used = min(wanted, target["current_quantity"])
+
+        if used <= 0:
+            continue
+
+        wanted -= used
+        target["current_quantity"] = food_storage.validate_food_reduction(target, used)
+        target["status"] = food_storage.get_food_status_after_reduction(target["current_quantity"], status)
+
+        reviewed_changes.append((
+            change.model_copy(update = {"storage_id": target["storage_id"], "quantity": used}),
+            calculation if target is record else None,
+            food_storage.get_food_shortage(target)
+        ))
+
+    return reviewed_changes
+
+def get_same_food_storage(reviewed: dict, record: dict) -> list:
+
+    same_food = []
+
+    for available in reviewed["available"]:
+
+        other = reviewed["storage"].get(str(available["storage_id"]), available)
+
+        if other["storage_id"] == record["storage_id"] or other["status"] != "AVAILABLE" or other["current_quantity"] <= 0:
+            continue
+
+        if is_same_food_storage(record, other):
+            same_food.append(other)
+
+    return same_food
+
+def is_same_food_storage(record, other) -> bool:
+
+    return (
+        other["fooditem_id"] == record["fooditem_id"]
+        and other["unit"].casefold() == record["unit"].casefold()
+        and other["storage_location"] == record["storage_location"]
+        and other["is_opened"] == record["is_opened"]
+        and other["food_state"] == record["food_state"]
+        and other["is_leftover"] == record["is_leftover"]
+        and (other["frozen_at"] is None) == (record["frozen_at"] is None)
+    )
 
 async def review_meal_change(household: HouseholdAccess, reviewed: dict, change, local_date: date) -> None:
-    """ Check the meal can take this change and keep its version and the member's attendance version """
 
     meal_id = str(change.meal_id)
     meal = await meals.get_meal_by_id(household, meal_id = change.meal_id)
@@ -197,7 +244,6 @@ async def review_meal_change(household: HouseholdAccess, reviewed: dict, change,
     reviewed["snapshots"]["attendance"][meal_id] = attendance["updated_at"].isoformat() if attendance else None
 
 async def review_food_reservation(household: HouseholdAccess, reviewed: dict, change, meal) -> None:
-    """ Only free food can be added to what the meal already keeps; earlier changes in the batch count """
 
     food = await get_reviewed_storage(household, reviewed, change.storage_id)
     key = (str(change.meal_id), str(change.storage_id))
@@ -213,7 +259,6 @@ async def review_food_reservation(household: HouseholdAccess, reviewed: dict, ch
     food["allocated_quantity"] = Decimal(food["allocated_quantity"]) + change.quantity - current
     reviewed["reserved"][key] = change.quantity
 
-# Changing, cancelling or reserving food is only for planned meals still to come
 def validate_meal_change(meal, change, local_date: date) -> None:
 
     if not meals.is_upcoming_meal(meal, local_date):

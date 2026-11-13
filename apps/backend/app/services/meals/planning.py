@@ -36,11 +36,6 @@ async def plan_meal_from_recipe(household: HouseholdAccess, *, data: MealFromRec
 # Update
 
 async def choose_meal_recipe(household: HouseholdAccess, *, meal_id: UUID, data: MealRecipeChoice) -> dict:
-    """
-    Cook a saved recipe or a new idea for a meal already planned, in one transaction: save the idea
-    as a recipe, link it to the meal, reserve the free food it still needs (use-first food first)
-    and mark the wishes it caters for as accepted. Anything not at home is returned as food to buy.
-    """
 
     meals.validate_local_date(data.local_date)
 
@@ -83,7 +78,6 @@ async def choose_meal_recipe(household: HouseholdAccess, *, meal_id: UUID, data:
             details = {"recipe_id": recipe["recipe_id"], "name": recipe["name"]}
         )
 
-        # Lock the wishes in a fixed order so two people choosing at once cannot deadlock
         for suggestion_id in sorted(set(data.suggestion_ids), key = str):
             await suggestions.accept_meal_suggestion(
                 household,
@@ -94,7 +88,6 @@ async def choose_meal_recipe(household: HouseholdAccess, *, meal_id: UUID, data:
 
         return await reserve_recipe_food(household, meal_id = meal_id, recipe_id = recipe["recipe_id"])
 
-# Reserve what the recipe needs beyond what is already reserved for the meal, from free food at home
 async def reserve_recipe_food(household: HouseholdAccess, *, meal_id: UUID, recipe_id: UUID) -> dict:
 
     ingredients = await recipes.get_recipe_ingredients(household, recipe_id = recipe_id)
@@ -120,7 +113,6 @@ async def reserve_recipe_food(household: HouseholdAccess, *, meal_id: UUID, reci
     stock = await food_storage.get_available_food_storage_by_household_id(household)
     matches, reservations, _ = match_ingredients(still_needed, stock)
 
-    # Each reservation locks its stock and checks it is still free, so a concurrent change rolls this back
     for reservation in sorted(reservations, key = lambda item: str(item["storage_id"])):
         await food_allocations.create_food_allocation(
             household,

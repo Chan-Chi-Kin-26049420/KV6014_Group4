@@ -46,7 +46,6 @@ async def scan_receipt(
     qwen_client: Annotated[QwenClient, Depends(get_qwen_client)]
 ):
 
-    # Membership is checked before the photo is sent anywhere
     return await receipts.scan_receipt(
         data = data,
         qwen_client = qwen_client

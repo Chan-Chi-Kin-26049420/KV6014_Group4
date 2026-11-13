@@ -48,7 +48,6 @@ def resolve_food_reduction_intent(
     intent: FoodReductionIntent
 ) -> tuple[FoodReductionConfirmation, FoodQuantityCalculation | None]:
 
-    # Calculate an exact amount and explain relative quantities for review
     quantity = resolve_food_quantity(record, intent)
     calculation = None
 

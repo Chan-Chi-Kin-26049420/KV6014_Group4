@@ -40,7 +40,6 @@ async def create_food_storage(
 
 # Read
 
-# Reads include the food item name and category for display
 async def get_food_storage_by_storage_id(
     connection: Connection,
     *,
@@ -113,7 +112,6 @@ async def get_food_storage_availability_by_storage_id(
         storage_id
     )
 
-# Where the household last kept this food, so newly bought food can go to the same place
 async def get_latest_storage_location_by_fooditem_id(
     connection: Connection,
     *,
@@ -151,7 +149,6 @@ async def get_unplanned_food_storage_by_household_id(
         household_id
     )
 
-# Food the household used up recently and has none of now, newest first, once per food
 async def get_used_up_food_by_household_id(
     connection: Connection,
     *,
@@ -210,7 +207,6 @@ async def increase_allocated_quantity(
         allocated_quantity
     )
 
-# Reservations are released even for stock that has since been used up
 async def decrease_allocated_quantity(
     connection: Connection,
     *,

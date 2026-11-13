@@ -11,7 +11,6 @@ from app.services.households.access import HouseholdAccess
 # Read
 
 def food_name_words(name: str) -> set[str]:
-    """ Words of a food name in a simple singular form, so "Peanuts" matches "Peanut butter" """
 
     words = set()
 
@@ -29,7 +28,6 @@ def food_name_words(name: str) -> set[str]:
     return words
 
 def is_food_named(food_name: str, preference_name: str) -> bool:
-    """ Whether a food is the one named in a preference: every word of the preference is in the food's name """
 
     wanted = food_name_words(preference_name)
 
@@ -65,7 +63,6 @@ async def get_food_preferences_for_meal(
     *,
     meal_id: UUID | None
 ) -> list[Record]:
-    """ Shared preferences of everyone who may eat the meal: all but those who said they are not eating at home """
 
     shared = await get_shared_food_preferences(household)
 
@@ -88,8 +85,7 @@ async def update_my_food_preferences(
     user_id: UUID,
     data: FoodPreferencesUpdate
 ) -> dict:
-    """ Replace my preferences and the households that can see them, in one transaction """
-
+    
     async with connection.transaction():
 
         mine = {household["household_id"] for household in await households.get_active_households_by_user_id(connection, user_id)}
