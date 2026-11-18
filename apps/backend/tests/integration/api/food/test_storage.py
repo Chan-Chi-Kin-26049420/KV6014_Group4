@@ -286,7 +286,6 @@ async def test_update_food_storage_selected_field(
     else:
         expected[field] = value
 
-    # Test all records are ok
     assert record is not None
 
     for name, expected_value in expected.items():
@@ -298,7 +297,6 @@ async def test_update_food_storage_selected_field(
     assert record["allocated_quantity"] == Decimal("200.00")
     assert record["status"] == "AVAILABLE"
 
-    # Check the history written by same update
     history_records = await db_connection.fetch(
         """
         SELECT *
@@ -321,30 +319,23 @@ async def test_update_food_storage_selected_field(
     assert history["user_id"] == authenticated_user.user_id
     assert history["shopping_item_id"] is None
 
-@pytest.mark.parametrize(
-    "quantity, remaining_quantity",
-    [
-        ("100.00", "-100.00"),
-        ("0.00", "-200.00")
-    ]
-)
 async def test_update_food_storage_below_allocated_quantity(
     client,
     db_connection,
     authenticated_user: AuthenticatedUser,
     created_household: HouseholdResponse,
     created_food_storage,
-    created_food_allocation,
-    quantity,
-    remaining_quantity
+    created_food_allocation
 ):
     """
     Test
     1. Actual stock can be corrected below the allocated quantity
     2. Existing allocations are preserved
     3. Availability reports the resulting shortage
-    4. Zero stock does not automatically change the storage status
     """
+
+    quantity = "100.00"
+    remaining_quantity = "-100.00"
 
     household_id = str(created_household.household_id)
     storage_id = UUID(created_food_storage["storage_id"])
@@ -381,6 +372,60 @@ async def test_update_food_storage_below_allocated_quantity(
 
     assert response.status_code == 200
     assert Decimal(response.json()["remaining_quantity"]) == Decimal(remaining_quantity)
+
+async def test_update_food_storage_to_zero_uses_it_up(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_meal,
+    created_food_storage,
+    created_food_allocation
+):
+    """
+    Test
+    1. Correcting the amount to 0 marks the food used up
+    2. Food kept for a meal is let go, and the meal's history says so
+    3. The food is listed as used up
+    """
+
+    household_id = str(created_household.household_id)
+    storage_id = UUID(created_food_storage["storage_id"])
+
+    response = await client.patch(
+        f"/households/{household_id}/food/storage/{storage_id}",
+        headers = authenticated_user.headers,
+        json = { "current_quantity": "0" }
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "CONSUMED"
+
+    storage = await db_connection.fetchrow("SELECT * FROM food_storage WHERE storage_id = $1", storage_id)
+    allocation = await db_connection.fetchrow(
+        "SELECT * FROM food_allocations WHERE allocation_id = $1",
+        UUID(created_food_allocation["allocation_id"])
+    )
+    statuses = await db_connection.fetch(
+        "SELECT change_value FROM food_history WHERE storage_id = $1 AND change_type = 'STATUS'",
+        storage_id
+    )
+    released = await db_connection.fetchrow(
+        "SELECT * FROM meal_changes WHERE meal_id = $1 AND change_type = 'FOOD_RELEASED'",
+        UUID(created_meal["meal_id"])
+    )
+
+    assert storage["status"] == "CONSUMED"
+    assert storage["current_quantity"] == Decimal("0.00")
+    assert storage["allocated_quantity"] == Decimal("0.00")
+    assert allocation["status"] == "RELEASED"
+    assert [record["change_value"] for record in statuses] == ["CONSUMED"]
+    assert released is not None
+
+    used_up = await client.get(f"/households/{household_id}/food/used-up", headers = authenticated_user.headers)
+
+    assert used_up.status_code == 200, used_up.text
+    assert [food["fooditem_id"] for food in used_up.json()] == [created_food_storage["fooditem_id"]]
 
 # Edge cases
 

@@ -11,17 +11,13 @@ from app.integrations.qwen import QwenError
 # Add @pytest.mark.anyio to all tests for async
 pytestmark = pytest.mark.anyio
 
-# The shared stock fixture holds 500.25 g of "Household rice"
-
 def recipe_data(name: str, ingredients: list[dict]) -> dict:
 
     return {"name": name, "instructions": "Cook and serve.", "servings": 2, "source_type": "USER", "ingredients": ingredients}
 
 # Read
 
-# Plan a meal from a recipe
-
-async def test_choose_recipe_for_a_meal_saves_the_idea_and_reserves_what_is_still_needed(
+async def test_choose_recipe_for_a_meal(
     client,
     db_connection,
     authenticated_user: AuthenticatedUser,
@@ -40,7 +36,7 @@ async def test_choose_recipe_for_a_meal_saves_the_idea_and_reserves_what_is_stil
     headers = authenticated_user.headers
     meal_id = created_meal["meal_id"]
 
-    await client.post(f"{base}/meals/{meal_id}/allocations", headers = headers, json = {"storage_id": created_food_storage["storage_id"], "allocated_quantity": "100"})
+    await client.patch(f"{base}/meals/{meal_id}/allocations", headers = headers, json = {"allocations": [{"storage_id": created_food_storage["storage_id"], "allocated_quantity": "100"}]})
 
     response = await client.post(f"{base}/meals/{meal_id}/recipe", headers = headers, json = {
         "local_date": day(),
@@ -56,9 +52,43 @@ async def test_choose_recipe_for_a_meal_saves_the_idea_and_reserves_what_is_stil
     assert await db_connection.fetchval("SELECT source_type FROM recipes WHERE recipe_id = $1", meal["recipe_id"]) == "AI"
     assert await db_connection.fetchval("SELECT allocated_quantity FROM food_storage WHERE storage_id = $1", UUID(created_food_storage["storage_id"])) == Decimal("300.00")
 
+async def test_new_recipe_lets_go_of_food_it_does_not_use(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse,
+    created_food_storage,
+    created_meal
+):
+    """
+    Test
+    1. Choosing a recipe that does not use food kept for the meal lets that food go
+    2. The meal's history says the food was let go
+    """
+
+    base = f"/households/{created_household.household_id}"
+    headers = authenticated_user.headers
+    meal_id = created_meal["meal_id"]
+    storage_id = UUID(created_food_storage["storage_id"])
+
+    await client.patch(f"{base}/meals/{meal_id}/allocations", headers = headers, json = {"allocations": [{"storage_id": str(storage_id), "allocated_quantity": "100"}]})
+
+    response = await client.post(f"{base}/meals/{meal_id}/recipe", headers = headers, json = {
+        "local_date": day(),
+        "recipe": recipe_data("Plain pasta", [{"name": "Pasta", "quantity": "200", "unit": "g"}])
+    })
+
+    assert response.status_code == 200, response.text
+    assert await db_connection.fetchval("SELECT allocated_quantity FROM food_storage WHERE storage_id = $1", storage_id) == Decimal("0.00")
+    assert await db_connection.fetchval("SELECT COUNT(*) FROM food_allocations WHERE storage_id = $1 AND status = 'ACTIVE'", storage_id) == 0
+    assert await db_connection.fetchval(
+        "SELECT COUNT(*) FROM meal_changes WHERE meal_id = $1 AND change_type = 'FOOD_RELEASED'",
+        UUID(meal_id)
+    ) == 1
+
 # Members' wishes
 
-async def test_meal_wishes_are_catered_for_or_declined(
+async def test_meal_wishes_are_catered(
     client,
     db_connection,
     authenticated_user: AuthenticatedUser,
@@ -92,10 +122,8 @@ async def test_meal_wishes_are_catered_for_or_declined(
     assert (beef.json()["meal_type"], beef.json()["meal_date"], beef.json()["meal_description"]) == ("DINNER", day(1), "Chicken rice")
 
     listed = await client.get(f"{base}/meals/{meal_id}/suggestions", headers = owner)
-    upcoming = await client.get(f"{base}/meal-suggestions", headers = owner, params = {"local_date": day()})
 
     assert [(item["description"], item["user_name"], item["status"]) for item in listed.json()] == [("Beef", "Another Member", "OPEN"), ("Soup", "Noel", "OPEN")]
-    assert [item["description"] for item in upcoming.json()] == ["Beef", "Soup"]
 
     past_meal = await client.post(f"{base}/meals", headers = owner, json = {"meal_date": day(), "local_date": day(), "meal_type": "LUNCH", "description": "Lunch"})
     later = await client.post(f"{base}/meals/{past_meal.json()['meal_id']}/suggestions", headers = owner, json = {"local_date": day(1), "description": "Toast"})
@@ -121,17 +149,18 @@ async def test_meal_wishes_are_catered_for_or_declined(
 
     assert accepted["status"] == "ACCEPTED" and str(accepted["recipe_id"]) == first.json()["recipe_id"]
 
-    denied = await client.post(f"{base}/meal-suggestions/{soup.json()['suggestion_id']}/decline", headers = another_user.headers)
-    allowed = await client.post(f"{base}/meal-suggestions/{soup.json()['suggestion_id']}/decline", headers = owner)
+    other_meal = await client.post(f"{base}/meals/{past_meal.json()['meal_id']}/suggestions/{soup.json()['suggestion_id']}/decline", headers = owner)
+    denied = await client.post(f"{base}/meals/{meal_id}/suggestions/{soup.json()['suggestion_id']}/decline", headers = another_user.headers)
+    allowed = await client.post(f"{base}/meals/{meal_id}/suggestions/{soup.json()['suggestion_id']}/decline", headers = owner)
 
+    assert other_meal.status_code == 404, other_meal.text
     assert denied.status_code == 403, denied.text
     assert allowed.status_code == 204, allowed.text
-    assert (await client.get(f"{base}/meal-suggestions", headers = owner, params = {"local_date": day()})).json() == []
     assert [item["status"] for item in (await client.get(f"{base}/meals/{meal_id}/suggestions", headers = owner)).json()] == ["ACCEPTED", "DECLINED"]
 
-# AI Helper ideas
+# AI Helper
 
-async def test_recipe_ideas_to_use_up_food_are_checked_against_stock(
+async def test_recipe_ideas(
     client,
     authenticated_user: AuthenticatedUser,
     created_household: HouseholdResponse,
@@ -192,7 +221,7 @@ async def test_food_needs_include_stock_below_reservations(
     base = f"/households/{created_household.household_id}"
     headers = authenticated_user.headers
 
-    await client.post(f"{base}/meals/{created_meal['meal_id']}/allocations", headers = headers, json = {"storage_id": created_food_storage["storage_id"], "allocated_quantity": "400"})
+    await client.patch(f"{base}/meals/{created_meal['meal_id']}/allocations", headers = headers, json = {"allocations": [{"storage_id": created_food_storage["storage_id"], "allocated_quantity": "400"}]})
     await client.post(f"{base}/food/storage/{created_food_storage['storage_id']}/consume", headers = headers, json = {"quantity": "300"})
 
     response = await client.get(f"{base}/food/needs", headers = headers, params = {"local_date": day()})
@@ -240,7 +269,7 @@ async def test_create_recipe_with_ingredients(
     assert detail.status_code == 200, detail.text
     assert len(detail.json()["ingredients"]) == 2
 
-async def test_recipe_matches_rank_by_what_is_at_home(
+async def test_recipe_matches_rank(
     client,
     authenticated_user: AuthenticatedUser,
     created_household: HouseholdResponse,
@@ -275,7 +304,7 @@ async def test_recipe_matches_rank_by_what_is_at_home(
     assert matches[0]["ingredients"][0]["available"] == "0.50"
     assert matches[1]["ingredients"][1] | {} == {"name": "Nori", "quantity": "2.00", "unit": "piece", "available": "0.00", "missing": "2.00"}
 
-async def test_plan_meal_from_recipe_reserves_food_and_lists_what_to_buy(
+async def test_plan_meal_from_recipe(
     client,
     db_connection,
     authenticated_user: AuthenticatedUser,
@@ -318,7 +347,7 @@ async def test_plan_meal_from_recipe_reserves_food_and_lists_what_to_buy(
     assert needs.status_code == 200, needs.text
     assert [(need["name"], need["quantity"], need["unit"], need["meals"]) for need in needs.json()] == [("Nori", "2.00", "piece", ["Rice rolls"])]
 
-async def test_recipe_ideas_cater_for_as_many_wishes_as_possible(
+async def test_recipe_ideas_cater(
     client,
     db_connection,
     authenticated_user: AuthenticatedUser,
@@ -499,7 +528,7 @@ async def test_recipe_ideas_report_provider_failures(
     assert response.status_code == status_code, response.text
     assert "provider down" not in response.text
 
-async def test_food_needs_leave_out_food_that_is_still_free(
+async def test_food_needs_leave_out_free_food(
     client,
     authenticated_user: AuthenticatedUser,
     created_household: HouseholdResponse,

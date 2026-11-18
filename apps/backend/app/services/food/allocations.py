@@ -21,7 +21,6 @@ async def create_food_allocation(
     storage_id: UUID,
     allocated_quantity: Decimal
 ) -> Record:
-    """ Reserve more of a food for a planned meal, in one transaction, while that much is free """
 
     if allocated_quantity <= 0:
         raise HTTPException(
@@ -50,13 +49,13 @@ async def create_food_allocation(
         return await create_or_add_meal_allocation(household, meal_id = meal_id, storage_id = storage_id, allocated_quantity = allocated_quantity)
 
 async def create_or_add_meal_allocation(household: HouseholdAccess, *, meal_id: UUID, storage_id: UUID, allocated_quantity: Decimal) -> Record:
-    """ Reserving more of a food the meal already has adds to that reservation; the change is recorded on the meal """
 
     food = await food_storage.get_food_storage_by_storage_id(
         household.connection,
         household_id = household.household_id,
         storage_id = storage_id
     )
+    
     existing = [
         allocation
         for allocation in await food_allocations.get_active_food_allocations_by_meal_id(
@@ -88,6 +87,7 @@ async def create_or_add_meal_allocation(household: HouseholdAccess, *, meal_id: 
             meal_id = meal_id,
             allocated_quantity = allocated_quantity
         )
+        
         change_type = "FOOD_RESERVED"
         details = {"quantity": allocated_quantity}
 
@@ -103,7 +103,6 @@ async def create_or_add_meal_allocation(household: HouseholdAccess, *, meal_id: 
 # Read
 
 async def get_planned_meal_for_update(household: HouseholdAccess, *, meal_id: UUID) -> Record:
-    """ Lock the meal; only a planned meal takes food """
 
     meal = await meals.get_meal_by_id_for_update(
         household.connection,
@@ -126,7 +125,6 @@ async def get_planned_meal_for_update(household: HouseholdAccess, *, meal_id: UU
     return meal
 
 async def get_available_storage_for_update(household: HouseholdAccess, *, storage_id: UUID) -> Record:
-    """ Lock the food; only available food can be reserved """
 
     storage = await food_storage.get_food_storage_by_storage_id_for_update(
         household.connection,
@@ -172,7 +170,6 @@ async def get_active_food_allocations_by_meal_id(
         meal_id = meal_id
     )
 
-# The planned meals that keep some of this food
 async def get_food_reservations_by_storage_id(
     household: HouseholdAccess,
     *,

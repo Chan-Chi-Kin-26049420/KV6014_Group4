@@ -7,12 +7,14 @@ from asyncpg import Record
 from fastapi import HTTPException
 
 from app.repositories.food import (
+    allocations as food_allocations,
     history as food_history,
     items as food_items,
     storage as food_storage,
 )
 from app.schemas.food.storage import FoodShortage
 from app.services.households.access import HouseholdAccess
+from app.services.meals.history import create_meal_change
 
 # Create
 
@@ -43,7 +45,6 @@ async def create_food_storage(
 
         scope_household_id = food_item["scope_household_id"]
 
-        # Check if the food item is visible to the household
         if scope_household_id is not None and scope_household_id != household.household_id:
             raise HTTPException(
                 status_code = 404,
@@ -91,7 +92,6 @@ def validate_food_storage_quantity(record, quantity: Decimal | None) -> None:
     if quantity is None:
         return
 
-    # Stock may fall below reservations; the shortage is shown instead of rejected
     if not quantity.is_finite() or quantity < 0:
         raise HTTPException(
             status_code = 422,
@@ -133,7 +133,6 @@ def get_food_status_after_reduction(quantity: Decimal, event_type: str) -> str:
 
 def get_food_shortage(record) -> FoodShortage | None:
 
-    # Reservations are kept when stock falls below them, so report the gap
     shortage = record["allocated_quantity"] - record["current_quantity"]
 
     if shortage <= 0:
@@ -206,13 +205,11 @@ async def get_unplanned_food_storage_by_household_id(
         household.household_id
     )
 
-# How far back used-up food is suggested for buying again
 USED_UP_DAYS = 14
 
 async def get_used_up_food_by_household_id(
     household: HouseholdAccess,
 ) -> list[Record]:
-    """ Food used up in the last two weeks that the household has none of now, so it can be bought again """
 
     return await food_storage.get_used_up_food_by_household_id(
         household.connection,
@@ -245,7 +242,6 @@ async def update_food_storage(
 
         validate_food_storage_quantity(storage, changes.get("current_quantity"))
 
-        # Freezing keeps the day it went in; food already frozen keeps its first day
         frozen_at = storage["frozen_at"]
 
         if "is_frozen" in changes:
@@ -313,6 +309,29 @@ async def update_food_storage(
                 user_id = household.user_id
             )
 
+        # Setting the amount to 0 means the food is used up
+        if record["current_quantity"] == 0:
+
+            await release_food_storage_allocations(household, storage_id = storage_id)
+
+            record = await food_storage.update_food_storage_quantity_and_status(
+                household.connection,
+                household_id = household.household_id,
+                storage_id = storage_id,
+                current_quantity = Decimal("0"),
+                status = "CONSUMED"
+            )
+
+            await food_history.create_food_history(
+                household.connection,
+                household_id = household.household_id,
+                storage_id = storage_id,
+                event_type = "UPDATED",
+                change_type = "STATUS",
+                change_value = "CONSUMED",
+                user_id = household.user_id
+            )
+
         return record
 
 async def decrease_food_storage_quantity(
@@ -345,6 +364,9 @@ async def decrease_food_storage_quantity(
             
         current_quantity = validate_food_reduction(storage, quantity)
         storage_status = get_food_status_after_reduction(current_quantity, event_type)
+
+        if storage_status != "AVAILABLE":
+            await release_food_storage_allocations(household, storage_id = storage_id)
 
         record = await food_storage.update_food_storage_quantity_and_status(
             household.connection,
@@ -382,3 +404,43 @@ async def decrease_food_storage_quantity(
             )
 
         return record
+
+async def release_food_storage_allocations(household: HouseholdAccess, *, storage_id: UUID) -> None:
+
+    allocations = await food_allocations.get_active_food_allocations_by_storage_id(
+        household.connection,
+        household_id = household.household_id,
+        storage_id = storage_id
+    )
+
+    if not allocations:
+        return
+
+    food = await food_storage.get_food_storage_by_storage_id(
+        household.connection,
+        household_id = household.household_id,
+        storage_id = storage_id
+    )
+
+    for allocation in allocations:
+
+        await food_allocations.update_food_allocation_status(
+            household.connection,
+            household_id = household.household_id,
+            allocation_id = allocation["allocation_id"],
+            status = "RELEASED"
+        )
+
+        await create_meal_change(
+            household,
+            meal_id = allocation["meal_id"],
+            change_type = "FOOD_RELEASED",
+            details = {"storage_id": storage_id, "name": food["name"], "unit": food["unit"], "quantity": allocation["allocated_quantity"]}
+        )
+
+    await food_storage.decrease_allocated_quantity(
+        household.connection,
+        household_id = household.household_id,
+        storage_id = storage_id,
+        allocated_quantity = sum((Decimal(allocation["allocated_quantity"]) for allocation in allocations), Decimal("0"))
+    )

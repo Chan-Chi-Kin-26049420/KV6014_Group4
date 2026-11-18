@@ -63,7 +63,8 @@ export function renderProfile() {
 }
 
 const NOTIFICATION_LABELS = {
-  MEAL_CHANGED: "When others change a meal",
+  MEAL_CHANGED: "When others plan or change a meal",
+  INVITATION: "When I am invited to a household",
   FAILED_LOGINS: "When someone keeps failing to sign in as me"
 };
 

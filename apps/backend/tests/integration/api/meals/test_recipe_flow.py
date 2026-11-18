@@ -70,7 +70,6 @@ async def test_get_recipes_by_household_id(
 
     assert response.status_code == 200
 
-    # The list shows recipe summaries; ingredients come with a single recipe
     assert response.json() == [{
         **{key: value for key, value in created_recipe.items() if key != "ingredients"},
         "household_id": str(created_household.household_id),

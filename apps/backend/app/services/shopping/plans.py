@@ -1,5 +1,5 @@
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_UP, Decimal
 from typing import Any
 from uuid import UUID
 
@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from app.repositories.shopping import items as shopping_items, plans as shopping_plans
 from app.services.food.items import get_or_create_food_item
 from app.services.food.needs import get_food_needs
+from app.services.food.units import QUANTITY_STEP, convert_quantity
 from app.services.households.access import HouseholdAccess
 from app.services.meals.meals import validate_local_date
 from app.services.shopping.checks import get_shopping_checks
@@ -75,20 +76,41 @@ async def create_shopping_items_from_needs(
 
         await get_open_shopping_plan_for_update(household, plan_id = plan_id)
 
-        listed = {
-            item["fooditem_id"]
-            for item in await shopping_items.get_shopping_items_by_plan_id(
-                household.connection,
-                household_id = household.household_id,
-                plan_id = plan_id
-            )
-        }
+        listed: dict[UUID, list[list]] = {}
+
+        for item in await shopping_items.get_shopping_items_by_plan_id(
+            household.connection,
+            household_id = household.household_id,
+            plan_id = plan_id
+        ):
+            listed.setdefault(item["fooditem_id"], []).append([item["planned_quantity"], item["unit"]])
 
         added = 0
 
         for need in await get_food_needs(household, local_date = local_date):
 
-            if need["fooditem_id"] in listed:
+            entries = listed.get(need["fooditem_id"], [])
+
+            # A line with no amount means the member will buy what is needed
+            if any(amount is None for amount, _ in entries):
+                continue
+
+            quantity = Decimal(need["quantity"])
+
+            for entry in entries:
+
+                spare = convert_quantity(Decimal(entry[0]), entry[1], need["unit"]) if entry[0] > 0 else None
+
+                if spare is None:
+                    continue
+
+                covered = min(spare, quantity)
+                quantity -= covered
+                entry[0] = Decimal(entry[0]) - convert_quantity(covered, need["unit"], entry[1])
+
+            quantity = quantity.quantize(QUANTITY_STEP, ROUND_UP)
+
+            if quantity <= 0:
                 continue
 
             await shopping_items.create_shopping_item(
@@ -96,11 +118,10 @@ async def create_shopping_items_from_needs(
                 household_id = household.household_id,
                 plan_id = plan_id,
                 fooditem_id = need["fooditem_id"],
-                planned_quantity = need["quantity"],
+                planned_quantity = quantity,
                 unit = need["unit"]
             )
 
-            listed.add(need["fooditem_id"])
             added += 1
 
         return added

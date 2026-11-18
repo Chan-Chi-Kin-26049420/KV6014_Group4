@@ -16,10 +16,10 @@ class MealCreate(BaseModel):
     meal_type: Literal["BREAKFAST", "LUNCH", "DINNER", "SNACK"]
     description: str = Field(min_length = 1, max_length = 200)
     recipe_id: UUID | None = None
-    remarks: str | None = None
+    remarks: str | None = Field(default = None, max_length = 1000)
 
 class MealCreateRequest(MealCreate):
-    """ Request: Create a meal, with the user's local date so past dates can be rejected """
+    """ Request: Create a meal, with the user's local date """
 
     local_date: date
 
@@ -40,7 +40,7 @@ class MealResponse(BaseModel):
     updated_at: datetime
 
 class MealListResponse(MealResponse):
-    """ Response: Meal information with how many people are eating """
+    """ Response: Meal information with attendance count """
 
     attending_count: int
 

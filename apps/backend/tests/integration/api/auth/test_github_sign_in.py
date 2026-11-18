@@ -8,7 +8,6 @@ from app.services.auth.github import get_github_client
 pytestmark = pytest.mark.anyio
 
 class FakeGitHub:
-    """ Stands in for GitHub: any code gives the same GitHub account """
 
     name = "github"
 
@@ -49,7 +48,6 @@ def query(url: str) -> dict:
     return {key: values[0] for key, values in parse_qs(urlparse(url).query).items()}
 
 async def sign_in_with_github(client) -> dict:
-    """ Run the browser part: start, GitHub, then the callback; returns where the app is sent """
 
     response = await client.get("/auth/github/start")
 

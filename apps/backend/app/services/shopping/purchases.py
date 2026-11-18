@@ -18,7 +18,7 @@ from app.schemas.shopping.purchases import (
 )
 from app.schemas.updates.receipts import ReceiptItem
 from app.services.food.items import get_or_create_food_item
-from app.services.food.units import QUANTITY_STEP
+from app.services.food.units import QUANTITY_STEP, convert_quantity
 from app.services.households.access import HouseholdAccess
 from app.services.shopping.plans import get_open_shopping_plan_for_update, get_shopping_plan_by_id
 from app.services.shopping.prompts import shopping_receipt_system_prompt
@@ -166,6 +166,17 @@ def validate_shopping_purchases(
             detail = "Add what you bought before recording this shopping trip"
         )
 
+    # Food in a unit that cannot be compared would never count towards what meals need
+    for purchase in purchases:
+
+        item = planned[purchase.shopping_item_id]
+
+        if purchase.quantity > 0 and purchase.unit and convert_quantity(Decimal("1"), purchase.unit, item["unit"]) is None:
+            raise HTTPException(
+                status_code = 422,
+                detail = f"Record {item['name']} in {item['unit']}, or a unit that converts to it"
+            )
+
 async def scan_shopping_receipt(
     household: HouseholdAccess,
     *,
@@ -241,6 +252,7 @@ async def scan_shopping_receipt(
                 unit = match.unit
             )
             for match in scan.matches
+            if convert_quantity(Decimal("1"), match.unit, items[match.item - 1]["unit"]) is not None
         ],
         extras = [
             ReceiptItem(name = extra.name, quantity = rounded_quantity(extra.quantity), unit = extra.unit)

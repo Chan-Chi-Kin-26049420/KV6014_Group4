@@ -22,13 +22,11 @@ async def create_food_conversion(
     *,
     data: FoodConversionCreate
 ) -> dict:
-    """ Make a new food from free food at home, taking the amounts used off each food in one transaction """
 
     async with household.connection.transaction():
 
         units = {}
 
-        # Lock stock in a stable order so concurrent changes cannot deadlock
         for source in sorted(data.sources, key = lambda source: str(source.storage_id)):
             units[source.storage_id] = await use_conversion_source(household, source)
 
@@ -81,7 +79,6 @@ async def create_food_conversion(
         return {"storage": dict(record), "made_from": [source_link(link) for link in links]}
 
 async def use_conversion_source(household: HouseholdAccess, source: FoodConversionSource) -> str:
-    """ Take the amount used from one free food, closing it when none is left; returns its unit """
 
     storage = await food_storage.get_food_storage_by_storage_id_for_update(
         household.connection,
@@ -142,7 +139,6 @@ async def use_conversion_source(household: HouseholdAccess, source: FoodConversi
 
 # Read
 
-# A food this one was made from, with how much of it was used
 def source_link(record: Record) -> dict:
 
     return {
@@ -153,7 +149,6 @@ def source_link(record: Record) -> dict:
         "created_at": record["created_at"]
     }
 
-# A food this one went into, with how much of this one was used
 def made_link(record: Record) -> dict:
 
     return {
@@ -177,7 +172,12 @@ async def get_food_conversions_by_storage_id(
         household_id = household.household_id,
         storage_id = storage_id
     )
-    sources = [record for record in records if record["storage_id"] == storage_id]
+    
+    sources = [
+        record 
+        for record in records 
+        if record["storage_id"] == storage_id
+    ]
 
     return {
         "made_from": [source_link(record) for record in sources],
@@ -185,7 +185,6 @@ async def get_food_conversions_by_storage_id(
         "can_undo": bool(sources) and await is_made_food_unchanged(household, storage_id = storage_id)
     }
 
-# Made food can be undone until it is changed, used or reserved
 async def is_made_food_unchanged(household: HouseholdAccess, *, storage_id: UUID) -> bool:
 
     connection = household.connection
@@ -204,15 +203,23 @@ async def delete_food_conversion(
     *,
     storage_id: UUID
 ) -> dict:
-    """ Undo making a food: the food used goes back and the made food is removed with its history """
 
     connection = household.connection
     household_id = household.household_id
 
     async with connection.transaction():
 
-        records = await conversions.get_food_conversions_by_storage_id(connection, household_id = household_id, storage_id = storage_id)
-        sources = [record for record in records if record["storage_id"] == storage_id]
+        records = await conversions.get_food_conversions_by_storage_id(
+            connection, 
+            household_id = household_id, 
+            storage_id = storage_id
+        )
+        
+        sources = [
+            record 
+            for record in records 
+            if record["storage_id"] == storage_id
+        ]
 
         if not sources:
             raise HTTPException(
@@ -220,9 +227,12 @@ async def delete_food_conversion(
                 detail = "This food was not made from other food"
             )
 
-        # Lock the made food and what it came from in a stable order
         for locked_id in sorted([storage_id, *(record["source_storage_id"] for record in sources)], key = str):
-            await food_storage.get_food_storage_by_storage_id_for_update(connection, household_id = household_id, storage_id = locked_id)
+            await food_storage.get_food_storage_by_storage_id_for_update(
+                connection, 
+                household_id = household_id, 
+                storage_id = locked_id
+            )
 
         if not await is_made_food_unchanged(household, storage_id = storage_id):
             raise HTTPException(
@@ -255,6 +265,17 @@ async def delete_food_conversion(
                 change_value = str(record["quantity"]),
                 user_id = household.user_id
             )
+
+            if source["status"] != "AVAILABLE":
+                await food_history.create_food_history(
+                    connection,
+                    household_id = household_id,
+                    storage_id = record["source_storage_id"],
+                    event_type = "CONVERTED",
+                    change_type = "STATUS",
+                    change_value = "AVAILABLE",
+                    user_id = household.user_id
+                )
 
         await conversions.delete_converted_food_storage(connection, household_id = household_id, storage_id = storage_id)
 

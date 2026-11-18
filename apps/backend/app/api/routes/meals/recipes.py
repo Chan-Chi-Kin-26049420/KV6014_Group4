@@ -20,7 +20,7 @@ router = APIRouter(
     tags = ["Recipes"]
 )
 
-# Recipe: Create
+# Create
 
 @router.post(
     "",
@@ -41,11 +41,14 @@ async def create_recipe(
         ingredients = [ingredient.model_dump() for ingredient in data.ingredients]
     )
 
-    ingredients = await meal_service.get_recipe_ingredients(household, recipe_id = record["recipe_id"])
+    ingredients = await meal_service.get_recipe_ingredients(
+        household, 
+        recipe_id = record["recipe_id"]
+    )
 
     return RecipeDetailResponse.model_validate({**dict(record), "ingredients": [dict(ingredient) for ingredient in ingredients]})
 
-# Recipe: Read
+# Read
 
 @router.get(
     "",
@@ -64,7 +67,6 @@ async def get_recipes_by_household_id(
         for record in records
     ]
 
-# The household's recipes that the food at home can make, closest first
 @router.get(
     "/matches",
     response_model = list[RecipeMatchResponse]
@@ -73,9 +75,10 @@ async def get_recipe_matches(
     household: CurrentHouseholdMember,
 ):
 
-    return await recipe_matching.get_recipe_matches(household)
+    return await recipe_matching.get_recipe_matches(
+        household
+    )
 
-# AI Helper's recipe ideas; nothing is saved. A POST because it takes a body and calls Qwen, so each answer differs
 @router.post(
     "/ideas",
     response_model = list[RecipeMatchResponse]
@@ -110,6 +113,9 @@ async def get_recipe_by_id(
         recipe_id = recipe_id
     )
 
-    ingredients = await meal_service.get_recipe_ingredients(household, recipe_id = recipe_id)
+    ingredients = await meal_service.get_recipe_ingredients(
+        household, 
+        recipe_id = recipe_id
+    )
 
     return RecipeDetailResponse.model_validate({**dict(record), "ingredients": [dict(ingredient) for ingredient in ingredients]})

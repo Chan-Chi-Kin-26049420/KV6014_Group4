@@ -3,7 +3,6 @@ from uuid import UUID
 
 from asyncpg import Connection, Record
 
-# A plan with who made it and how many of its items there are and were bought
 PLAN_COLUMNS = """
     plans.*,
     creators.display_name AS created_by_name,

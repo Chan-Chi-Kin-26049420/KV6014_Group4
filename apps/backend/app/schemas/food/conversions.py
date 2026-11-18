@@ -18,7 +18,7 @@ ConversionQuantity = Field(
 # Create
 
 class FoodConversionSource(BaseModel):
-    """ Request: How much of one food at home was used, in that food's unit """
+    """ Request: How much of one food was used """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -26,7 +26,7 @@ class FoodConversionSource(BaseModel):
     quantity: Decimal = ConversionQuantity
 
 class FoodConversionCreate(BaseModel):
-    """ Request: Make a new food from food at home, such as a curry from chicken and rice """
+    """ Request: Make a new food from food """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -51,7 +51,6 @@ class FoodConversionCreate(BaseModel):
 # Read
 
 class FoodConversionLink(BaseModel):
-    """ Response: Another food this one was made from, or was used to make """
 
     storage_id: UUID
     name: str
@@ -64,7 +63,6 @@ class FoodConversionsResponse(BaseModel):
 
     made_from: list[FoodConversionLink]
     used_for: list[FoodConversionLink]
-    # Made food can be undone until it or any food it came from changes
     can_undo: bool
 
 class FoodConversionUndoResponse(BaseModel):

@@ -46,6 +46,8 @@ export function affectedList(foods) {
 export function changeText({ change_type: type, details }) {
 
   switch (type) {
+    case "CREATED":
+      return "Planned this meal";
     case "RENAMED":
       return `Renamed from ${details.from} to ${details.to}`;
     case "RESCHEDULED":
@@ -62,6 +64,12 @@ export function changeText({ change_type: type, details }) {
       return `Removed ${qtyLabel(details.quantity, details.unit)} ${details.name}`;
     case "RECIPE_CHOSEN":
       return `Chose the recipe ${details.name}`;
+    case "ATTENDANCE_CHANGED":
+      return details.attendance_status === "ATTENDING" ? "Said they are eating" : "Said they are not eating";
+    case "WISH_ADDED":
+      return `Wished for ${details.description}`;
+    case "WISH_DECLINED":
+      return `Said the wish ${details.description} can't be done this time`;
     default:
       return "Changed the meal";
   }

@@ -27,7 +27,7 @@ class MealAttendanceIntent(MealAttendanceUpdate):
     meal_id: UUID
 
 class MealCompletionIntent(BaseModel):
-    """ Intent: Mark a planned meal finished; food used is recorded by separate food changes """
+    """ Intent: Mark a planned meal finished """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -35,7 +35,7 @@ class MealCompletionIntent(BaseModel):
     meal_id: UUID
 
 class MealChangeIntent(BaseModel):
-    """ Intent: Rename, reschedule or change the remarks of a meal still to come; empty fields stay as they are """
+    """ Intent: Rename, reschedule or change the remarks of a meal """
 
     model_config = ConfigDict(extra = "forbid", str_strip_whitespace = True)
 
@@ -44,7 +44,6 @@ class MealChangeIntent(BaseModel):
     meal_date: date | None = None
     meal_type: Literal["BREAKFAST", "LUNCH", "DINNER", "SNACK"] | None = None
     description: str | None = Field(default = None, min_length = 1, max_length = 200)
-    # An empty text removes the remarks
     remarks: str | None = Field(default = None, max_length = 1000)
 
     @model_validator(mode = "after")
@@ -56,7 +55,6 @@ class MealChangeIntent(BaseModel):
         return self
 
     def get_fields(self) -> dict:
-        """ The changed fields, as the meal update service takes them """
 
         return {
             name: getattr(self, name)
@@ -73,14 +71,13 @@ class MealCancelIntent(BaseModel):
     meal_id: UUID
 
 class FoodReservationIntent(BaseModel):
-    """ Intent: Set how much of one food a planned meal keeps; 0 frees it """
+    """ Intent: Set how much of one food a planned meal keeps """
 
     model_config = ConfigDict(extra = "forbid")
 
     action: Literal["reserve_food"]
     meal_id: UUID
     storage_id: UUID
-    # The total for this meal in the food's own unit, not an amount to add
     quantity: Decimal = Field(
         ge = 0,
         max_digits = 12,

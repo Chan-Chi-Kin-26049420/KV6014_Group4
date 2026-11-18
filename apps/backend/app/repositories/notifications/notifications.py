@@ -4,7 +4,6 @@ from asyncpg import Connection, Record
 
 # Create
 
-# Every active member except the one who made the change, unless they turned these off
 async def create_meal_change_notifications(
     connection: Connection,
     *,
@@ -31,6 +30,24 @@ async def create_meal_change_notifications(
         changed_by
     )
 
+async def create_invitation_notification(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    invitation_id: UUID,
+    user_id: UUID
+) -> None:
+
+    await connection.execute(
+        """
+        INSERT INTO notifications (user_id, household_id, notification_type, invitation_id)
+        VALUES ($1, $2, 'INVITATION', $3)
+        """,
+        user_id,
+        household_id,
+        invitation_id
+    )
+
 async def create_failed_logins_notification(
     connection: Connection,
     *,
@@ -49,7 +66,6 @@ async def create_failed_logins_notification(
 
 # Read
 
-# Meal changes come with the meal, the household and who made them; newest first
 async def get_notifications_by_user_id(
     connection: Connection,
     *,
@@ -64,18 +80,26 @@ async def get_notifications_by_user_id(
             households.display_name AS household_name,
             changes.meal_id, changes.change_type, changes.details AS change_details,
             changer.display_name AS changed_by_name,
-            meals.description AS meal_description, meals.meal_date, meals.meal_type
+            meals.description AS meal_description, meals.meal_date, meals.meal_type,
+            inviter.display_name AS invited_by_name
         FROM notifications
         LEFT JOIN households ON households.household_id = notifications.household_id
         LEFT JOIN meal_changes AS changes ON changes.meal_change_id = notifications.meal_change_id
         LEFT JOIN users AS changer ON changer.user_id = changes.user_id
         LEFT JOIN meals ON meals.household_id = changes.household_id AND meals.meal_id = changes.meal_id
+        LEFT JOIN household_invitations AS invitations ON invitations.invitation_id = notifications.invitation_id
+        LEFT JOIN users AS inviter ON inviter.user_id = invitations.inviter_id
         WHERE notifications.user_id = $1
-            AND (notifications.household_id IS NULL OR EXISTS (
+        AND 
+        CASE
+            WHEN notifications.notification_type = 'INVITATION' THEN invitations.status = 'PENDING'
+                AND invitations.expires_at > CURRENT_TIMESTAMP
+            ELSE notifications.household_id IS NULL OR EXISTS (
                 SELECT 1 FROM household_memberships AS membership
                 WHERE membership.household_id = notifications.household_id
                     AND membership.user_id = $1 AND membership.status = 'ACTIVE'
-            ))
+            )
+        END
         ORDER BY notifications.created_at DESC, notifications.notification_id
         LIMIT $2
         """,
@@ -94,11 +118,19 @@ async def count_unread_notifications(
         SELECT COUNT(*)
         FROM notifications
         WHERE user_id = $1 AND read_at IS NULL
-            AND (household_id IS NULL OR EXISTS (
+        AND 
+        CASE
+            WHEN notification_type = 'INVITATION' THEN EXISTS (
+                SELECT 1 FROM household_invitations AS invitations
+                WHERE invitations.invitation_id = notifications.invitation_id
+                    AND invitations.status = 'PENDING' AND invitations.expires_at > CURRENT_TIMESTAMP
+            )
+            ELSE household_id IS NULL OR EXISTS (
                 SELECT 1 FROM household_memberships AS membership
                 WHERE membership.household_id = notifications.household_id
                     AND membership.user_id = $1 AND membership.status = 'ACTIVE'
-            ))
+            )
+        END
         """,
         user_id
     )

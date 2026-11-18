@@ -107,7 +107,7 @@ class Settings(BaseSettings):
         min_length = 1
     )
 
-    # GitHub sign-in is hidden in the app until all three are set
+    # GitHub sign-in is hidden until all three are set
 
     github_client_id: str = Field(
         default = "",
@@ -120,7 +120,6 @@ class Settings(BaseSettings):
         repr = False
     )
 
-    # The address of /auth/github/callback the phone's browser reaches, as entered in the GitHub OAuth app
     github_redirect_url: str = Field(
         default = "",
         validation_alias = "GITHUB_REDIRECT_URL"

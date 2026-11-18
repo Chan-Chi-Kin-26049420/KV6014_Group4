@@ -32,7 +32,10 @@ async def create_shopping_purchases(
         extras = data.extras
     )
 
-    plan = await shopping_plan_service.get_shopping_plan_with_items(household, plan_id = plan_id)
+    plan = await shopping_plan_service.get_shopping_plan_with_items(
+        household, 
+        plan_id = plan_id
+    )
 
     return ShoppingPurchasesResponse(
         plan = ShoppingPlanResponse.model_validate(plan),

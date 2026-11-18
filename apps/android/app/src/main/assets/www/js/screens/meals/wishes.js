@@ -74,7 +74,7 @@ export function bindWishes(root, mealId, isCurrent) {
 
   root.querySelectorAll("[data-decline-wish]").forEach(button => {
     button.onclick = () => submitForm(button, async () => {
-      await declineMealSuggestion(button.dataset.declineWish);
+      await declineMealSuggestion(mealId, button.dataset.declineWish);
       reloadScreen(isCurrent);
     }, error);
   });

@@ -50,14 +50,27 @@ async def invite_household_member(
 )
 async def get_household_invitations(household: CurrentHouseholdOwner):
 
-    records = await invitations.get_household_invitations(household)
-    return [HouseholdSentInvitation.model_validate(dict(record)) for record in records]
+    records = await invitations.get_household_invitations(
+        household
+    )
+    
+    return [
+        HouseholdSentInvitation.model_validate(dict(record)) 
+        for record in records
+    ]
 
 @router.get("/users/me/invitations", response_model = list[HouseholdInvitationSummary])
 async def get_my_invitations(connection: DatabaseConnection, user: CurrentUser):
 
-    records = await invitations.get_my_invitations(connection, user_id = user.user_id)
-    return [HouseholdInvitationSummary.model_validate(dict(record)) for record in records]
+    records = await invitations.get_my_invitations(
+        connection, 
+        user_id = user.user_id
+    )
+    
+    return [
+        HouseholdInvitationSummary.model_validate(dict(record)) 
+        for record in records
+    ]
 
 # Update
 
@@ -75,3 +88,19 @@ async def accept_household_invitation(
     )
 
     return HouseholdResponse.model_validate(dict(record))
+
+@router.post(
+    "/users/me/invitations/{invitation_id}/decline",
+    status_code = status.HTTP_204_NO_CONTENT
+)
+async def decline_household_invitation(
+    invitation_id: UUID,
+    connection: DatabaseConnection,
+    user: CurrentUser
+):
+
+    await invitations.decline_invitation(
+        connection,
+        invitation_id = invitation_id,
+        user_id = user.user_id
+    )

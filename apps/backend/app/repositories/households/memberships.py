@@ -30,7 +30,6 @@ async def join_household(
     household_id: UUID,
     user_id: UUID
 ) -> Record:
-    """Join once, reactivating inactive membership without demoting an active owner."""
 
     return await connection.fetchrow(
         """
@@ -66,7 +65,6 @@ async def get_membership(
         user_id
     )
 
-# Active members with their names, owner first, then in the order they joined
 async def get_active_memberships_by_household_id(
     connection: Connection,
     household_id: UUID
@@ -85,7 +83,6 @@ async def get_active_memberships_by_household_id(
 
 # Update
 
-# Share with the listed households and stop sharing with the user's other ones
 async def update_food_preference_sharing(
     connection: Connection,
     *,

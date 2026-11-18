@@ -202,7 +202,7 @@ async def test_undo_making_food(
     """
     Test
     1. Made food can be undone straight after: it is removed and the food used goes back
-    2. Food that was used up is reopened, and its history says the amount came back
+    2. Food that was used up is reopened, and its history says the amount and the status came back
     """
 
     household_id = created_household.household_id
@@ -213,7 +213,7 @@ async def test_undo_making_food(
 
     assert links["can_undo"] is True
 
-    response = await client.delete(f"{base}/conversions/{curry['storage_id']}", headers = authenticated_user.headers)
+    response = await client.delete(f"{base}/storage/{curry['storage_id']}/conversions", headers = authenticated_user.headers)
 
     assert response.status_code == 200, response.text
     assert {(link["name"], Decimal(link["quantity"])) for link in response.json()["restored"]} == {("Chicken", Decimal("200")), ("Rice", Decimal("300"))}
@@ -227,4 +227,11 @@ async def test_undo_making_food(
 
     events = await history(client, authenticated_user, household_id, rice["storage_id"])
 
-    assert ("CONVERTED", "UNDONE", "300.00") in {(event["event_type"], event["change_type"], event["change_value"]) for event in events}
+    changes = {(event["event_type"], event["change_type"], event["change_value"]) for event in events}
+
+    assert ("CONVERTED", "UNDONE", "300.00") in changes
+    assert ("CONVERTED", "STATUS", "AVAILABLE") in changes
+
+    chicken_events = await history(client, authenticated_user, household_id, chicken["storage_id"])
+
+    assert ("CONVERTED", "STATUS", "AVAILABLE") not in {(event["event_type"], event["change_type"], event["change_value"]) for event in chicken_events}

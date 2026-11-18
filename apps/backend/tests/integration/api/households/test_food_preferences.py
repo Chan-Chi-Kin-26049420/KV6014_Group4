@@ -67,7 +67,7 @@ async def test_save_food_preferences_and_share_them(
     assert saved["shared_household_ids"] == []
     assert saved["diets"] == [] and saved["notes"] == "No spicy food"
 
-# Read: the household's view
+# Read
 
 async def test_household_sees_only_shared_preferences(
     client,
@@ -102,10 +102,6 @@ async def test_household_sees_only_shared_preferences(
     outside = await client.get(f"/households/{another_household.household_id}/food-preferences", headers = authenticated_user.headers)
 
     assert outside.status_code in (403, 404)
-
-# AI Helper
-
-# Matching food names
 
 # Edge cases
 
@@ -216,7 +212,6 @@ async def test_recipe_ideas_respect_shared_preferences(
     assert response.status_code == 200, response.text
     assert [idea["name"] for idea in response.json()] == ["Rice soup"]
 
-    # Each idea says what was checked: allergies confirmed absent, avoided foods it still has, diets asked for
     idea = response.json()[0]
 
     assert (idea["allergies_checked"], idea["avoids_found"], idea["diets_considered"]) == (["Peanuts"], ["Rice"], ["WEIGHT_LOSS"])
@@ -226,7 +221,6 @@ async def test_recipe_ideas_respect_shared_preferences(
     assert '"food_preferences":[{"diets":["weight_loss"],"allergies":["Peanuts"],"avoid":["Rice"]}]' in context
     assert str(authenticated_user.user_id) not in context
 
-    # Without a meal, everyone who shares counts
     response = await client.post(f"{base}/recipes/ideas", headers = authenticated_user.headers, json = {"local_date": day()})
 
     assert response.status_code == 200, response.text
@@ -272,7 +266,7 @@ async def test_wishes_for_an_allergy_food_are_not_sent_to_ai_helper(
 
     assert '"wishes":[{"number":1,"wish":"Soup"}]' in context and "Something with peanuts" not in context
 
-    declined = await client.post(f"{base}/meal-suggestions/{soup.json()['suggestion_id']}/decline", headers = authenticated_user.headers)
+    declined = await client.post(f"{base}/meals/{meal_id}/suggestions/{soup.json()['suggestion_id']}/decline", headers = authenticated_user.headers)
 
     assert declined.status_code == 204, declined.text
 

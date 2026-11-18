@@ -18,7 +18,6 @@ async def get_food_preferences_by_user_id(
         user_id
     )
 
-# Preferences of active members who share them with this household, owner first
 async def get_shared_food_preferences_by_household_id(
     connection: Connection,
     household_id: UUID
@@ -39,7 +38,6 @@ async def get_shared_food_preferences_by_household_id(
 
 # Update
 
-# The upsert also creates the preferences when the user has none yet
 async def upsert_food_preferences(
     connection: Connection,
     *,

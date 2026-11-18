@@ -17,7 +17,7 @@ class HouseholdMembershipResponse(BaseModel):
     updated_at: datetime
 
 class HouseholdMemberResponse(HouseholdMembershipResponse):
-    """ Response: An active member of the household, with their name """
+    """ Response: An active member of the household """
 
     display_name: str
     email: str

@@ -59,7 +59,6 @@ async def revoke_session(
 
     return revoked_id is not None
 
-# Sign out everywhere else, for example after the password changes
 async def revoke_other_sessions(
     connection: Connection,
     *,

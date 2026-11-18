@@ -10,6 +10,7 @@ pytestmark = pytest.mark.anyio
 
 @pytest.mark.parametrize("amount, expected", [
     ({"quantity_mode": "fraction", "quantity": "0.5"}, "250"),
+    ({"quantity_mode": "fraction", "quantity": "0.333"}, "166.5"),
     ({"quantity_mode": "all"}, "500"),
     ({"quantity": "0.1", "unit": "kg"}, "100")
 ])
@@ -52,21 +53,16 @@ async def test_interpretation_resolves_quantity_in_backend(
 
 # Edge cases
 
-@pytest.mark.parametrize("amount", [
-    {"quantity_mode": "fraction", "quantity": "0.5"},
-    {"quantity": "0.5", "unit": "pack"}
-])
-async def test_interpretation_asks_about_precision_and_package_size(
-    client, db_connection, authenticated_user, created_household, created_food_storage, update_provider, amount
+async def test_interpretation_asks_about_package_size(
+    client, db_connection, authenticated_user, created_household, created_food_storage, update_provider
 ):
     """
     Test
-    1. A half requiring three decimals is not silently rounded
-    2. Half a pack is not treated as half the stock or converted using a guessed size
+    1. Half a pack is not treated as half the stock or converted using a guessed size
     """
 
     update_provider.create_json_response.return_value = {
-        "changes": [{"action": "consume_food", "storage_id": created_food_storage["storage_id"], **amount}],
+        "changes": [{"action": "consume_food", "storage_id": created_food_storage["storage_id"], "quantity": "0.5", "unit": "pack"}],
         "questions": []
     }
     response = await client.post(

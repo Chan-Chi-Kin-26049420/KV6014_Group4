@@ -9,7 +9,6 @@ from app.services.households.access import HouseholdAccess
 
 # Create
 
-# Ingredients are optional; a food the household does not know yet is added as its own item
 async def create_recipe(
     household: HouseholdAccess,
     *,

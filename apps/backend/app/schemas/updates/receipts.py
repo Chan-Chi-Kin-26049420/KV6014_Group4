@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 # Create
 
 class ReceiptScanRequest(BaseModel):
-    """ Request: Read the food from a receipt's text, read from the photo on the phone """
+    """ Request: Read the food from a receipt's text """
 
     model_config = ConfigDict(extra = "forbid", str_strip_whitespace = True)
 
@@ -14,7 +14,7 @@ class ReceiptScanRequest(BaseModel):
 # Read
 
 class ReceiptItem(BaseModel):
-    """ A food or drink bought, as AI Helper read it from the receipt """
+    """ An item bought """
 
     model_config = ConfigDict(extra = "forbid", str_strip_whitespace = True)
 
@@ -23,7 +23,7 @@ class ReceiptItem(BaseModel):
     unit: str = Field(min_length = 1, max_length = 20)
 
 class ReceiptScan(BaseModel):
-    """ AI Helper's reading of the receipt; also the JSON it is asked to return """
+    """ AI Helper's reading of the receipt """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -31,7 +31,7 @@ class ReceiptScan(BaseModel):
     items: list[ReceiptItem] = Field(default_factory = list, max_length = 20)
 
 class ReceiptScanResponse(BaseModel):
-    """ Response: The food read from the receipt, for the member to check before sending to AI Helper """
+    """ Response: The food read from the receipt """
 
     model_config = ConfigDict(extra = "forbid")
 

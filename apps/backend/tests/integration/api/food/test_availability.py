@@ -38,17 +38,17 @@ async def test_get_food_storage_availability(
 
     if Decimal(allocated_quantity) > 0:
 
-        response = await client.post(
+        response = await client.patch(
             f"/households/{household_id}"
             f"/meals/{created_meal['meal_id']}/allocations",
             headers = authenticated_user.headers,
-            json = {
+            json = {"allocations": [{
                 "storage_id": storage_id,
                 "allocated_quantity": allocated_quantity
-            }
+            }]}
         )
 
-        assert response.status_code == 201
+        assert response.status_code == 200, response.text
 
     response = await client.get(
         f"/households/{household_id}/food/storage/{storage_id}/availability",

@@ -274,7 +274,8 @@ async def test_update_interpretation_checks_food_rules(
     """
     Test
     1. Valid provider JSON cannot bypass the stock quantity rule
-    2. Rejection during preview changes neither stock nor history
+    2. More than there is becomes a question, so the member can say how much
+    3. The preview changes neither stock nor history
     """
 
     change = {"action": "consume_food", "storage_id": created_food_storage["storage_id"], "quantity": "600"}
@@ -285,8 +286,9 @@ async def test_update_interpretation_checks_food_rules(
         json = {"text": "Change the rice quantity", "local_date": day()}
     )
 
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Insufficient food quantity"
+    assert response.status_code == 200, response.text
+    assert response.json()["changes"] == []
+    assert response.json()["questions"] == ["Only 500.25 g Household rice is at home. How much was used or thrown away?"]
     assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("500.25")
     assert await db_connection.fetchval("SELECT COUNT(*) FROM food_history") == 1
 
@@ -300,7 +302,7 @@ async def test_update_interpretation_checks_combined_quantities(
 ):
     """
     Test
-    1. Individually acceptable changes are rejected if together they use more than the stock
+    1. Individually acceptable changes are questioned if together they use more than the stock
     2. Batch calculations do not write projected quantities to the database
     """
 
@@ -318,9 +320,99 @@ async def test_update_interpretation_checks_combined_quantities(
         json = {"text": "Correct the rice and discard some", "local_date": day()}
     )
 
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Insufficient food quantity"
+    assert response.status_code == 200, response.text
+    assert response.json()["changes"] == []
+    assert response.json()["questions"] == ["Only 100.25 g Household rice is at home. How much was used or thrown away?"]
     assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("500.25")
+
+async def create_same_food_storage(client, authenticated_user, created_household, db_connection, storage_data, quantity, created_at, **changes):
+
+    response = await client.post(
+        f"/households/{created_household.household_id}/food/storage",
+        headers = authenticated_user.headers,
+        json = {**storage_data, "current_quantity": quantity, **changes}
+    )
+
+    assert response.status_code == 201, response.text
+    storage_id = response.json()["storage_id"]
+    await db_connection.execute("UPDATE food_storage SET created_at = $1::text::timestamptz WHERE storage_id = $2", created_at, UUID(storage_id))
+
+    return storage_id
+
+async def test_update_interpretation_takes_missing_amount(
+    client, db_connection, authenticated_user, created_household, created_food_storage, storage_data, update_provider
+):
+    """
+    Test
+    1. An amount the chosen record cannot cover is taken from the same food, oldest first
+    2. Newer food that is not needed is left out of the changes and snapshots
+    3. Confirming saves each part against its own record
+    """
+
+    chosen = created_food_storage["storage_id"]
+    newest = await create_same_food_storage(client, authenticated_user, created_household, db_connection, storage_data, "100", "2026-01-03")
+    older = await create_same_food_storage(client, authenticated_user, created_household, db_connection, storage_data, "100", "2026-01-02")
+
+    update_provider.create_json_response.return_value = {
+        "changes": [{"action": "consume_food", "storage_id": chosen, "quantity": "550.25"}],
+        "questions": []
+    }
+    response = await client.post(
+        f"/households/{created_household.household_id}/updates/interpret",
+        headers = authenticated_user.headers,
+        json = {"text": "Used 550.25 g rice", "local_date": day()}
+    )
+
+    assert response.status_code == 200, response.text
+    review = response.json()
+    assert [(change["storage_id"], Decimal(change["quantity"])) for change in review["changes"]] == [
+        (chosen, Decimal("500.25")),
+        (older, Decimal("50"))
+    ]
+    assert review["shortages"] == [None, None]
+    assert newest not in review["snapshots"]["storage"]
+
+    response = await client.post(
+        f"/households/{created_household.household_id}/updates/confirm",
+        headers = authenticated_user.headers,
+        json = {"changes": review["changes"], "snapshots": review["snapshots"]}
+    )
+
+    assert response.status_code == 200, response.text
+    stock = {
+        str(record["storage_id"]): (record["current_quantity"], record["status"])
+        for record in await db_connection.fetch("SELECT storage_id, current_quantity, status FROM food_storage")
+    }
+    assert stock == {
+        chosen: (Decimal("0"), "CONSUMED"),
+        older: (Decimal("50"), "AVAILABLE"),
+        newest: (Decimal("100"), "AVAILABLE")
+    }
+
+async def test_update_interpretation_does_not_take_from_food_kept_differently(
+    client, db_connection, authenticated_user, created_household, created_food_storage, storage_data, update_provider
+):
+    """
+    Test
+    1. Food of the same kind kept somewhere else does not cover a missing amount
+    2. The member is asked how much instead, and stock does not change
+    """
+
+    await create_same_food_storage(client, authenticated_user, created_household, db_connection, storage_data, "100", "2026-01-02", storage_location = "Freezer")
+
+    update_provider.create_json_response.return_value = {
+        "changes": [{"action": "consume_food", "storage_id": created_food_storage["storage_id"], "quantity": "550.25"}],
+        "questions": []
+    }
+    response = await client.post(
+        f"/households/{created_household.household_id}/updates/interpret",
+        headers = authenticated_user.headers,
+        json = {"text": "Used 550.25 g rice", "local_date": day()}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["questions"] == ["Only 500.25 g Household rice is at home. How much was used or thrown away?"]
+    assert await db_connection.fetchval("SELECT SUM(current_quantity) FROM food_storage") == Decimal("600.25")
 
 async def test_update_interpretation_rejects_changes_after_full_consumption(
     client, db_connection, authenticated_user, created_household, created_food_storage, update_provider
@@ -387,7 +479,12 @@ async def test_update_interpretation_reads_database_after_provider(
         json = {"text": "Use rice and change attendance", "local_date": day()}
     )
 
-    assert response.status_code == 409
+    if changed_record == "quantity":
+        assert response.status_code == 200, response.text
+        assert response.json()["changes"] == [] and response.json()["questions"]
+    else:
+        assert response.status_code == 409
+        
     assert await db_connection.fetchval("SELECT COUNT(*) FROM food_storage") == 1
     assert await db_connection.fetchval("SELECT COUNT(*) FROM meals") == 1
     assert await db_connection.fetchval("SELECT COUNT(*) FROM meal_attendance") == 0
@@ -575,6 +672,51 @@ async def test_confirm_update_requires_record_versions(
     assert await db_connection.fetchval("SELECT COUNT(*) FROM food_storage") == 1
     assert await db_connection.fetchval("SELECT COUNT(*) FROM meals") == 1
 
+async def test_written_update_can_finish_an_earlier_meal(
+    client,
+    db_connection,
+    authenticated_user,
+    created_household,
+    created_meal,
+    update_provider
+):
+    """
+    Test
+    1. A planned meal from an earlier day that nobody finished is offered to AI Helper
+    2. It can be marked finished, but not changed in any other way
+    """
+
+    base = f"/households/{created_household.household_id}/updates"
+    headers = authenticated_user.headers
+    meal_id = created_meal["meal_id"]
+
+    await db_connection.execute("UPDATE meals SET meal_date = CURRENT_DATE - 1 WHERE meal_id = $1", UUID(meal_id))
+
+    update_provider.create_json_response.return_value = {"changes": [{"action": "complete_meal", "meal_id": meal_id}], "questions": []}
+    interpreted = await client.post(f"{base}/interpret", headers = headers, json = {"text": "We ate yesterday's chicken rice", "local_date": day()})
+
+    assert interpreted.status_code == 200, interpreted.text
+
+    context = loads(update_provider.create_json_response.await_args.kwargs["user_prompt"])
+
+    assert [meal["meal_id"] for meal in context["unfinished_meals"]] == [meal_id]
+    assert context["meals"] == []
+    assert [option["meal_id"] for option in interpreted.json()["meal_options"]] == [meal_id]
+
+    review = interpreted.json()
+    confirm = await client.post(f"{base}/confirm", headers = headers, json = {
+        "changes": review["changes"], "snapshots": review["snapshots"]
+    })
+
+    assert confirm.status_code == 200, confirm.text
+    assert await db_connection.fetchval("SELECT status FROM meals WHERE meal_id = $1", UUID(meal_id)) == "COMPLETED"
+
+    update_provider.create_json_response.return_value = {"changes": [{"action": "cancel_meal", "meal_id": meal_id}], "questions": []}
+    await db_connection.execute("UPDATE meals SET status = 'PLANNED' WHERE meal_id = $1", UUID(meal_id))
+    cancelled = await client.post(f"{base}/interpret", headers = headers, json = {"text": "Cancel yesterday's dinner", "local_date": day()})
+
+    assert cancelled.status_code == 502
+
 async def test_written_update_can_finish_a_meal(
     client,
     db_connection,
@@ -593,7 +735,7 @@ async def test_written_update_can_finish_a_meal(
 
     meal = await client.post(f"{base}/meals", headers = headers, json = {"meal_date": day(), "local_date": day(), "meal_type": "DINNER", "description": "Rice bowl"})
     meal_id = meal.json()["meal_id"]
-    await client.post(f"{base}/meals/{meal_id}/allocations", headers = headers, json = {"storage_id": created_food_storage["storage_id"], "allocated_quantity": "200.00"})
+    await client.patch(f"{base}/meals/{meal_id}/allocations", headers = headers, json = {"allocations": [{"storage_id": created_food_storage["storage_id"], "allocated_quantity": "200.00"}]})
 
     changes = [
         {"action": "consume_food", "storage_id": created_food_storage["storage_id"], "quantity_mode": "amount", "quantity": "120"},

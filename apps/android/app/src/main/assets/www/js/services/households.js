@@ -23,6 +23,12 @@ export async function acceptInvitation(invitationId) {
 
 }
 
+export async function declineInvitation(invitationId) {
+
+  return apiRequest(`/users/me/invitations/${encodeURIComponent(invitationId)}/decline`, { method: "POST" });
+
+}
+
 // Read
 
 export async function getHouseholds() {

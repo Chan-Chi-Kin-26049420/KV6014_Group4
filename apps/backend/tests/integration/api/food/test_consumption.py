@@ -210,13 +210,13 @@ async def test_reduce_food_storage_rejects_closed_storage(
 
 @pytest.mark.parametrize("action", ["consume", "discard"])
 @pytest.mark.parametrize(
-    "quantity, expected_quantity",
+    "quantity, expected_quantity, expected_allocated, expected_status",
     [
-        ("400.25", "100.00"),
-        ("500.25", "0.00")
+        ("400.25", "100.00", "200.00", "ACTIVE"),
+        ("500.25", "0.00", "0.00", "RELEASED")
     ]
 )
-async def test_reduce_food_storage_preserves_allocations(
+async def test_reduce_food_storage_keeps_allocations_until_used_up(
     client,
     db_connection,
     authenticated_user: AuthenticatedUser,
@@ -225,12 +225,14 @@ async def test_reduce_food_storage_preserves_allocations(
     created_food_allocation,
     action,
     quantity,
-    expected_quantity
+    expected_quantity,
+    expected_allocated,
+    expected_status
 ):
     """
     Test
-    1. Actual stock can fall below the allocated quantity
-    2. Direct consumption and disposal do not change existing allocations
+    1. Actual stock can fall below the allocated quantity, and the allocation stays
+    2. Once the food is used up or thrown away, what was kept for meals is let go
     """
 
     household_id = str(created_household.household_id)
@@ -257,11 +259,11 @@ async def test_reduce_food_storage_preserves_allocations(
 
     assert storage is not None
     assert storage["current_quantity"] == Decimal(expected_quantity)
-    assert storage["allocated_quantity"] == Decimal("200.00")
+    assert storage["allocated_quantity"] == Decimal(expected_allocated)
 
     assert allocation is not None
     assert allocation["allocated_quantity"] == Decimal("200.00")
-    assert allocation["status"] == "ACTIVE"
+    assert allocation["status"] == expected_status
 
 @pytest.mark.parametrize("action", ["consume", "discard"])
 async def test_reduce_food_storage_rejects_invalid_quantity(

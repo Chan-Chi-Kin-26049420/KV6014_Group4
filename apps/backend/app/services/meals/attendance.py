@@ -9,6 +9,7 @@ from app.repositories.meals import (
     meals,
 )
 from app.services.households.access import HouseholdAccess
+from app.services.meals.history import create_meal_change
 
 # Read
 
@@ -29,31 +30,6 @@ def validate_meal_attendance(
             status_code = 409,
             detail = "The meal is no longer in the upcoming plan. Please submit your update again."
         )
-
-async def get_my_meal_attendance(
-    household: HouseholdAccess,
-    *,
-    meal_id: UUID
-) -> Record | None:
-
-    meal = await meals.get_meal_by_id(
-        household.connection,
-        household_id = household.household_id,
-        meal_id = meal_id
-    )
-
-    if meal is None:
-        raise HTTPException(
-            status_code = 404,
-            detail = "Meal not found"
-        )
-
-    return await meal_attendance.get_meal_attendance_by_user_id(
-        household.connection,
-        household_id = household.household_id,
-        meal_id = meal_id,
-        user_id = household.user_id
-    )
 
 async def get_meal_attendance_by_meal_id(
     household: HouseholdAccess,
@@ -104,10 +80,27 @@ async def update_my_meal_attendance(
 
         validate_meal_attendance(meal)
 
-        return await meal_attendance.upsert_meal_attendance(
+        previous = await meal_attendance.get_meal_attendance_by_user_id(
+            household.connection,
+            household_id = household.household_id,
+            meal_id = meal_id,
+            user_id = household.user_id
+        )
+
+        record = await meal_attendance.upsert_meal_attendance(
             household.connection,
             household_id = household.household_id,
             meal_id = meal_id,
             user_id = household.user_id,
             attendance_status = attendance_status
         )
+
+        if previous is None or previous["attendance_status"] != attendance_status:
+            await create_meal_change(
+                household,
+                meal_id = meal_id,
+                change_type = "ATTENDANCE_CHANGED",
+                details = {"attendance_status": attendance_status}
+            )
+
+        return record

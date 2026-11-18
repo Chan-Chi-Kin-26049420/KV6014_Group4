@@ -57,7 +57,7 @@ async def test_invitation_duration_limits(
 
         assert abs((expires_at - expected).total_seconds()) < 60
 
-# Update: accepting around the expiry time
+# Update
 
 async def test_accept_just_before_expiry(
     client,

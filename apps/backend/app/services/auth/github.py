@@ -18,19 +18,15 @@ from app.repositories.auth import oauth_login_codes
 
 logger = logging.getLogger(__name__)
 
-# The browser sends the app back here with a one-time code
 APP_RETURN_URL = "foodplan://login"
 STATE_COOKIE_NAME = "foodplan_github_state"
 STATE_LIFETIME_SECONDS = 600
 CODE_LIFETIME = timedelta(minutes = 5)
-
-# Read-only access to the profile and email addresses
 SCOPES = ["read:user", "user:email"]
 
 # Read
 
 def get_github_client(request: Request) -> BaseOAuth2 | None:
-    """ The GitHub client, or None when GitHub sign-in is not set up """
 
     settings: Settings = request.app.state.settings
 
@@ -44,14 +40,12 @@ def get_app_return_url(**params: str) -> str:
     return f"{APP_RETURN_URL}?{urlencode(params)}"
 
 async def get_github_authorization_url(client: BaseOAuth2, *, settings: Settings) -> tuple[str, str]:
-    """ Where to send the browser, and the state to keep in a cookie in that browser """
 
     state = secrets.token_urlsafe(32)
     url = await client.get_authorization_url(settings.github_redirect_url, state)
 
     return url, state
 
-# Only the primary email, and only if GitHub has verified it, since accounts are linked by email
 async def get_verified_account(client: BaseOAuth2, token: str) -> tuple[str, str | None]:
 
     profile = await client.get_profile(token)
@@ -74,7 +68,6 @@ async def create_github_login_code(
     state: str,
     state_cookie: str | None
 ) -> str:
-    """ Finish signing in with GitHub and return the app address with a one-time code or an error """
 
     if not state_cookie or not secrets.compare_digest(state_cookie, state):
         return get_app_return_url(error = "Signing in with GitHub could not be checked. Please try again.")
@@ -94,7 +87,6 @@ async def create_github_login_code(
 
     try:
 
-        # A GitHub account with the email of an existing account signs in to that account
         user = await user_manager.oauth_callback(
             client.name,
             token["access_token"],
@@ -125,8 +117,7 @@ async def create_github_login_code(
     return get_app_return_url(code = login_code)
 
 async def create_github_session(*, user_manager: UserManager, strategy: Strategy, code: str):
-    """ Swap the one-time code for a session; each code works once, for five minutes """
-
+    
     connection = user_manager.connection
 
     async with connection.transaction():

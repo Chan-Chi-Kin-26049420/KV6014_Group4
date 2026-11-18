@@ -30,7 +30,6 @@ async def create_food_conversion(
 
 # Read
 
-# What a food was made from, and what it was used to make, with the other food's name
 async def get_food_conversions_by_storage_id(
     connection: Connection,
     *,
@@ -58,7 +57,6 @@ async def get_food_conversions_by_storage_id(
 
 # Delete
 
-# Undoing a conversion removes the made food entirely: its links, its history and the record
 async def delete_converted_food_storage(
     connection: Connection,
     *,

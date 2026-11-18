@@ -43,8 +43,6 @@ async def get_meal_attendance_by_meal_id(
 
 # Update
 
-# The upsert also creates an attendance record when none exists.
-
 async def upsert_meal_attendance(
     connection: Connection,
     *,
@@ -54,7 +52,6 @@ async def upsert_meal_attendance(
     attendance_status: str
 ) -> Record:
 
-    # Insert or update depending on attendence record
     return await connection.fetchrow(
         """
         INSERT INTO meal_attendance (household_id, meal_id, user_id, attendance_status)

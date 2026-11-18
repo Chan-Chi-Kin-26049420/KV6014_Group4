@@ -10,7 +10,7 @@ from app.schemas.food.types import FoodCategory, FoodName, FoodUnit
 # Create
 
 class RecipeIngredientCreate(BaseModel):
-    """ Request: One ingredient of a recipe; a food not yet known is added to the household """
+    """ Request: One ingredient of a recipe """
 
     model_config = ConfigDict(extra = "forbid", str_strip_whitespace = True)
 
@@ -106,17 +106,14 @@ class RecipeMatchResponse(BaseModel):
     ingredients: list[IngredientMatch]
     missing_count: int
     uses_first: list[str]
-    # A new AI idea's ingredients as AI Helper gave them, sent back when the idea is kept; empty for a saved recipe
     ingredients_to_save: list[RecipeIngredientCreate] = Field(default_factory = list)
-    # The meal's wishes this idea caters for
     caters_for: list[UUID] = Field(default_factory = list)
-    # Food preferences of those eating: allergies confirmed absent, avoided foods it still has, diets AI Helper was asked to suit
     allergies_checked: list[str] = Field(default_factory = list)
     avoids_found: list[str] = Field(default_factory = list)
     diets_considered: list[str] = Field(default_factory = list)
 
 class RecipeIdea(BaseModel):
-    """ AI Helper's recipe idea, checked against the household's food before it is shown """
+    """ AI Helper's recipe idea """
 
     model_config = ConfigDict(extra = "forbid", str_strip_whitespace = True)
 
@@ -128,7 +125,7 @@ class RecipeIdea(BaseModel):
     wishes_met: list[int] = Field(default_factory = list, max_length = 20)
 
 class RecipeIdeas(BaseModel):
-    """ AI Helper's answer: up to three recipe ideas """
+    """ AI Helper's answer """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -137,7 +134,7 @@ class RecipeIdeas(BaseModel):
 # Cook a recipe for a meal
 
 class MealRecipeChoice(BaseModel):
-    """ Request: Cook a saved recipe or a new idea for a planned meal, catering for any of its members' wishes """
+    """ Request: Cook a saved recipe or a new idea for a planned meal """
 
     model_config = ConfigDict(extra = "forbid")
 
@@ -155,7 +152,7 @@ class MealRecipeChoice(BaseModel):
         return self
 
 class MealFromRecipe(BaseModel):
-    """ Request: Plan a new meal from a saved recipe, reserving the food it needs """
+    """ Request: Plan a new meal from a saved recipe """
 
     model_config = ConfigDict(extra = "forbid")
 

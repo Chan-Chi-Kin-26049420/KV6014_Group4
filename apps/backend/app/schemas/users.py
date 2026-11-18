@@ -62,7 +62,7 @@ class UserUpdate(schemas.BaseUserUpdate):
         return self
 
 class AccountUpdate(BaseModel):
-    """ Request: Change my name, email or password; email and password need the current password """
+    """ Request: Change name, email or password """
 
     model_config = ConfigDict(extra = "forbid")
 

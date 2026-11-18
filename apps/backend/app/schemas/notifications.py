@@ -6,24 +6,23 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.meals.meals import MealSummary
 
-NotificationType = Literal["MEAL_CHANGED", "FAILED_LOGINS"]
+NotificationType = Literal["MEAL_CHANGED", "INVITATION", "FAILED_LOGINS"]
 
 # Read
 
 class NotificationResponse(BaseModel):
-    """ Response: One message to the member; the app words it from the type and details """
+    """ Response: One message to the member """
 
     notification_id: UUID
     notification_type: NotificationType
     household_id: UUID | None
     household_name: str | None
-    # For failed sign-ins: how many and when the account can be tried again
     details: dict[str, Any]
-    # For meal changes: the meal and what changed, worded the same way as the meal's own history
     meal: MealSummary | None
     change_type: str | None
     change_details: dict[str, Any] | None
     changed_by_name: str | None
+    invited_by_name: str | None
     read: bool
     created_at: datetime
 
@@ -44,7 +43,7 @@ class NotificationPreference(BaseModel):
 # Update
 
 class NotificationPreferencesUpdate(BaseModel):
-    """ Request: Turn types of message on or off; types not listed stay as they are """
+    """ Request: Turn types of message on or off """
 
     model_config = ConfigDict(extra = "forbid")
 

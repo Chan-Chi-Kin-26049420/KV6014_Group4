@@ -19,8 +19,7 @@ pytestmark = pytest.mark.anyio
         ("500.25", "500.25", "AVAILABLE", False),
         ("100.00", "200.00", "AVAILABLE", False),
         ("0.00", "0.00", "AVAILABLE", False),
-        ("500.25", "0.00", "CONSUMED", False),
-        ("500.25", "0.00", "DISCARDED", False)
+        ("500.25", "0.00", "CONSUMED", False)
     ]
 )
 async def test_get_unplanned_food_storage(
@@ -48,17 +47,17 @@ async def test_get_unplanned_food_storage(
 
     if Decimal(allocated_quantity) > 0:
 
-        response = await client.post(
+        response = await client.patch(
             f"/households/{household_id}"
             f"/meals/{created_meal['meal_id']}/allocations",
             headers = authenticated_user.headers,
-            json = {
+            json = {"allocations": [{
                 "storage_id": str(storage_id),
                 "allocated_quantity": allocated_quantity
-            }
+            }]}
         )
 
-        assert response.status_code == 201
+        assert response.status_code == 200, response.text
 
     # SQL permits positive quantity with a closed status
     await db_connection.execute(

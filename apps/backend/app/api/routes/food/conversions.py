@@ -4,13 +4,12 @@ from fastapi import APIRouter, status
 
 from app.api.dependencies import CurrentHouseholdMember
 from app.schemas.food.conversions import FoodConversionCreate, FoodConversionResponse, FoodConversionsResponse, FoodConversionUndoResponse
-from app.services.food import conversions
+from app.services.food import conversions as food_conversion_service
 
 router = APIRouter()
 
 # Create
 
-# Make a new food from food at home, such as a curry from chicken and rice
 @router.post(
     "/conversions",
     response_model = FoodConversionResponse,
@@ -21,7 +20,10 @@ async def create_food_conversion(
     data: FoodConversionCreate,
 ):
 
-    return await conversions.create_food_conversion(household, data = data)
+    return await food_conversion_service.create_food_conversion(
+        household, 
+        data = data
+    )
 
 # Read
 
@@ -34,13 +36,15 @@ async def get_food_conversions_by_storage_id(
     storage_id: UUID,
 ):
 
-    return await conversions.get_food_conversions_by_storage_id(household, storage_id = storage_id)
+    return await food_conversion_service.get_food_conversions_by_storage_id(
+        household, 
+        storage_id = storage_id
+    )
 
 # Delete
 
-# Undo making a food, before anything else changes
 @router.delete(
-    "/conversions/{storage_id}",
+    "/storage/{storage_id}/conversions",
     response_model = FoodConversionUndoResponse
 )
 async def delete_food_conversion(
@@ -48,4 +52,7 @@ async def delete_food_conversion(
     storage_id: UUID,
 ):
 
-    return await conversions.delete_food_conversion(household, storage_id = storage_id)
+    return await food_conversion_service.delete_food_conversion(
+        household, 
+        storage_id = storage_id
+    )

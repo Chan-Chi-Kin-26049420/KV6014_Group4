@@ -12,7 +12,7 @@ from app.schemas.updates.intents import ClarificationQuestion, UpdateConfirmatio
 # Create
 
 class ClarificationAnswer(BaseModel):
-    """ A question and the user's answer, retained only in the current draft """
+    """ A question and the user's answer """
 
     model_config = ConfigDict(extra = "forbid", str_strip_whitespace = True)
 

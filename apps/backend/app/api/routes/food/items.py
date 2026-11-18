@@ -18,7 +18,7 @@ async def create_food_item(
     data: FoodItemCreate,
 ):
 
-    # An existing item with the same name is returned instead of a duplicate
+    # Existing name will be used if it exists
     record = await food_item_service.get_or_create_food_item(
         household,
         name = data.name,

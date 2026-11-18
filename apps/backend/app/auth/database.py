@@ -15,7 +15,6 @@ class UserDatabase(BaseUserDatabase[User, UUID]):
         self.connection = connection
 
     async def _to_user(self, record: Record) -> User:
-        """ Convert record to User class """
 
         account_records = await oauth_accounts.get_oauth_accounts_by_user_id(
             self.connection,
@@ -24,7 +23,10 @@ class UserDatabase(BaseUserDatabase[User, UUID]):
 
         return User(
             **dict(record),
-            oauth_accounts = [OAuthAccount(**dict(account)) for account in account_records]
+            oauth_accounts = [
+                OAuthAccount(**dict(account)) 
+                for account in account_records
+            ]
         )
         
     async def create(self, create_dict: dict[str, Any]) -> User:

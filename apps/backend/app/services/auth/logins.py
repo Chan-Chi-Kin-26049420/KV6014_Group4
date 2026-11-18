@@ -13,7 +13,6 @@ from app.services.notifications.notifications import create_failed_logins_notifi
 
 logger = logging.getLogger(__name__)
 
-# After this many wrong passwords in the window, the email is blocked until the window passes
 FAILED_LOGIN_LIMIT = 5
 BLOCK_MINUTES = 15
 
@@ -25,7 +24,6 @@ async def create_login_session(
     user_manager: UserManager,
     strategy: Strategy
 ):
-    """ Sign in with email and password, recording every attempt and blocking repeated failures """
 
     connection = user_manager.connection
     email = credentials.username.strip().lower()
@@ -51,7 +49,6 @@ async def create_login_session(
 
         await login_attempts.create_login_attempt(connection, attempted_email = email, outcome = "FAILED", user_id = user_id)
 
-        # The owner is told once, when the limit is reached
         if failed + 1 == FAILED_LOGIN_LIMIT and account is not None:
 
             logger.warning("Sign-in limit reached for an account")

@@ -63,6 +63,24 @@ async def get_active_food_allocations_by_household_id(
         household_id
     )
 
+async def get_active_food_allocations_by_storage_id(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    storage_id: UUID
+) -> list[Record]:
+
+    return await connection.fetch(
+        """
+        SELECT *
+        FROM food_allocations
+        WHERE household_id = $1 AND storage_id = $2 AND status = 'ACTIVE'
+        ORDER BY created_at, allocation_id
+        """,
+        household_id,
+        storage_id
+    )
+
 async def get_active_food_allocations_by_storage_ids(
     connection: Connection,
     *,
@@ -87,7 +105,6 @@ async def get_active_food_allocations_by_storage_ids(
         exclude_meal_id
     )
 
-# Any reservation ever made from this food, including released ones
 async def count_food_allocations_by_storage_id(
     connection: Connection,
     *,

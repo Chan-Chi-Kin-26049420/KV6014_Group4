@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from pydantic import ValidationError
 
@@ -9,7 +9,7 @@ from app.schemas.food.intents import (
     FoodReductionConfirmation,
 )
 from app.schemas.food.storage import FoodStorageConsume
-from app.services.food.units import convert_quantity
+from app.services.food.units import QUANTITY_STEP, convert_quantity
 
 class FoodQuantityError(ValueError):
     """ Raised when a requested food amount needs more information """
@@ -24,7 +24,7 @@ def resolve_food_quantity(record, data: FoodQuantity) -> Decimal:
         quantity = record["current_quantity"]
 
     elif data.quantity_mode == "fraction":
-        quantity = record["current_quantity"] * quantity
+        quantity = min((record["current_quantity"] * quantity).quantize(QUANTITY_STEP, ROUND_HALF_UP), record["current_quantity"])
 
     elif data.unit is not None and data.unit.casefold() != record["unit"].casefold():
 
@@ -33,7 +33,7 @@ def resolve_food_quantity(record, data: FoodQuantity) -> Decimal:
         if converted is None:
             raise FoodQuantityError(f"How much should be used or discarded in {record['unit']}? Package sizes and incompatible units cannot be inferred.")
 
-        quantity = converted
+        quantity = converted.quantize(QUANTITY_STEP, ROUND_HALF_UP)
 
     try:
 
@@ -48,7 +48,6 @@ def resolve_food_reduction_intent(
     intent: FoodReductionIntent
 ) -> tuple[FoodReductionConfirmation, FoodQuantityCalculation | None]:
 
-    # Calculate an exact amount and explain relative quantities for review
     quantity = resolve_food_quantity(record, intent)
     calculation = None
 

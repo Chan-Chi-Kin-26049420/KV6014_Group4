@@ -151,54 +151,6 @@ async def test_update_meal_attendance(
 
 # Edge cases
 
-async def test_get_my_meal_attendance_before_response(
-    client,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_meal
-):
-    """
-    Test
-    1. A member who has not responded receives null
-    2. No response is not treated as NOT_ATTENDING
-    """
-
-    response = await client.get(
-        f"/households/{created_household.household_id}"
-        f"/meals/{created_meal['meal_id']}/attendance/me",
-        headers = authenticated_user.headers
-    )
-
-    assert response.status_code == 200
-    assert response.json() is None
-
-async def test_get_my_meal_attendance(
-    client,
-    authenticated_user: AuthenticatedUser,
-    created_household: HouseholdResponse,
-    created_meal,
-    created_meal_attendance
-):
-    """
-    Test
-    1. A member can retrieve their submitted attendance response
-    """
-
-    response = await client.get(
-        f"/households/{created_household.household_id}"
-        f"/meals/{created_meal['meal_id']}/attendance/me",
-        headers = authenticated_user.headers
-    )
-
-    assert response.status_code == 200
-
-    body = response.json()
-
-    assert body["household_id"] == str(created_household.household_id)
-    assert body["meal_id"] == created_meal["meal_id"]
-    assert body["user_id"] == str(authenticated_user.user_id)
-    assert body["attendance_status"] == "ATTENDING"
-
 async def test_get_meal_attendance_before_responses(
     client,
     authenticated_user: AuthenticatedUser,
@@ -226,13 +178,6 @@ async def test_get_meal_attendance_before_responses(
         "CANCELLED"
     ]
 )
-@pytest.mark.parametrize(
-    "resource",
-    [
-        "attendance/me",
-        "attendance"
-    ]
-)
 async def test_get_meal_attendance_after_meal_closed(
     client,
     db_connection,
@@ -240,8 +185,7 @@ async def test_get_meal_attendance_after_meal_closed(
     created_household: HouseholdResponse,
     created_meal,
     created_meal_attendance,
-    meal_status,
-    resource
+    meal_status
 ):
     """
     Test
@@ -260,7 +204,7 @@ async def test_get_meal_attendance_after_meal_closed(
 
     response = await client.get(
         f"/households/{created_household.household_id}"
-        f"/meals/{created_meal['meal_id']}/{resource}",
+        f"/meals/{created_meal['meal_id']}/attendance",
         headers = authenticated_user.headers
     )
 
@@ -268,9 +212,8 @@ async def test_get_meal_attendance_after_meal_closed(
 
     body = response.json()
 
-    if resource == "attendance":
-        assert len(body) == 1
-        body = body[0]
+    assert len(body) == 1
+    body = body[0]
 
     assert body["meal_id"] == created_meal["meal_id"]
     assert body["user_id"] == str(authenticated_user.user_id)

@@ -6,11 +6,8 @@ from asyncpg import Connection, Record
 from app.repositories.notifications import notifications
 from app.schemas.notifications import NotificationPreference, NotificationResponse
 
-# The inbox keeps this many of the latest messages
 NOTIFICATIONS_SHOWN = 50
-
-# Every type of message; each is on until the member turns it off
-NOTIFICATION_TYPES = ("MEAL_CHANGED", "FAILED_LOGINS")
+NOTIFICATION_TYPES = ("MEAL_CHANGED", "INVITATION", "FAILED_LOGINS")
 
 # Create
 
@@ -21,13 +18,30 @@ async def create_meal_change_notifications(
     meal_change_id: UUID,
     changed_by: UUID
 ) -> None:
-    """ Tell every other member of the household that a meal changed """
 
     await notifications.create_meal_change_notifications(
         connection,
         household_id = household_id,
         meal_change_id = meal_change_id,
         changed_by = changed_by
+    )
+
+async def create_invitation_notification(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    invitation_id: UUID,
+    user_id: UUID
+) -> None:
+
+    if not await is_notification_enabled(connection, user_id = user_id, notification_type = "INVITATION"):
+        return
+
+    await notifications.create_invitation_notification(
+        connection,
+        household_id = household_id,
+        invitation_id = invitation_id,
+        user_id = user_id
     )
 
 async def create_failed_logins_notification(
@@ -68,12 +82,12 @@ def get_notification_response(record: Record) -> NotificationResponse:
         change_type = record["change_type"],
         change_details = loads(record["change_details"]) if record["change_details"] is not None else None,
         changed_by_name = record["changed_by_name"],
+        invited_by_name = record["invited_by_name"],
         read = record["read_at"] is not None,
         created_at = record["created_at"]
     )
 
 async def get_notifications_by_user_id(connection: Connection, *, user_id: UUID) -> dict:
-    """ The latest messages for households the member still belongs to, and the account itself """
 
     records = await notifications.get_notifications_by_user_id(
         connection,
@@ -87,7 +101,6 @@ async def get_notifications_by_user_id(connection: Connection, *, user_id: UUID)
     }
 
 async def get_notification_preferences_by_user_id(connection: Connection, *, user_id: UUID) -> list[NotificationPreference]:
-    """ Every type of message with whether the member wants it """
 
     saved = {
         record["notification_type"]: record["enabled"]
@@ -126,7 +139,6 @@ async def update_notification_preferences(
     return await get_notification_preferences_by_user_id(connection, user_id = user_id)
 
 async def update_notifications_read(connection: Connection, *, user_id: UUID, notification_ids: list[UUID]) -> dict:
-    """ Mark the member's own messages read; ids of other members' messages change nothing """
 
     await notifications.update_notifications_read(
         connection,

@@ -23,7 +23,7 @@ async def allocated_quantity(db_connection, storage_id) -> Decimal:
 
     return await db_connection.fetchval("SELECT allocated_quantity FROM food_storage WHERE storage_id = $1", UUID(storage_id))
 
-# Update: the meal
+# Update
 
 async def test_reschedule_and_rename_meal(
     client,
@@ -60,15 +60,16 @@ async def test_reschedule_and_rename_meal(
 
     changes = await meal_changes(client, authenticated_user, created_household.household_id, created_meal["meal_id"])
 
-    assert [change["change_type"] for change in changes] == ["RENAMED", "RESCHEDULED", "FOOD_RESERVED"]
+    assert [change["change_type"] for change in changes] == ["RENAMED", "RESCHEDULED", "ATTENDANCE_CHANGED", "FOOD_RESERVED", "CREATED"]
     assert changes[0]["details"] == {"from": "Chicken rice", "to": "Beef noodles"}
     assert changes[1]["details"] == {"from_date": day(1), "from_type": "DINNER", "to_date": day(2), "to_type": "LUNCH"}
-    assert changes[2]["details"]["storage_id"] == created_food_allocation["storage_id"]
-    assert Decimal(changes[2]["details"]["quantity"]) == Decimal("200")
+    assert changes[2]["details"] == {"attendance_status": "ATTENDING"}
+    assert changes[3]["details"]["storage_id"] == created_food_allocation["storage_id"]
+    assert Decimal(changes[3]["details"]["quantity"]) == Decimal("200")
     assert {change["user_id"] for change in changes} == {str(authenticated_user.user_id)}
     assert changes[0]["user_name"]
 
-# Update: cancel
+# Update
 
 async def test_cancel_meal_frees_food_and_declines_wishes(
     client,
@@ -97,11 +98,11 @@ async def test_cancel_meal_frees_food_and_declines_wishes(
     )
     other_id = other.json()["meal_id"]
 
-    assert (await client.post(
+    assert (await client.patch(
         f"/households/{household_id}/meals/{other_id}/allocations",
         headers = authenticated_user.headers,
-        json = {"storage_id": storage_id, "allocated_quantity": "100"}
-    )).status_code == 201
+        json = {"allocations": [{"storage_id": storage_id, "allocated_quantity": "100"}]}
+    )).status_code == 200
 
     wish = await client.post(
         f"/households/{household_id}/meals/{created_meal['meal_id']}/suggestions",
@@ -138,7 +139,7 @@ async def test_cancel_meal_frees_food_and_declines_wishes(
     assert changes[0]["change_type"] == "CANCELLED"
     assert changes[0]["details"] == {"freed_count": 1}
 
-# Update: reserved food
+# Update
 
 async def test_set_reserved_amounts(
     client,
@@ -261,7 +262,36 @@ async def test_update_meal_remarks_only_keeps_attendance(
 
     changes = await meal_changes(client, authenticated_user, created_household.household_id, created_meal["meal_id"])
 
-    assert [(change["change_type"], change["details"]) for change in changes] == [("REMARKS_CHANGED", {"removed": True}), ("REMARKS_CHANGED", {"removed": False})]
+    assert [(change["change_type"], change["details"]) for change in changes[:2]] == [("REMARKS_CHANGED", {"removed": True}), ("REMARKS_CHANGED", {"removed": False})]
+
+async def test_empty_remarks_are_not_reported_removed(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. A meal planned with empty remarks has no remarks
+    2. Renaming it later does not also say its remarks were removed
+    """
+
+    base = f"/households/{created_household.household_id}/meals"
+
+    created = await client.post(base, headers = authenticated_user.headers, json = {
+        "meal_date": day(1), "local_date": day(), "meal_type": "LUNCH", "description": "Soup", "remarks": ""
+    })
+
+    assert created.status_code == 201, created.text
+    assert created.json()["remarks"] is None
+
+    meal_id = created.json()["meal_id"]
+    response = await client.patch(f"{base}/{meal_id}", headers = authenticated_user.headers, json = {"local_date": day(), "description": "Tomato soup"})
+
+    assert response.status_code == 200, response.text
+
+    changes = await meal_changes(client, authenticated_user, created_household.household_id, meal_id)
+
+    assert [change["change_type"] for change in changes] == ["RENAMED", "CREATED"]
 
 @pytest.mark.parametrize(("body", "status_code"), [
     ({}, 422),
@@ -299,7 +329,7 @@ async def test_update_meal_rejects_invalid_changes(
 
     assert record["description"] == "Chicken rice"
     assert record["meal_date"].isoformat() == day(1)
-    assert await db_connection.fetchval("SELECT COUNT(*) FROM meal_changes") == 0
+    assert await db_connection.fetchval("SELECT COUNT(*) FROM meal_changes WHERE change_type <> 'CREATED'") == 0
 
 async def test_finished_or_cancelled_meal_cannot_change(
     client,
@@ -354,19 +384,21 @@ async def test_reserving_the_same_food_again_combines(
 ):
     """
     Test
-    1. Reserving more of a food the meal already has adds to the same reservation
+    1. Reserving more of a food the meal already has keeps the same reservation
     2. It is recorded as a change from the old amount to the new one
     """
 
-    response = await client.post(
-        f"/households/{created_household.household_id}/meals/{created_meal['meal_id']}/allocations",
+    path = f"/households/{created_household.household_id}/meals/{created_meal['meal_id']}/allocations"
+    response = await client.patch(
+        path,
         headers = authenticated_user.headers,
-        json = {"storage_id": created_food_storage["storage_id"], "allocated_quantity": "50"}
+        json = {"allocations": [{"storage_id": created_food_storage["storage_id"], "allocated_quantity": "250"}]}
     )
 
-    assert response.status_code == 201, response.text
-    assert response.json()["allocation_id"] == created_food_allocation["allocation_id"]
-    assert Decimal(response.json()["allocated_quantity"]) == Decimal("250")
+    assert response.status_code == 200, response.text
+    allocations = (await client.get(path, headers = authenticated_user.headers)).json()
+    assert [allocation["allocation_id"] for allocation in allocations] == [created_food_allocation["allocation_id"]]
+    assert Decimal(allocations[0]["allocated_quantity"]) == Decimal("250")
     assert await db_connection.fetchval("SELECT COUNT(*) FROM food_allocations WHERE meal_id = $1 AND status = 'ACTIVE'", UUID(created_meal["meal_id"])) == 1
     assert await allocated_quantity(db_connection, created_food_storage["storage_id"]) == Decimal("250")
 

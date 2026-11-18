@@ -154,6 +154,6 @@ export async function reduceStorage(storageId, quantity, eventType) {
 
 export async function undoConversion(storageId) {
 
-  return apiRequest(householdPath(`/food/conversions/${storageId}`), { method: "DELETE" });
+  return apiRequest(householdPath(`/food/storage/${storageId}/conversions`), { method: "DELETE" });
 
 }
