@@ -34,8 +34,10 @@ def test_recipe_rejects_invalid_servings(servings):
     "field, value",
     [
         ("name", ""),
+        ("name", "   "),
         ("name", "a" * 201),
         ("instructions", ""),
+        ("instructions", "   "),
         ("source_type", "")
     ]
 )
@@ -45,7 +47,7 @@ def test_recipe_rejects_invalid_text(
 ):
     """
     Test
-    1. Recipe text fields cannot be empty
+    1. Recipe text fields cannot be empty or blank
     2. Recipe name cannot exceed 200 characters
     """
 

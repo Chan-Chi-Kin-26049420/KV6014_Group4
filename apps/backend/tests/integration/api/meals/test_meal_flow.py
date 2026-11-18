@@ -176,6 +176,13 @@ async def test_complete_meal_records_food_used(
 
     assert consumed == (0 if used == "0" else 1)
 
+    completed = await db_connection.fetchval(
+        "SELECT COUNT(*) FROM meal_changes WHERE meal_id = $1 AND change_type = 'COMPLETED'",
+        UUID(meal_id)
+    )
+
+    assert completed == 1
+
 # Edge cases
 
 @pytest.mark.parametrize("recipe_case", ["missing", "another_household"])

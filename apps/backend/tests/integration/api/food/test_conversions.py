@@ -172,6 +172,29 @@ async def test_used_up_food_to_buy_again(
     assert response.status_code == 200, response.text
     assert [(food["name"], Decimal(food["last_quantity"]), food["unit"]) for food in response.json()] == [("Milk", Decimal("1000"), "ml")]
 
+async def test_used_up_food_adds_up_batches(
+    client,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. Consumed batches of the same food and unit are added together
+    """
+
+    household_id = created_household.household_id
+    base = f"/households/{household_id}/food/storage"
+    first = await add_storage(client, authenticated_user, household_id, "Milk", "1000", "ml")
+    second = await add_storage(client, authenticated_user, household_id, "Milk", "500", "ml")
+
+    await client.post(f"{base}/{first['storage_id']}/consume", headers = authenticated_user.headers, json = {"quantity": "1000"})
+    await client.post(f"{base}/{second['storage_id']}/consume", headers = authenticated_user.headers, json = {"quantity": "500"})
+
+    response = await client.get(f"/households/{household_id}/food/used-up", headers = authenticated_user.headers)
+
+    assert response.status_code == 200, response.text
+    assert [(food["name"], Decimal(food["last_quantity"]), food["unit"]) for food in response.json()] == [("Milk", Decimal("1500"), "ml")]
+
 # Delete: undoing a conversion
 
 async def make_curry(client, user, household_id) -> tuple[dict, dict, dict]:

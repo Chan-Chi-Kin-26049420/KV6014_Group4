@@ -25,9 +25,9 @@ router = APIRouter()
     response_model_exclude_unset = True
 )
 async def interpret_update(
+    qwen_client: Annotated[QwenClient, Depends(get_qwen_client)],
     household: CurrentHouseholdMember,
-    data: UpdateInterpretationRequest,
-    qwen_client: Annotated[QwenClient, Depends(get_qwen_client)]
+    data: UpdateInterpretationRequest
 ):
 
     return await interpretation.interpret_update(
@@ -41,9 +41,9 @@ async def interpret_update(
     response_model = ReceiptScanResponse
 )
 async def scan_receipt(
+    qwen_client: Annotated[QwenClient, Depends(get_qwen_client)],
     household: CurrentHouseholdMember,
-    data: ReceiptScanRequest,
-    qwen_client: Annotated[QwenClient, Depends(get_qwen_client)]
+    data: ReceiptScanRequest
 ):
 
     return await receipts.scan_receipt(

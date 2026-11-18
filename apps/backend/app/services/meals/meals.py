@@ -77,10 +77,6 @@ def validate_meal_date(meal_date: date, local_date: date) -> None:
             detail = "Meals cannot be planned for a past date"
         )
 
-def earliest_local_date() -> date:
-
-    return date.today() - timedelta(days = 1)
-
 def validate_meal_completion(meal, local_date: date) -> None:
 
     if meal["status"] != "PLANNED":
@@ -214,9 +210,18 @@ async def complete_meal(
                     event_type = "CONSUMED"
                 )
 
-        return await meals.update_meal_status(
+        record = await meals.update_meal_status(
             household.connection,
             household_id = household.household_id,
             meal_id = meal_id,
             status = "COMPLETED"
         )
+
+        await create_meal_change(
+            household,
+            meal_id = meal_id,
+            change_type = "COMPLETED",
+            details = {}
+        )
+
+        return record

@@ -145,7 +145,7 @@ async def test_confirm_update_uses_edits(
     response = await client.post(
         path,
         headers = authenticated_user.headers,
-        json = {"changes": changes, "snapshots": interpreted_update["snapshots"]}
+        json = {"changes": changes, "snapshots": interpreted_update["snapshots"], "local_date": day()}
     )
     assert response.status_code == 200, response.text
     assert response.json()["applied_count"] == 4
@@ -174,7 +174,7 @@ async def test_confirm_update_rolls_back_all_changes(
     response = await client.post(
         f"/households/{created_household.household_id}/updates/confirm",
         headers = authenticated_user.headers,
-        json = {"changes": interpreted_update["changes"], "snapshots": interpreted_update["snapshots"]}
+        json = {"changes": interpreted_update["changes"], "snapshots": interpreted_update["snapshots"], "local_date": day()}
     )
 
     assert response.status_code == 409
@@ -194,7 +194,7 @@ async def test_confirm_update_can_remove_changes(
     response = await client.post(
         f"/households/{created_household.household_id}/updates/confirm",
         headers = authenticated_user.headers,
-        json = {"changes": [interpreted_update["changes"][1]], "snapshots": interpreted_update["snapshots"]}
+        json = {"changes": [interpreted_update["changes"][1]], "snapshots": interpreted_update["snapshots"], "local_date": day()}
     )
 
     assert response.status_code == 200
@@ -252,7 +252,7 @@ async def test_update_interpretation_preserves_food_change_fields(
     response = await client.post(
         f"/households/{created_household.household_id}/updates/confirm",
         headers = authenticated_user.headers,
-        json = {"changes": interpreted.json()["changes"], "snapshots": interpreted.json()["snapshots"]}
+        json = {"changes": interpreted.json()["changes"], "snapshots": interpreted.json()["snapshots"], "local_date": day()}
     )
 
     assert response.status_code == 200, response.text
@@ -375,7 +375,7 @@ async def test_update_interpretation_takes_missing_amount(
     response = await client.post(
         f"/households/{created_household.household_id}/updates/confirm",
         headers = authenticated_user.headers,
-        json = {"changes": review["changes"], "snapshots": review["snapshots"]}
+        json = {"changes": review["changes"], "snapshots": review["snapshots"], "local_date": day()}
     )
 
     assert response.status_code == 200, response.text
@@ -388,6 +388,101 @@ async def test_update_interpretation_takes_missing_amount(
         older: (Decimal("50"), "AVAILABLE"),
         newest: (Decimal("100"), "AVAILABLE")
     }
+
+@pytest.mark.parametrize(("amount", "expected"), [
+    ({"quantity_mode": "all"}, ["500", "500"]),
+    ({"quantity_mode": "fraction", "quantity": "0.75"}, ["500", "250"])
+])
+async def test_review_uses_all_matching_batches(
+    client, db_connection, authenticated_user, created_household, whole_food_storage,
+    storage_data, amount, expected
+):
+    """
+    Test
+    1. All and a fraction use every matching batch
+    2. A split amount is stored exactly when the changes are checked again
+    """
+
+    base = f"/households/{created_household.household_id}"
+    chosen = whole_food_storage["storage_id"]
+    second = await create_same_food_storage(
+        client, authenticated_user, created_household, db_connection,
+        storage_data, "500", "2026-01-02"
+    )
+
+    review = await client.post(
+        f"{base}/updates/review",
+        headers = authenticated_user.headers,
+        json = {
+            "local_date": day(),
+            "changes": [{"action": "consume_food", "storage_id": chosen, **amount}]
+        }
+    )
+
+    assert review.status_code == 200, review.text
+    body = review.json()
+    assert [Decimal(change["quantity"]) for change in body["changes"]] == [Decimal(value) for value in expected]
+    assert body["calculations"] == [None, None]
+    assert set(body["snapshots"]["storage"]) == {chosen, second}
+
+    checked = await client.post(
+        f"{base}/updates/review",
+        headers = authenticated_user.headers,
+        json = {"local_date": day(), "changes": body["changes"]}
+    )
+
+    assert checked.status_code == 200, checked.text
+    assert [Decimal(change["quantity"]) for change in checked.json()["changes"]] == [Decimal(value) for value in expected]
+
+    saved = await client.post(
+        f"{base}/updates/confirm",
+        headers = authenticated_user.headers,
+        json = {
+            "changes": checked.json()["changes"],
+            "snapshots": checked.json()["snapshots"],
+            "local_date": day()
+        }
+    )
+
+    assert saved.status_code == 200, saved.text
+    remaining = await db_connection.fetchval("SELECT SUM(current_quantity) FROM food_storage")
+    assert remaining == Decimal("1000") - sum(Decimal(value) for value in expected)
+
+async def test_confirm_uses_the_reviewed_local_date(
+    client, db_connection, authenticated_user, created_household, created_meal
+):
+    """
+    Test
+    1. A meal dated tomorrow cannot be finished when confirmation says today
+    """
+
+    base = f"/households/{created_household.household_id}"
+    review = await client.post(
+        f"{base}/updates/review",
+        headers = authenticated_user.headers,
+        json = {
+            "local_date": day(1),
+            "changes": [{"action": "complete_meal", "meal_id": created_meal["meal_id"]}]
+        }
+    )
+
+    assert review.status_code == 200, review.text
+
+    saved = await client.post(
+        f"{base}/updates/confirm",
+        headers = authenticated_user.headers,
+        json = {
+            "changes": review.json()["changes"],
+            "snapshots": review.json()["snapshots"],
+            "local_date": day()
+        }
+    )
+
+    assert saved.status_code == 409
+    assert await db_connection.fetchval(
+        "SELECT status FROM meals WHERE meal_id = $1",
+        UUID(created_meal["meal_id"])
+    ) == "PLANNED"
 
 async def test_update_interpretation_does_not_take_from_food_kept_differently(
     client, db_connection, authenticated_user, created_household, created_food_storage, storage_data, update_provider
@@ -542,7 +637,7 @@ async def test_confirm_update_rechecks_edited_quantities(
     response = await client.post(
         f"/households/{created_household.household_id}/updates/confirm",
         headers = authenticated_user.headers,
-        json = {"changes": changes, "snapshots": interpreted_update["snapshots"]}
+        json = {"changes": changes, "snapshots": interpreted_update["snapshots"], "local_date": day()}
     )
 
     assert response.status_code == 409
@@ -592,7 +687,7 @@ async def test_confirm_update_allows_reserved_food_shortage(
     response = await client.post(
         f"{base}/updates/confirm",
         headers = authenticated_user.headers,
-        json = {"changes": interpreted.json()["changes"], "snapshots": interpreted.json()["snapshots"]}
+        json = {"changes": interpreted.json()["changes"], "snapshots": interpreted.json()["snapshots"], "local_date": day()}
     )
 
     assert response.status_code == 200, response.text
@@ -617,7 +712,7 @@ async def test_confirm_update_rejects_changed_target(
     response = await client.post(
         f"/households/{created_household.household_id}/updates/confirm",
         headers = authenticated_user.headers,
-        json = {"changes": changes, "snapshots": interpreted_update["snapshots"]}
+        json = {"changes": changes, "snapshots": interpreted_update["snapshots"], "local_date": day()}
     )
 
     assert response.status_code == 409
@@ -645,7 +740,7 @@ async def test_confirm_update_rejects_stale_records(
     response = await client.post(
         f"{base}/updates/confirm",
         headers = authenticated_user.headers,
-        json = {"changes": changes, "snapshots": interpreted_update["snapshots"]}
+        json = {"changes": changes, "snapshots": interpreted_update["snapshots"], "local_date": day()}
     )
 
     assert response.status_code == 409
@@ -665,7 +760,7 @@ async def test_confirm_update_requires_record_versions(
     response = await client.post(
         f"/households/{created_household.household_id}/updates/confirm",
         headers = authenticated_user.headers,
-        json = {"changes": interpreted_update["changes"], "snapshots": snapshots}
+        json = {"changes": interpreted_update["changes"], "snapshots": snapshots, "local_date": day()}
     )
 
     assert response.status_code == (422 if not snapshots else 409)
@@ -705,7 +800,7 @@ async def test_written_update_can_finish_an_earlier_meal(
 
     review = interpreted.json()
     confirm = await client.post(f"{base}/confirm", headers = headers, json = {
-        "changes": review["changes"], "snapshots": review["snapshots"]
+        "changes": review["changes"], "snapshots": review["snapshots"], "local_date": day()
     })
 
     assert confirm.status_code == 200, confirm.text
@@ -745,7 +840,7 @@ async def test_written_update_can_finish_a_meal(
 
     assert review.status_code == 200, review.text
 
-    confirm = await client.post(f"{base}/updates/confirm", headers = headers, json = {"changes": review.json()["changes"], "snapshots": review.json()["snapshots"]})
+    confirm = await client.post(f"{base}/updates/confirm", headers = headers, json = {"changes": review.json()["changes"], "snapshots": review.json()["snapshots"], "local_date": day()})
 
     assert confirm.status_code == 200, confirm.text
     assert await db_connection.fetchval("SELECT status FROM meals WHERE meal_id = $1", UUID(meal_id)) == "COMPLETED"

@@ -84,3 +84,4 @@ class UpdateConfirmation(BaseModel):
 
     changes: list[UpdateConfirmationChange] = Field(min_length = 1, max_length = 20)
     snapshots: UpdateSnapshots
+    local_date: date

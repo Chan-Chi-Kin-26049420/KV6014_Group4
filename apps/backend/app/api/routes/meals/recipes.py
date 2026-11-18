@@ -84,9 +84,9 @@ async def get_recipe_matches(
     response_model = list[RecipeMatchResponse]
 )
 async def suggest_recipe_ideas(
+    qwen_client: Annotated[QwenClient, Depends(get_qwen_client)],
     household: CurrentHouseholdMember,
-    data: RecipeIdeaRequest,
-    qwen_client: Annotated[QwenClient, Depends(get_qwen_client)]
+    data: RecipeIdeaRequest
 ):
 
     return await recipe_ideas.suggest_recipe_ideas(

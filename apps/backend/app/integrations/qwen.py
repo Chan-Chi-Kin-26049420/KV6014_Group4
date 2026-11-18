@@ -16,6 +16,7 @@ class QwenClient:
         self.settings = settings
         self.models = {model.name: model for model in settings.qwen_models}
         self.request_limit = Semaphore(settings.qwen_max_requests)
+        self.admission_limit = Semaphore(settings.qwen_max_requests)
         self.client = None
 
         # An empty secret file allows setup before an API key has been supplied

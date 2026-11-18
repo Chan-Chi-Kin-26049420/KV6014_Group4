@@ -46,7 +46,7 @@ async def test_interpretation_resolves_quantity_in_backend(
 
     saved = await client.post(
         f"{base}/confirm", headers = authenticated_user.headers,
-        json = {"changes": interpreted["changes"], "snapshots": interpreted["snapshots"]}
+        json = {"changes": interpreted["changes"], "snapshots": interpreted["snapshots"], "local_date": day()}
     )
     assert saved.status_code == 200, saved.text
     assert await db_connection.fetchval("SELECT current_quantity FROM food_storage") == Decimal("500") - Decimal(expected)
@@ -120,7 +120,7 @@ async def test_clarification_keeps_original_update_and_answers(
     saved = await client.post(
         f"/households/{created_household.household_id}/updates/confirm",
         headers = authenticated_user.headers,
-        json = {"changes": final.json()["changes"], "snapshots": final.json()["snapshots"]}
+        json = {"changes": final.json()["changes"], "snapshots": final.json()["snapshots"], "local_date": day()}
     )
     assert saved.status_code == 200
     assert saved.json()["applied_count"] == 4
@@ -266,7 +266,7 @@ async def test_confirmation_rejects_unresolved_quantity(
     response = await client.post(
         f"{base}/confirm",
         headers = authenticated_user.headers,
-        json = {"changes": [change], "snapshots": reviewed.json()["snapshots"]}
+        json = {"changes": [change], "snapshots": reviewed.json()["snapshots"], "local_date": day()}
     )
 
     assert response.status_code == 422
@@ -295,7 +295,7 @@ async def test_fraction_confirmation_requires_reviewed_version(
     assert changed.status_code == 200
     saved = await client.post(
         f"{base}/updates/confirm", headers = authenticated_user.headers,
-        json = {"changes": review.json()["changes"], "snapshots": review.json()["snapshots"]}
+        json = {"changes": review.json()["changes"], "snapshots": review.json()["snapshots"], "local_date": day()}
     )
 
     assert saved.status_code == 409

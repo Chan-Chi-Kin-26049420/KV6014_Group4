@@ -1,6 +1,7 @@
 import { rememberCurrentView, state } from "../../data/state.js";
-import { renameHousehold } from "../../services/households.js";
-import { linkRow, tabbar, toast, topbar } from "../../ui/components.js";
+import { leaveHousehold, renameHousehold } from "../../services/households.js";
+import { linkRow, sectionHead, tabbar, toast, topbar } from "../../ui/components.js";
+import { bindConfirmCard, confirmCard } from "../../ui/confirm.js";
 import { $ } from "../../ui/dom.js";
 import { formError, inputField } from "../../ui/fields.js";
 import { submitForm } from "../../ui/forms.js";
@@ -33,7 +34,33 @@ export function renderManageHousehold() {
           ${formError()}
           <button class="btn btn-primary mt16" type="submit">Save name</button>
         </form>
-      </details>` : ""}`);
+      </details>` : ""}
+
+    ${sectionHead("Leave household")}
+    ${confirmCard("leave-household", {
+      text: isOwner
+        ? "If other members remain, the oldest becomes the owner. If you are the last member, the household and its records are removed."
+        : "You will stop seeing this household's food and meal plans.",
+      action: "Leave household",
+      question: `<strong>Leave ${escapeHtml(household.display_name)}?</strong>`,
+      keep: "Stay",
+      confirm: "Yes, leave"
+    })}`);
+
+  bindConfirmCard("leave-household", async () => {
+
+    await leaveHousehold();
+
+    if (state.household?.household_id === household.household_id) {
+      state.household = null;
+    }
+
+    if (isCurrent()) {
+      go("households", {}, false);
+      toast("You left the household.");
+    }
+
+  });
 
   const form = $("#rename-household");
 

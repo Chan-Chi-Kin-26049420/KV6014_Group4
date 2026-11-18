@@ -34,10 +34,10 @@ export async function reviewUpdateChanges(changes, localDate) {
 }
 
 // Save all reviewed changes together
-export async function confirmUpdateChanges(changes, snapshots) {
+export async function confirmUpdateChanges(changes, snapshots, localDate) {
 
   return apiRequest(householdPath("/updates/confirm"), {
-    method: "POST", body: { changes, snapshots }
+    method: "POST", body: { changes, snapshots, local_date: localDate }
   });
 
 }

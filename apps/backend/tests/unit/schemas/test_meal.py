@@ -62,11 +62,11 @@ def test_meal_accepts_supported_meal_type(meal_type):
     assert request.meal_type == meal_type
     assert request.meal_date == date(2026, 10, 20)
 
-@pytest.mark.parametrize("description", ["", "a" * 201])
+@pytest.mark.parametrize("description", ["", "   ", "a" * 201])
 def test_meal_rejects_invalid_description(description):
     """
     Test
-    1. Meal description cannot be empty
+    1. Meal description cannot be empty or blank
     2. Meal description cannot exceed 200 characters
     """
 

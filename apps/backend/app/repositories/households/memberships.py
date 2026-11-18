@@ -83,6 +83,44 @@ async def get_active_memberships_by_household_id(
 
 # Update
 
+async def deactivate_membership(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    user_id: UUID
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        UPDATE household_memberships
+        SET status = 'INACTIVE', shares_food_preferences = FALSE, updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND user_id = $2 AND status = 'ACTIVE'
+        RETURNING *
+        """,
+        household_id,
+        user_id
+    )
+
+async def update_membership_role(
+    connection: Connection,
+    *,
+    household_id: UUID,
+    user_id: UUID,
+    role: Literal["OWNER", "MEMBER"]
+) -> Record | None:
+
+    return await connection.fetchrow(
+        """
+        UPDATE household_memberships
+        SET role = $3, updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = $1 AND user_id = $2 AND status = 'ACTIVE'
+        RETURNING *
+        """,
+        household_id,
+        user_id,
+        role
+    )
+
 async def update_food_preference_sharing(
     connection: Connection,
     *,

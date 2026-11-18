@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class MealCreate(BaseModel):
     """ Request: Create meal record """
 
-    model_config = ConfigDict(extra = "forbid")
+    model_config = ConfigDict(extra = "forbid", str_strip_whitespace = True)
 
     meal_date: date
     meal_type: Literal["BREAKFAST", "LUNCH", "DINNER", "SNACK"]

@@ -213,10 +213,10 @@ async def test_reduce_food_storage_rejects_closed_storage(
     "quantity, expected_quantity, expected_allocated, expected_status",
     [
         ("400.25", "100.00", "200.00", "ACTIVE"),
-        ("500.25", "0.00", "0.00", "RELEASED")
+        ("500.25", "0.00", "200.00", "ACTIVE")
     ]
 )
-async def test_reduce_food_storage_keeps_allocations_until_used_up(
+async def test_reduce_food_storage_keeps_allocations(
     client,
     db_connection,
     authenticated_user: AuthenticatedUser,
@@ -232,7 +232,7 @@ async def test_reduce_food_storage_keeps_allocations_until_used_up(
     """
     Test
     1. Actual stock can fall below the allocated quantity, and the allocation stays
-    2. Once the food is used up or thrown away, what was kept for meals is let go
+    2. Used up or thrown away food keeps its reservations, so the shortage remains
     """
 
     household_id = str(created_household.household_id)

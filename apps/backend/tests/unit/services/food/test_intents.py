@@ -28,6 +28,27 @@ def test_worked_out_amounts_are_rounded_to_what_stock_holds(record, data, expect
 
     assert resolve_food_quantity(record, FoodQuantity(**data)) == Decimal(expected)
 
+@pytest.mark.parametrize(
+    "data, expected",
+    [
+        ({"quantity_mode": "all"}, "1250"),
+        ({"quantity_mode": "fraction", "quantity": "0.5"}, "625")
+    ]
+)
+def test_all_matching_stock_is_used_as_the_base(data, expected):
+    """
+    Test
+    1. All and a fraction use the supplied total of the matching batches
+    """
+
+    record = stored("500", "g")
+
+    assert resolve_food_quantity(
+        record,
+        FoodQuantity(**data),
+        base_quantity = Decimal("1250")
+    ) == Decimal(expected)
+
 def test_amount_in_a_unit_that_cannot_be_converted_is_asked():
     """
     Test

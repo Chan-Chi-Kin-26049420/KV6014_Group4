@@ -22,6 +22,8 @@ async def interpret_update(
     qwen_client: QwenClient
 ) -> UpdateReviewResponse:
 
+    meals.validate_local_date(data.local_date)
+
     context, storage_by_id, meals_by_id, unfinished_by_id = await get_update_context(household, data = data)
 
     if data.clarifications:

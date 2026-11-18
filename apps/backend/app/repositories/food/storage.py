@@ -158,19 +158,20 @@ async def get_used_up_food_by_household_id(
 
     return await connection.fetch(
         """
-        SELECT DISTINCT ON (storage.fooditem_id)
-            storage.fooditem_id, item.name, item.category, storage.unit,
-            (
-                SELECT history.change_value::numeric
-                FROM food_history AS history
-                WHERE history.household_id = storage.household_id AND history.storage_id = storage.storage_id
-                    AND history.event_type = 'CREATED'
-                ORDER BY history.occurred_at
-                LIMIT 1
-            ) AS last_quantity,
-            storage.updated_at AS used_up_at
+        SELECT storage.fooditem_id, item.name, item.category, storage.unit,
+            SUM(created.quantity) AS last_quantity,
+            MAX(storage.updated_at) AS used_up_at
         FROM food_storage AS storage
         JOIN food_items AS item ON item.fooditem_id = storage.fooditem_id
+        LEFT JOIN LATERAL (
+            SELECT history.change_value::numeric AS quantity
+            FROM food_history AS history
+            WHERE history.household_id = storage.household_id
+                AND history.storage_id = storage.storage_id
+                AND history.event_type = 'CREATED'
+            ORDER BY history.occurred_at
+            LIMIT 1
+        ) AS created ON true
         WHERE storage.household_id = $1 AND storage.status = 'CONSUMED' AND storage.updated_at >= $2
             AND NOT EXISTS (
                 SELECT 1
@@ -178,7 +179,8 @@ async def get_used_up_food_by_household_id(
                 WHERE other.household_id = storage.household_id AND other.fooditem_id = storage.fooditem_id
                     AND other.status = 'AVAILABLE' AND other.current_quantity > 0
             )
-        ORDER BY storage.fooditem_id, storage.updated_at DESC
+        GROUP BY storage.fooditem_id, item.name, item.category, storage.unit
+        ORDER BY storage.fooditem_id, storage.unit
         """,
         household_id,
         since

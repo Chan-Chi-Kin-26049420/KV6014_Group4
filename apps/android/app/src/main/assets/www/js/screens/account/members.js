@@ -1,7 +1,8 @@
 import { state } from "../../data/state.js";
-import { getMembers, getSentInvitations } from "../../services/households.js";
-import { mutedCard, sectionHead, tabbar, topbar } from "../../ui/components.js";
-import { loadScreen, paint } from "../../ui/screen.js";
+import { getMembers, getSentInvitations, removeMember } from "../../services/households.js";
+import { mutedCard, sectionHead, tabbar, toast, topbar } from "../../ui/components.js";
+import { submitForm } from "../../ui/forms.js";
+import { loadScreen, paint, reloadScreen } from "../../ui/screen.js";
 import { enumLabel, escapeHtml, initials } from "../../utils/format.js";
 
 // How each invitation status is coloured
@@ -20,20 +21,27 @@ export function renderMembers() {
     const [members, sent] = await Promise.all([getMembers(), isOwner ? getSentInvitations() : []]);
     return { members, sent };
 
-  }, ({ members, sent }) => paint(`
-    ${topbar(title)}
-    ${sectionHead("Members")}
-    <div class="list-card">${members.map(memberRow).join("")}</div>
+  }, ({ members, sent }, isCurrent) => {
 
-    ${isOwner ? `
-      ${sectionHead("Invitations sent", '<button class="link" data-go="invite">Invite a member</button>')}
-      ${sent.length ? `<div class="list-card">${sent.map(invitationRow).join("")}</div>` : mutedCard("You have not invited anyone yet.")}` : ""}`));
+    paint(`
+      ${topbar(title)}
+      ${sectionHead("Members")}
+      <div class="list-card">${members.map(member => memberRow(member, isOwner)).join("")}</div>
+
+      ${isOwner ? `
+        ${sectionHead("Invitations sent", '<button class="link" data-go="invite">Invite a member</button>')}
+        ${sent.length ? `<div class="list-card">${sent.map(invitationRow).join("")}</div>` : mutedCard("You have not invited anyone yet.")}` : ""}`);
+
+    bindRemoveMembers(isCurrent);
+
+  });
 
 }
 
-function memberRow(member) {
+function memberRow(member, isOwner) {
 
   const isMe = member.user_id === state.user.user_id;
+  const canRemove = isOwner && !isMe && member.role !== "OWNER";
 
   return `
     <div class="invitation-sent">
@@ -43,7 +51,24 @@ function memberRow(member) {
         <p class="tiny">${escapeHtml(member.email)}</p>
       </div>
       <span class="tag ${member.role === "OWNER" ? "ok" : ""}">${member.role === "OWNER" ? "Owner" : "Member"}</span>
+      ${canRemove ? `<button class="link danger" type="button" data-remove-member="${member.user_id}">Remove</button>` : ""}
     </div>`;
+
+}
+
+function bindRemoveMembers(isCurrent) {
+
+  document.querySelectorAll("[data-remove-member]").forEach(button => {
+
+    button.onclick = () => submitForm(button, async () => {
+
+      await removeMember(button.dataset.removeMember);
+      toast("Member removed.");
+      reloadScreen(isCurrent);
+
+    });
+
+  });
 
 }
 

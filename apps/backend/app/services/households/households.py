@@ -52,6 +52,94 @@ async def get_household_members(household: HouseholdAccess) -> list[Record]:
 
     return await memberships.get_active_memberships_by_household_id(household.connection, household.household_id)
 
+async def leave_household(household: HouseholdAccess) -> None:
+
+    async with household.connection.transaction():
+
+        members = await memberships.get_active_memberships_by_household_id(
+            household.connection,
+            household.household_id
+        )
+
+        others = [member for member in members if member["user_id"] != household.user_id]
+
+        # Last member removes the empty household
+        if not others:
+
+            await households.delete_household(
+                household.connection,
+                household.household_id
+            )
+
+            return
+
+        # An owner hands the household to the oldest remaining member
+        if household.role == "OWNER":
+
+            await memberships.update_membership_role(
+                household.connection,
+                household_id = household.household_id,
+                user_id = others[0]["user_id"],
+                role = "OWNER"
+            )
+
+        record = await memberships.deactivate_membership(
+            household.connection,
+            household_id = household.household_id,
+            user_id = household.user_id
+        )
+
+        if record is None:
+
+            raise HTTPException(
+                status_code = 409,
+                detail = "Household membership changed. Please try again."
+            )
+
+async def remove_household_member(household: HouseholdAccess, *, user_id: UUID) -> None:
+
+    require_household_owner(household)
+
+    if user_id == household.user_id:
+
+        raise HTTPException(
+            status_code = 422,
+            detail = "Use leave to leave the household"
+        )
+
+    member = await memberships.get_membership(
+        household.connection,
+        household_id = household.household_id,
+        user_id = user_id
+    )
+
+    if member is None or member["status"] != "ACTIVE":
+
+        raise HTTPException(
+            status_code = 404,
+            detail = "Household member not found"
+        )
+
+    if member["role"] == "OWNER":
+
+        raise HTTPException(
+            status_code = 409,
+            detail = "The household owner cannot be removed"
+        )
+
+    record = await memberships.deactivate_membership(
+        household.connection,
+        household_id = household.household_id,
+        user_id = user_id
+    )
+
+    if record is None:
+
+        raise HTTPException(
+            status_code = 409,
+            detail = "Household membership changed. Please try again."
+        )
+
 async def update_household_display_name(
     household: HouseholdAccess,
     *,

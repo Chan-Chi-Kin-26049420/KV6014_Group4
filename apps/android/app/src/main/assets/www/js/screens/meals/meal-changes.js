@@ -56,6 +56,8 @@ export function changeText({ change_type: type, details }) {
       return details.removed ? "Removed the remarks" : "Changed the remarks";
     case "CANCELLED":
       return details.freed_count ? `Cancelled, freeing ${plural(details.freed_count, "reserved food")}` : "Cancelled";
+    case "COMPLETED":
+      return "Marked the meal finished";
     case "FOOD_RESERVED":
       return `Reserved ${qtyLabel(details.quantity, details.unit)} ${details.name}`;
     case "FOOD_CHANGED":

@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -82,7 +82,12 @@ async def validate_update_records(
 
 # Update
 
-async def apply_update_change(household: HouseholdAccess, change: UpdateConfirmationChange) -> None:
+async def apply_update_change(
+    household: HouseholdAccess,
+    change: UpdateConfirmationChange,
+    *,
+    local_date: date
+) -> None:
 
     if change.action == "add_food":
 
@@ -116,7 +121,7 @@ async def apply_update_change(household: HouseholdAccess, change: UpdateConfirma
 
     elif change.action == "add_meal":
 
-        meals.validate_meal_date(change.meal.meal_date, meals.earliest_local_date())
+        meals.validate_meal_date(change.meal.meal_date, local_date)
         await meals.create_meal(household, **change.meal.model_dump())
 
     elif change.action == "complete_meal":
@@ -124,7 +129,7 @@ async def apply_update_change(household: HouseholdAccess, change: UpdateConfirma
         await meals.complete_meal(
             household,
             meal_id = change.meal_id,
-            local_date = date.today() + timedelta(days = 1)
+            local_date = local_date
         )
 
     elif change.action == "update_meal":
@@ -132,7 +137,7 @@ async def apply_update_change(household: HouseholdAccess, change: UpdateConfirma
         await meal_changes.update_meal(
             household,
             meal_id = change.meal_id,
-            local_date = meals.earliest_local_date(),
+            local_date = local_date,
             fields = change.get_fields()
         )
 
@@ -163,6 +168,7 @@ async def confirm_update_changes(
 ) -> UpdateConfirmationResponse:
 
     validate_update_actions(data.changes)
+    meals.validate_local_date(data.local_date)
 
     async with household.connection.transaction():
 
@@ -173,6 +179,6 @@ async def confirm_update_changes(
         )
 
         for change in data.changes:
-            await apply_update_change(household, change)
+            await apply_update_change(household, change, local_date = data.local_date)
 
         return UpdateConfirmationResponse(applied_count = len(data.changes))

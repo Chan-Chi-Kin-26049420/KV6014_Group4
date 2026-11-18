@@ -88,7 +88,7 @@ class MealChangeResponse(BaseModel):
     user_id: UUID | None
     user_name: str | None
     change_type: Literal[
-        "CREATED", "RENAMED", "RESCHEDULED", "REMARKS_CHANGED", "CANCELLED",
+        "CREATED", "RENAMED", "RESCHEDULED", "REMARKS_CHANGED", "CANCELLED", "COMPLETED",
         "FOOD_RESERVED", "FOOD_CHANGED", "FOOD_RELEASED", "RECIPE_CHOSEN",
         "ATTENDANCE_CHANGED", "WISH_ADDED", "WISH_DECLINED"
     ]

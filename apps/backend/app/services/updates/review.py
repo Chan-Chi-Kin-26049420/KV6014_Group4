@@ -26,6 +26,7 @@ async def review_update_changes(
 ) -> UpdateReviewResponse:
 
     validate_update_actions(data.changes)
+    meals.validate_local_date(local_date)
 
     storage = await food_storage.get_available_food_storage_by_household_id(household)
     planned_meals = await meals.get_meals_by_household_id(household)
@@ -157,10 +158,18 @@ async def review_food_change(household: HouseholdAccess, reviewed: dict, change)
 
         return [(change, None, food_storage.get_food_shortage(record))]
 
-    change, calculation = resolve_food_reduction_intent(record, change)
+    quantity_mode = change.quantity_mode
     same_food = []
+    base_quantity = record["current_quantity"]
 
-    if change.quantity > record["current_quantity"]:
+    if quantity_mode in ("fraction", "all"):
+
+        same_food = get_same_food_storage(reviewed, record)
+        base_quantity += sum(other["current_quantity"] for other in same_food)
+
+    change, calculation = resolve_food_reduction_intent(record, change, base_quantity = base_quantity)
+
+    if quantity_mode == "amount" and change.quantity > record["current_quantity"]:
         same_food = get_same_food_storage(reviewed, record)
 
     at_home = record["current_quantity"] + sum(other["current_quantity"] for other in same_food)
@@ -195,6 +204,14 @@ async def review_food_change(household: HouseholdAccess, reviewed: dict, change)
             calculation if target is record else None,
             food_storage.get_food_shortage(target)
         ))
+
+    # A split amount is stored exactly, so rechecking cannot apply a fraction twice
+    if len(reviewed_changes) > 1:
+
+        reviewed_changes = [
+            (reviewed_change, None, shortage)
+            for reviewed_change, _, shortage in reviewed_changes
+        ]
 
     return reviewed_changes
 

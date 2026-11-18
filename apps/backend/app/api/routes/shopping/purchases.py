@@ -49,10 +49,10 @@ async def create_shopping_purchases(
     response_model = ShoppingReceiptResponse
 )
 async def scan_shopping_receipt(
+    qwen_client: Annotated[QwenClient, Depends(get_qwen_client)],
     household: CurrentHouseholdMember,
     plan_id: UUID,
-    data: ReceiptScanRequest,
-    qwen_client: Annotated[QwenClient, Depends(get_qwen_client)]
+    data: ReceiptScanRequest
 ):
 
     return await shopping_purchase_service.scan_shopping_receipt(

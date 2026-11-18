@@ -81,6 +81,20 @@ export function selectHousehold(household) {
 
 }
 
+// Delete
+
+export async function leaveHousehold() {
+
+  return apiRequest(householdPath("/leave"), { method: "POST" });
+
+}
+
+export async function removeMember(userId) {
+
+  return apiRequest(householdPath(`/members/${encodeURIComponent(userId)}`), { method: "DELETE" });
+
+}
+
 // Update
 
 export async function renameHousehold(displayName) {

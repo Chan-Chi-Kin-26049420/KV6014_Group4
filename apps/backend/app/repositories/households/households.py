@@ -70,3 +70,40 @@ async def update_household_display_name(
         household_id,
         display_name
     )
+
+# Delete
+
+async def delete_household(
+    connection: Connection,
+    household_id: UUID
+) -> bool:
+
+    statements = [
+        "DELETE FROM food_allocations WHERE household_id = $1",
+        "DELETE FROM food_history WHERE household_id = $1",
+        "DELETE FROM food_conversions WHERE household_id = $1",
+        "DELETE FROM shopping_items WHERE household_id = $1",
+        "DELETE FROM meal_attendance WHERE household_id = $1",
+        "DELETE FROM meal_suggestions WHERE household_id = $1",
+        "DELETE FROM notifications WHERE household_id = $1",
+        "DELETE FROM meal_changes WHERE household_id = $1",
+        "DELETE FROM food_storage WHERE household_id = $1",
+        "DELETE FROM recipe_ingredients WHERE household_id = $1",
+        "DELETE FROM meals WHERE household_id = $1",
+        "DELETE FROM recipes WHERE household_id = $1",
+        "DELETE FROM shopping_plans WHERE household_id = $1",
+        "DELETE FROM household_invitations WHERE household_id = $1",
+        "DELETE FROM food_items WHERE scope_household_id = $1",
+        "DELETE FROM household_memberships WHERE household_id = $1"
+    ]
+
+    for statement in statements:
+
+        await connection.execute(statement, household_id)
+
+    result = await connection.execute(
+        "DELETE FROM households WHERE household_id = $1",
+        household_id
+    )
+
+    return result == "DELETE 1"

@@ -18,7 +18,7 @@ async def review_and_confirm(client, headers, base, changes) -> dict:
     confirm = await client.post(
         f"{base}/updates/confirm",
         headers = headers,
-        json = {"changes": review.json()["changes"], "snapshots": review.json()["snapshots"]}
+        json = {"changes": review.json()["changes"], "snapshots": review.json()["snapshots"], "local_date": day()}
     )
 
     assert confirm.status_code == 200, confirm.text

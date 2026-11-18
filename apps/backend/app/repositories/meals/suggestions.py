@@ -13,6 +13,10 @@ SUGGESTION_COLUMNS = """
 SUGGESTION_JOINS = """
     JOIN users ON users.user_id = suggestions.user_id
     JOIN meals ON meals.household_id = suggestions.household_id AND meals.meal_id = suggestions.meal_id
+    JOIN household_memberships AS memberships
+        ON memberships.household_id = suggestions.household_id
+        AND memberships.user_id = suggestions.user_id
+        AND memberships.status = 'ACTIVE'
 """
 
 # Create

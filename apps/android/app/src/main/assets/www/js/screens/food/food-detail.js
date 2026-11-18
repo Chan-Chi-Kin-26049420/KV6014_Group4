@@ -23,21 +23,29 @@ export function renderFood() {
 
     const storage = await getStorage(storageId);
     const available = storage.status === "AVAILABLE";
+    const short = !available && Number(storage.allocated_quantity) > Number(storage.current_quantity);
 
-    // Only available stock has reservations to show and meals to go to
+    // Only available stock has free amounts and meals to go to; used-up stock can still be short
     const [availability, conversions, meals] = await Promise.all([
       available ? getStorageAvailability(storageId) : null,
       getStorageConversions(storageId),
       available ? getMeals() : []
     ]);
 
-    return { storage, availability, conversions, meals };
+    const shortage = short ? {
+      storage_id: storage.storage_id,
+      allocated_quantity: storage.allocated_quantity,
+      remaining_quantity: Number(storage.current_quantity) - Number(storage.allocated_quantity),
+      unit: storage.unit
+    } : null;
+
+    return { storage, availability, shortage, conversions, meals };
 
   }, showFood);
 
 }
 
-function showFood({ storage, availability, conversions, meals }, isCurrent) {
+function showFood({ storage, availability, shortage, conversions, meals }, isCurrent) {
 
   const editable = storage.status === "AVAILABLE";
   const free = availability ? Number(availability.remaining_quantity) : 0;
@@ -45,7 +53,7 @@ function showFood({ storage, availability, conversions, meals }, isCurrent) {
   paint(`
     ${topbar(escapeHtml(storage.name))}
     ${foodHero(storage)}
-    ${availability ? availabilityCard(availability) : ""}
+    ${availability ? availabilityCard(availability) : shortage ? availabilityCard(shortage) : ""}
     ${editable ? `
       <div class="food-actions">
         <button class="btn btn-primary" data-go="use-food" data-id="${storage.storage_id}">Record used</button>

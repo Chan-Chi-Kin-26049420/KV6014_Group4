@@ -385,7 +385,7 @@ async def test_update_food_storage_to_zero_uses_it_up(
     """
     Test
     1. Correcting the amount to 0 marks the food used up
-    2. Food kept for a meal is let go, and the meal's history says so
+    2. Food kept for a meal stays reserved, so the shortage remains
     3. The food is listed as used up
     """
 
@@ -417,10 +417,10 @@ async def test_update_food_storage_to_zero_uses_it_up(
 
     assert storage["status"] == "CONSUMED"
     assert storage["current_quantity"] == Decimal("0.00")
-    assert storage["allocated_quantity"] == Decimal("0.00")
-    assert allocation["status"] == "RELEASED"
+    assert storage["allocated_quantity"] == Decimal("200.00")
+    assert allocation["status"] == "ACTIVE"
     assert [record["change_value"] for record in statuses] == ["CONSUMED"]
-    assert released is not None
+    assert released is None
 
     used_up = await client.get(f"/households/{household_id}/food/used-up", headers = authenticated_user.headers)
 

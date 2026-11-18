@@ -99,7 +99,7 @@ export async function confirmChanges(draft) {
 
   try {
 
-    const saved = await confirmUpdateChanges(draft.changes, draft.review.snapshots);
+    const saved = await confirmUpdateChanges(draft.changes, draft.review.snapshots, draft.localDate);
     if (!isCurrentDraft(draft)) {
       return;
     }

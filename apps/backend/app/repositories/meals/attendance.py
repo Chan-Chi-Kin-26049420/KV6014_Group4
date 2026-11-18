@@ -32,10 +32,14 @@ async def get_meal_attendance_by_meal_id(
 
     return await connection.fetch(
         """
-        SELECT *
-        FROM meal_attendance
-        WHERE household_id = $1 AND meal_id = $2
-        ORDER BY created_at, user_id
+        SELECT attendance.*
+        FROM meal_attendance AS attendance
+        JOIN household_memberships AS memberships
+            ON memberships.household_id = attendance.household_id
+            AND memberships.user_id = attendance.user_id
+            AND memberships.status = 'ACTIVE'
+        WHERE attendance.household_id = $1 AND attendance.meal_id = $2
+        ORDER BY attendance.created_at, attendance.user_id
         """,
         household_id,
         meal_id

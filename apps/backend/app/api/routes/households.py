@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, status
 
 from app.api.dependencies import (
@@ -112,3 +114,27 @@ async def update_household_display_name(
     )
 
     return HouseholdResponse.model_validate(dict(record))
+
+# Delete
+
+@router.post(
+    "/{household_id}/leave",
+    status_code = status.HTTP_204_NO_CONTENT
+)
+async def leave_household(household: CurrentHouseholdMember):
+
+    await household_service.leave_household(household)
+
+@router.delete(
+    "/{household_id}/members/{user_id}",
+    status_code = status.HTTP_204_NO_CONTENT
+)
+async def remove_household_member(
+    household: CurrentHouseholdOwner,
+    user_id: UUID
+):
+
+    await household_service.remove_household_member(
+        household,
+        user_id = user_id
+    )

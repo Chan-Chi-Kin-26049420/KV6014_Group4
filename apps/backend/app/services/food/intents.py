@@ -16,15 +16,21 @@ class FoodQuantityError(ValueError):
 
 # Read
 
-def resolve_food_quantity(record, data: FoodQuantity) -> Decimal:
+def resolve_food_quantity(
+    record,
+    data: FoodQuantity,
+    *,
+    base_quantity: Decimal | None = None
+) -> Decimal:
 
     quantity = data.quantity
+    stock_quantity = base_quantity if base_quantity is not None else record["current_quantity"]
 
     if data.quantity_mode == "all":
-        quantity = record["current_quantity"]
+        quantity = stock_quantity
 
     elif data.quantity_mode == "fraction":
-        quantity = min((record["current_quantity"] * quantity).quantize(QUANTITY_STEP, ROUND_HALF_UP), record["current_quantity"])
+        quantity = min((stock_quantity * quantity).quantize(QUANTITY_STEP, ROUND_HALF_UP), stock_quantity)
 
     elif data.unit is not None and data.unit.casefold() != record["unit"].casefold():
 
@@ -45,17 +51,19 @@ def resolve_food_quantity(record, data: FoodQuantity) -> Decimal:
 
 def resolve_food_reduction_intent(
     record,
-    intent: FoodReductionIntent
+    intent: FoodReductionIntent,
+    *,
+    base_quantity: Decimal | None = None
 ) -> tuple[FoodReductionConfirmation, FoodQuantityCalculation | None]:
 
-    quantity = resolve_food_quantity(record, intent)
+    quantity = resolve_food_quantity(record, intent, base_quantity = base_quantity)
     calculation = None
 
     if intent.quantity_mode in ("fraction", "all"):
         calculation = FoodQuantityCalculation(
             quantity_mode = intent.quantity_mode,
             fraction = intent.quantity if intent.quantity_mode == "fraction" else Decimal("1"),
-            base_quantity = record["current_quantity"],
+            base_quantity = base_quantity if base_quantity is not None else record["current_quantity"],
             unit = record["unit"]
         )
 

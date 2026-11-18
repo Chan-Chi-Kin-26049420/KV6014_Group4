@@ -297,3 +297,173 @@ async def test_household_membership_changes_apply_to_next_request(
     response = await client.get(food_url, headers = headers)
     assert response.status_code == 403
     assert response.json()["detail"] == "Active household membership required"
+
+# Delete
+
+async def test_member_can_leave_household(
+    client,
+    db_connection,
+    another_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. An active member can leave, and the household stays with its owner
+    """
+
+    household_id = created_household.household_id
+
+    await db_connection.execute(
+        """
+        INSERT INTO household_memberships (household_id, user_id, role, status)
+        VALUES ($1, $2, 'MEMBER', 'ACTIVE')
+        """,
+        household_id,
+        another_user.user_id
+    )
+
+    response = await client.post(f"/households/{household_id}/leave", headers = another_user.headers)
+
+    assert response.status_code == 204
+    assert await db_connection.fetchval(
+        "SELECT status FROM household_memberships WHERE household_id = $1 AND user_id = $2",
+        household_id,
+        another_user.user_id
+    ) == "INACTIVE"
+    assert await db_connection.fetchval(
+        "SELECT COUNT(*) FROM households WHERE household_id = $1",
+        household_id
+    ) == 1
+
+async def test_owner_leaving_promotes_oldest_member(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    another_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. When the owner leaves, the oldest remaining member becomes the owner
+    2. The leaving owner is no longer active
+    """
+
+    household_id = created_household.household_id
+
+    await db_connection.execute(
+        """
+        INSERT INTO household_memberships (household_id, user_id, role, status)
+        VALUES ($1, $2, 'MEMBER', 'ACTIVE')
+        """,
+        household_id,
+        another_user.user_id
+    )
+
+    response = await client.post(f"/households/{household_id}/leave", headers = authenticated_user.headers)
+
+    assert response.status_code == 204
+    assert await db_connection.fetchval(
+        "SELECT role FROM household_memberships WHERE household_id = $1 AND user_id = $2",
+        household_id,
+        another_user.user_id
+    ) == "OWNER"
+    assert await db_connection.fetchval(
+        "SELECT status FROM household_memberships WHERE household_id = $1 AND user_id = $2",
+        household_id,
+        another_user.user_id
+    ) == "ACTIVE"
+    assert await db_connection.fetchval(
+        "SELECT status FROM household_memberships WHERE household_id = $1 AND user_id = $2",
+        household_id,
+        authenticated_user.user_id
+    ) == "INACTIVE"
+
+async def test_last_member_leaving_removes_household(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. The last member leaving removes the empty household
+    """
+
+    household_id = created_household.household_id
+
+    response = await client.post(f"/households/{household_id}/leave", headers = authenticated_user.headers)
+
+    assert response.status_code == 204
+    assert await db_connection.fetchval(
+        "SELECT COUNT(*) FROM households WHERE household_id = $1",
+        household_id
+    ) == 0
+
+async def test_owner_removes_member(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    another_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. The owner can remove a member, who stops being listed as active
+    """
+
+    household_id = created_household.household_id
+
+    await db_connection.execute(
+        """
+        INSERT INTO household_memberships (household_id, user_id, role, status)
+        VALUES ($1, $2, 'MEMBER', 'ACTIVE')
+        """,
+        household_id,
+        another_user.user_id
+    )
+
+    response = await client.delete(
+        f"/households/{household_id}/members/{another_user.user_id}",
+        headers = authenticated_user.headers
+    )
+
+    assert response.status_code == 204
+    assert await db_connection.fetchval(
+        "SELECT status FROM household_memberships WHERE household_id = $1 AND user_id = $2",
+        household_id,
+        another_user.user_id
+    ) == "INACTIVE"
+
+    members = await client.get(f"/households/{household_id}/members", headers = authenticated_user.headers)
+
+    assert [member["user_id"] for member in members.json()] == [str(authenticated_user.user_id)]
+
+async def test_member_cannot_remove_another_member(
+    client,
+    db_connection,
+    authenticated_user: AuthenticatedUser,
+    another_user: AuthenticatedUser,
+    created_household: HouseholdResponse
+):
+    """
+    Test
+    1. A member cannot remove another member
+    """
+
+    household_id = created_household.household_id
+
+    await db_connection.execute(
+        """
+        INSERT INTO household_memberships (household_id, user_id, role, status)
+        VALUES ($1, $2, 'MEMBER', 'ACTIVE')
+        """,
+        household_id,
+        another_user.user_id
+    )
+
+    response = await client.delete(
+        f"/households/{household_id}/members/{authenticated_user.user_id}",
+        headers = another_user.headers
+    )
+
+    assert response.status_code == 403
