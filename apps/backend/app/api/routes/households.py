@@ -119,7 +119,8 @@ async def update_household_display_name(
 
 @router.post(
     "/{household_id}/leave",
-    status_code = status.HTTP_204_NO_CONTENT
+    status_code = status.HTTP_204_NO_CONTENT,
+    dependencies = [Depends(get_household_member)]
 )
 async def leave_household(household: CurrentHouseholdMember):
 
@@ -127,7 +128,8 @@ async def leave_household(household: CurrentHouseholdMember):
 
 @router.delete(
     "/{household_id}/members/{user_id}",
-    status_code = status.HTTP_204_NO_CONTENT
+    status_code = status.HTTP_204_NO_CONTENT,
+    dependencies = [Depends(get_household_member), Depends(get_household_owner)]
 )
 async def remove_household_member(
     household: CurrentHouseholdOwner,
