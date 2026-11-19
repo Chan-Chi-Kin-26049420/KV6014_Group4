@@ -1,6 +1,6 @@
 import { state } from "../data/state.js";
 import { escapeHtml, qtyLabel } from "../utils/format.js";
-import { ICONS, emoji, tintStyle } from "./assets.js";
+import { ICONS, emoji, foodImageFile, tintStyle } from "./assets.js";
 import { screenElement, tabbarElement, toastElement } from "./dom.js";
 
 // Page layout
@@ -60,7 +60,6 @@ export function sectionHead(title, action = "") {
 
 }
 
-// A row in a list card that opens another page
 export function linkRow(route, label, extra = "", id = "") {
 
   return `<button class="profile-link" data-go="${route}"${id ? ` data-id="${id}"` : ""}><span>${escapeHtml(label)}</span><span class="row gap8">${extra}<span class="chev">${ICONS.chevron}</span></span></button>`;
@@ -83,15 +82,18 @@ export function addFoodButton() {
 
 }
 
-// Food records carry their item name from the food service
-
 export function foodImage(name) {
+
+  const file = foodImageFile(name);
+
+  if (file) {
+    return `<div class="thumb photo"><img src="images/food/${file}" alt="" loading="lazy"></div>`;
+  }
 
   return `<div class="thumb" style="${tintStyle(name)}"><span class="thumb-emoji" aria-hidden="true">${emoji(name)}</span></div>`;
 
 }
 
-// Every state that applies is shown, such as both "Leftover" and "Cooked"
 export function statusTags(storage) {
 
   const tags = [];
@@ -109,7 +111,7 @@ export function statusTags(storage) {
       tags.push(["ok", "Cooked"]);
     }
     if (storage.is_converted) {
-      tags.push(["blue", "Converted"]);
+      tags.push(["blue", "Made from food"]);
     }
     if (storage.frozen_at) {
       tags.push(["frozen", "Frozen"]);

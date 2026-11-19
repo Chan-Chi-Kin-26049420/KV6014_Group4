@@ -211,8 +211,10 @@ export function changeFields(change, index, review, calculation, shortage) {
 
 function calculationText(change, calculation) {
 
-  const amount = calculation.quantity_mode === "all" ? "All" : `${Number(calculation.fraction) * 100}%`;
-  return `${amount} of ${calculation.base_quantity} ${calculation.unit} = ${change.quantity} ${calculation.unit}`;
+  const fraction = Number(calculation.fraction);
+  const percent = Number.isFinite(fraction) ? fraction * 100 : 0;
+  const amount = calculation.quantity_mode === "all" ? "All" : `${percent.toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
+  return `${amount} of ${qtyLabel(calculation.base_quantity, calculation.unit)} = ${qtyLabel(change.quantity, calculation.unit)}`;
 
 }
 
@@ -236,7 +238,6 @@ export function readChangeFields(form, changes) {
 
     section.querySelectorAll("[data-field]").forEach(input => {
 
-      // Choice buttons hold one value per option; only the chosen one counts
       if (input.type === "radio" && !input.checked) {
         return;
       }
@@ -256,7 +257,6 @@ export function readChangeFields(form, changes) {
 
     });
 
-    // A new food item uses the unit of its first stock
     if (change.action === "add_food") {
       change.item.default_unit = change.storage.unit;
     }

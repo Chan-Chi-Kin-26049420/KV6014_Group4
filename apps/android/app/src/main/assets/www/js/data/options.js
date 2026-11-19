@@ -1,4 +1,4 @@
-// Fixed choices match the database CHECK constraints
+// Fixed choices from database
 
 export const MEAL_TYPES = ["BREAKFAST", "LUNCH", "DINNER", "SNACK"];
 
@@ -23,7 +23,7 @@ const COMMON_CATEGORIES = ["Vegetables", "Fruit", "Meat", "Seafood", "Eggs", "Da
 
 const COMMON_LOCATIONS = ["Refrigerator", "Freezer", "Pantry", "Counter"];
 
-// Suggest common values first, then any custom values the household already uses
+// Functions for options
 
 export function unitOptions(used = []) {
   return mergeOptions(COMMON_UNITS, used);

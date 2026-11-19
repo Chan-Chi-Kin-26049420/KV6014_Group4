@@ -1,11 +1,9 @@
-// Dates use the device's local calendar day in YYYY-MM-DD form
 export function todayISO() {
 
   return isoDate(new Date());
 
 }
 
-// The local calendar day of a timestamp from the backend
 export function localDateISO(value) {
 
   return isoDate(new Date(value));
@@ -73,7 +71,6 @@ export function addedLabel(value) {
 
 }
 
-// Missing or invalid timestamps give null
 function parseDate(value) {
 
   const date = value ? new Date(value) : null;
@@ -81,22 +78,24 @@ function parseDate(value) {
 
 }
 
-// Turn database values such as "BREAKFAST" or "COOKED" into "Breakfast" or "Cooked"
 export function enumLabel(value) {
 
   return value.charAt(0) + value.slice(1).toLowerCase().replaceAll("_", " ");
 
 }
 
-// Use browser's default locale
+const PLURAL_UNITS = { piece: "pieces", portion: "portions", loaf: "loaves", bag: "bags", cup: "cups" };
+
 export function qtyLabel(quantity, unit) {
 
   const value = Number(quantity);
+  // Use browser's default locale
   const formatted = Number.isFinite(value)
     ? value.toLocaleString(undefined, { maximumFractionDigits: 2 })
     : String(quantity);
+  const unitLabel = Number.isFinite(value) && value === 1 ? unit : (PLURAL_UNITS[unit] || unit);
 
-  return `${formatted} ${unit || ""}`.trim();
+  return `${formatted} ${unitLabel || ""}`.trim();
 
 }
 

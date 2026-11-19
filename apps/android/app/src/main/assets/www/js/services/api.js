@@ -10,7 +10,6 @@ export async function apiRequest(path, { method = "GET", body, authenticated = t
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  // Form logins send URLSearchParams; everything else is JSON
   if (body && !(body instanceof URLSearchParams)) {
     headers.set("Content-Type", "application/json");
     body = JSON.stringify(body);
@@ -25,12 +24,21 @@ export async function apiRequest(path, { method = "GET", body, authenticated = t
       method, headers, body, signal: controller.signal, credentials: "omit"
     });
 
-    // 204 No Content responses do not have a body
-    const data = response.status === 204 ? null : await response.json();
+    const text = response.status === 204 ? "" : await response.text();
+    let data = null;
+    let parsed = false;
+
+    if (text) {
+      try {
+        data = JSON.parse(text);
+        parsed = true;
+      } catch {
+        parsed = false;
+      }
+    }
 
     if (!response.ok) {
 
-      // Backend returns 401 Unauthorized when the token is invalid or expired
       if (response.status === 401 && authenticated && state.token === token) {
         window.dispatchEvent(new Event("foodplan:session-expired"));
       }
@@ -39,6 +47,10 @@ export async function apiRequest(path, { method = "GET", body, authenticated = t
       error.status = response.status;
       throw error;
 
+    }
+
+    if (!parsed && response.status !== 204) {
+      throw new Error("The server returned an unexpected response. Please try again.");
     }
 
     return data;
@@ -69,7 +81,6 @@ export function householdPath(resource = "") {
 
 }
 
-// Validation errors arrive as a list; other errors as a single message
 function errorMessage(detail) {
 
   if (Array.isArray(detail)) {

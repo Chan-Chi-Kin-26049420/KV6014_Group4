@@ -12,7 +12,6 @@ import { reservedFoods } from "./meal-detail.js";
 import { eatingPreferences, preferenceSection } from "./meal-preferences.js";
 import { bindWishes, wishForm, wishRow } from "./wishes.js";
 
-// What members would like for a meal, the food preferences of those eating, and recipe ideas for both
 export function renderMealWishes() {
 
   tabbar("meals");
@@ -39,7 +38,6 @@ export function renderMealWishes() {
 
 function showWishes({ meal, recipe, reserved, eaters, wishes }, isCurrent) {
 
-  // Wishes and recipes can only change while the meal is still to come
   const upcoming = isUpcomingMeal(meal);
 
   paint(`

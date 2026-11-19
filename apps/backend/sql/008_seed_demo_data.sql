@@ -7,19 +7,19 @@ INSERT INTO users (
     password_hash
 )
 VALUES
-    ('a0000000-0000-4000-8000-000000000001', 'ha-p1@foodplan.com', 'Amelia Hart', '$argon2id$v=19$m=65536,t=3,p=4$TzSz+PEfSCvFTHLC3GzDeA$9KE7MdspduZyBEcEUDQTTcP97OI2l4nDxtASMaxy9Ng'),
-    ('a0000000-0000-4000-8000-000000000002', 'ha-p2@foodplan.com', 'Ben Carter', '$argon2id$v=19$m=65536,t=3,p=4$isgHdiUE/jqv3KmXUjGoYA$jcjzGevyZ+8jito0fSpUlphsI4Z9WgyhGMaDrACh9To'),
-    ('a0000000-0000-4000-8000-000000000003', 'ha-p3@foodplan.com', 'Chloe Nguyen', '$argon2id$v=19$m=65536,t=3,p=4$oblVPLg7YJHLb9Rf/CkgWg$8ZPqO37GIoSElQRzqC3cBohMX6bs7t5vkaPdKELCZsw'),
-    ('b0000000-0000-4000-8000-000000000001', 'hb-p1@foodplan.com', 'Daniel Okafor', '$argon2id$v=19$m=65536,t=3,p=4$ZI1CbJby4t4UEgYSlDmzdw$UeV+rhE6v7pLup5I+rVAoYAMRTUyQ/76ScmKAytoDSY'),
-    ('b0000000-0000-4000-8000-000000000002', 'hb-p2@foodplan.com', 'Emma Lewis', '$argon2id$v=19$m=65536,t=3,p=4$1720BddxQoDLwibwlnhYKA$6rqO+c17Rz80+LRkuvJNhgzB5cOfoBXsE7GL3Wnq0p8');
+    ('a0000000-0000-4000-8000-000000000001', 'amelia.chan@foodplan.com', 'Amelia Chan', '$argon2id$v=19$m=65536,t=3,p=4$TzSz+PEfSCvFTHLC3GzDeA$9KE7MdspduZyBEcEUDQTTcP97OI2l4nDxtASMaxy9Ng'),
+    ('a0000000-0000-4000-8000-000000000002', 'ben.chan@foodplan.com', 'Ben Chan', '$argon2id$v=19$m=65536,t=3,p=4$isgHdiUE/jqv3KmXUjGoYA$jcjzGevyZ+8jito0fSpUlphsI4Z9WgyhGMaDrACh9To'),
+    ('a0000000-0000-4000-8000-000000000003', 'chloe.chan@foodplan.com', 'Chloe Chan', '$argon2id$v=19$m=65536,t=3,p=4$oblVPLg7YJHLb9Rf/CkgWg$8ZPqO37GIoSElQRzqC3cBohMX6bs7t5vkaPdKELCZsw'),
+    ('b0000000-0000-4000-8000-000000000001', 'daniel.wong@foodplan.com', 'Daniel Wong', '$argon2id$v=19$m=65536,t=3,p=4$ZI1CbJby4t4UEgYSlDmzdw$UeV+rhE6v7pLup5I+rVAoYAMRTUyQ/76ScmKAytoDSY'),
+    ('b0000000-0000-4000-8000-000000000002', 'emma.wong@foodplan.com', 'Emma Wong', '$argon2id$v=19$m=65536,t=3,p=4$1720BddxQoDLwibwlnhYKA$6rqO+c17Rz80+LRkuvJNhgzB5cOfoBXsE7GL3Wnq0p8');
 
 INSERT INTO households (
     household_id,
     display_name
 )
 VALUES
-    ('a1000000-0000-4000-8000-000000000000', 'Riverside Flat'),
-    ('b1000000-0000-4000-8000-000000000000', 'Oak Lane House');
+    ('a1000000-0000-4000-8000-000000000000', 'Chan Family'),
+    ('b1000000-0000-4000-8000-000000000000', 'Wong Family');
 
 INSERT INTO household_memberships (
     household_id,

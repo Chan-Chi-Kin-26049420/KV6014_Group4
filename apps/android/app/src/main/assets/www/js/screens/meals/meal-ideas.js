@@ -13,7 +13,6 @@ import { eatingPreferences, wishAllergyText } from "./meal-preferences.js";
 import { planIdea } from "./plan-meal.js";
 import { bindWishes, wishForm, wishRow } from "./wishes.js";
 
-// Recipes for a meal already planned: for what members want, or to use up the food at home
 export function renderMealIdeas() {
 
   hideTabbar();
@@ -70,8 +69,6 @@ export function renderMealIdeas() {
 
 }
 
-// AI Helper ideas to cater for as many wishes as possible or to use up food, new or from saved recipes
-// An idea is handed to the next page in memory, with the wishes it caters for
 function bindIdeas(meal, wishes, safeWishes, isCurrent) {
 
   const wishNames = new Map(wishes.map(wish => [wish.suggestion_id, `${wish.description} (${wish.user_name})`]));
@@ -93,7 +90,6 @@ function bindIdeas(meal, wishes, safeWishes, isCurrent) {
     isCurrent
   });
 
-  // Switching goal starts a fresh set of ideas
   function bindGoals(root) {
 
     root.querySelectorAll("[data-goal]").forEach(button => {

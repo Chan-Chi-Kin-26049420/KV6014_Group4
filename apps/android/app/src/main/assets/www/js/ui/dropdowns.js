@@ -1,10 +1,6 @@
 import { ICONS } from "./assets.js";
 import { escapeHtml } from "../utils/format.js";
 
-// Our own drop-downs, drawn in the page so they match the app instead of the phone's system picker
-// A text drop-down suggests values while allowing any typed value; a choice drop-down picks one option
-
-// Text field with a list of matching suggestions under it
 export function textDropdown(label, { id, name, value = "", type = "text", required = false, options, attributes = "" }) {
 
   return `
@@ -18,7 +14,6 @@ export function textDropdown(label, { id, name, value = "", type = "text", requi
 
 }
 
-// A button showing the chosen option; the value lives in a hidden input so forms read it as usual
 export function choiceDropdown(label, { id, name, value, choices, attributes = "" }) {
 
   const selected = choices.find(([key]) => String(key) === String(value ?? "")) || choices[0];
@@ -79,7 +74,6 @@ function onClick(event) {
 
 }
 
-// Typing fields open their suggestions on focus; moving focus elsewhere closes other lists
 function onFocusIn(event) {
 
   closeAll(event.target.closest(".dropdown"));
@@ -92,7 +86,6 @@ function onFocusIn(event) {
 
 function onInput(event) {
 
-  // Typing narrows the list; filling the field from the list does not reopen it
   if (event.target.matches('[data-dropdown="text"] input') && !event.target.dataset.choosing) {
     open(event.target.closest(".dropdown"));
   }
@@ -141,7 +134,6 @@ function open(dropdown) {
 
   const list = dropdown.querySelector(".dropdown-list");
 
-  // A text drop-down shows only the options containing what has been typed
   if (dropdown.dataset.dropdown === "text") {
 
     const query = dropdown.querySelector("input").value.trim().toLowerCase();
@@ -177,7 +169,6 @@ function closeAll(except) {
 
 }
 
-// Fill the field and tell the form, as if the user had typed or picked it
 function choose(dropdown, option) {
 
   const value = option.dataset.value;

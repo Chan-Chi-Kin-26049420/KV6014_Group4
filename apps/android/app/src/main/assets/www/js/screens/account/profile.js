@@ -32,7 +32,6 @@ export function renderProfile() {
           <strong>${escapeHtml(user.display_name)}</strong>
           <p class="tiny">${escapeHtml(user.email)}</p>
         </div>
-        <button class="pill" data-go="edit-account">Edit</button>
       </section>
 
       ${sectionHead("Food preferences", '<button class="pill" data-go="food-preferences">Edit</button>')}

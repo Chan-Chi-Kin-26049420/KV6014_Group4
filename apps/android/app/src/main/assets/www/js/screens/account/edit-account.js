@@ -46,8 +46,8 @@ function bindEditAccount(user) {
   const isCurrent = rememberCurrentView();
   const { displayName, email, newPassword, currentPassword } = form.elements;
 
-  // The current password is asked for only when it is needed
   const needsPassword = () => email.value.trim().toLowerCase() !== user.email || newPassword.value !== "";
+  
   form.oninput = () => {
     const needed = needsPassword();
     $("#current-password-card").hidden = !needed;

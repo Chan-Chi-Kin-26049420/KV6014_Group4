@@ -26,7 +26,6 @@ export function renderShoppingPlan() {
 function showPlan({ plan }, isCurrent) {
 
   const open = plan.status === "OPEN";
-  // A recorded plan can only be deleted
   const edit = `<button class="pill" data-go="edit-shopping-plan" data-id="${plan.plan_id}">${open ? "Edit" : "Delete"}</button>`;
 
   paint(`
@@ -40,7 +39,6 @@ function showPlan({ plan }, isCurrent) {
 
 }
 
-// The plan itself is the list; adding food happens on its own page
 function openPlan(plan) {
 
   return `
@@ -105,7 +103,7 @@ function bindItemRow(plan, row, isCurrent) {
     toast("Removed from the plan.");
     reloadScreen(isCurrent);
 
-  }, editForm.querySelector(".error"));
+  });
 
   editForm.onsubmit = event => {
 

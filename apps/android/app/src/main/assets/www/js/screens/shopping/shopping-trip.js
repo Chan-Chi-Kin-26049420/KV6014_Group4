@@ -12,7 +12,6 @@ import { escapeHtml, plural, qtyLabel } from "../../utils/format.js";
 import { photoDataUrl } from "../../utils/images.js";
 import { receiptText } from "../../utils/receipt-text.js";
 
-// Record a shopping trip: how much of each planned item was bought, and anything else bought
 export function renderShoppingTrip() {
 
   hideTabbar();
@@ -24,7 +23,6 @@ export function renderShoppingTrip() {
       return;
     }
 
-    // Planned amounts are filled in; the member changes what was different
     const trip = {
       plan,
       items: plan.items.map(item => ({ item, quantity: String(Number(item.planned_quantity)), unit: item.unit, fromReceipt: false })),
@@ -224,8 +222,6 @@ function bindReceipt(trip, isCurrent) {
     submitForm(button, async () => {
 
       button.textContent = "Reading the receipt…";
-
-      // The phone reads the photo; only the item lines are sent
       const text = receiptText(await readPhotoText(await photoDataUrl(file)));
 
       if (!text) {
@@ -249,7 +245,6 @@ function bindReceipt(trip, isCurrent) {
 
 }
 
-// Planned items not on the receipt are set to 0, so the member checks them before saving
 function fillFromReceipt(trip, matches, extras) {
 
   const found = new Map(matches.map(match => [match.shopping_item_id, match]));

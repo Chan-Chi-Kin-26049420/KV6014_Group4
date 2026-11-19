@@ -6,18 +6,12 @@ import { reloadScreen } from "./screen.js";
 
 export async function onClick(event) {
 
-  if (ui.busy) {
-    return;
-  }
-
-  // Find the closest element with a data-go attribute to determine navigation
   const navigation = event.target.closest("[data-go]");
 
   try {
 
     if (navigation) {
 
-      // Switching tabs does not build up history, except leaving Home, so back always returns to Home
       const isTab = navigation.classList.contains("tab");
       const push = !isTab || route.name === "home";
 
@@ -28,8 +22,16 @@ export async function onClick(event) {
 
     }
 
-    // Find the closest element with a data-act attribute to determine action
     const action = event.target.closest("[data-act]");
+
+    if (action?.dataset.act === "back") {
+      goBack();
+      return;
+    }
+
+    if (ui.busy) {
+      return;
+    }
 
     if (action?.dataset.act === "logout") {
 
@@ -42,10 +44,6 @@ export async function onClick(event) {
       }
 
       go("login", {}, false);
-
-    } else if (action?.dataset.act === "back") {
-
-      goBack();
 
     } else if (action?.dataset.act === "reload") {
 

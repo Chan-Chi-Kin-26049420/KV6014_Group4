@@ -1,16 +1,12 @@
-/* Inventory, food detail and add food */
-
-/* Quantity and unit side by side; the unit's hint may make it taller */
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: start; }
 
-/* Storage location: chips to tap, then a box for another place */
 .location-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: 10px; }
 .location-chips .chip { min-height: 40px; }
 
 .food-form-section { margin-bottom: var(--space-4); }
 .food-form-section .field:last-child { margin-bottom: 0; }
 
-/* Food detail: what it is and how much is free, then the actions */
+/* Food detail */
 
 .food-hero {
   background: var(--card);
@@ -27,7 +23,7 @@
   overflow: hidden;
 }
 .food-hero .visual .big-emoji { position: relative; z-index: 1; font-size: 74px; line-height: 1; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, .16)); }
-.food-hero .visual .hero-tag { position: absolute; z-index: 2; left: 14px; top: 14px; }
+.food-hero .visual .hero-tag { position: absolute; z-index: 2; left: 14px; top: 14px; max-width: calc(100% - 76px); }
 .food-hero .hero-copy { padding: 14px var(--space-4) var(--space-4); position: relative; }
 .food-hero .hero-copy::before {
   content: "";
@@ -44,7 +40,6 @@
 .qty-block { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .qty-block .amount { font-size: 30px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
 
-/* The main action is solid and the other one pale, stacked like the rest of the forms */
 .food-actions { display: grid; gap: 10px; margin-bottom: var(--space-4); }
 
 .timeline { position: relative; padding-left: var(--space-4); }
@@ -63,40 +58,190 @@
 .timeline-item strong { font-size: var(--text-sm); }
 .timeline-item .tiny { margin-top: 2px; }
 
-/* Clearing the search sits right under the search box */
 .clear-search { margin: calc(-1 * var(--space-2)) 0 var(--space-2); }
 
-/* Food facts as labelled lines */
 .facts { margin-top: var(--space-3); border-top: 1px solid var(--line); }
 .facts div { display: grid; grid-template-columns: 7em 1fr; gap: var(--space-3); padding: 10px 0; border-bottom: 1px solid var(--line); }
 .facts div:last-child { border-bottom: 0; }
 .facts dt { color: var(--muted); font-weight: 600; font-size: var(--text-md); }
 .facts dd { font-weight: 700; font-size: var(--text-md); overflow-wrap: anywhere; }
 
-/* Quantities on the record-used and reserve pages */
 .stock-line { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); padding-bottom: var(--space-3); margin-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
 .stock-line span { color: var(--muted); font-weight: 600; }
 .stock-after { min-height: 1.5em; font-weight: 700; color: var(--green-dark); }
 .stock-after.short { color: var(--amber-ink); }
 
-/* Inventory: which food to show, then how to order it */
-.tabs-mini.views button { min-height: 44px; font-size: var(--text-sm); }
-.inventory-sort .dropdown { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
-.inventory-sort .field-label { margin: 0; flex-shrink: 0; }
-.inventory-sort .dropdown-button { min-height: 44px; padding: 8px 12px; font-size: var(--text-md); }
-.inventory-sort .dropdown-list { top: 100%; }
-
-/* Freezing and making something sit side by side under the main actions */
 .food-actions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 
-/* Sorting out meals that keep more food than is left */
 .short-list { display: grid; gap: var(--space-3); }
 .short-actions { display: grid; gap: var(--space-2); }
 
-/* Inventory search with its filters folded away behind one button */
 .search-row { display: flex; gap: var(--space-2); align-items: stretch; margin-bottom: var(--space-3); }
 .search-row .search { margin-bottom: 0; }
 .filter-button { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 0 14px; border-radius: 17px; background: var(--card); box-shadow: var(--shadow-soft); color: var(--ink-soft); font-weight: 700; font-size: var(--text-sm); }
 .filter-button.on { background: var(--green-soft); color: var(--green-dark); }
-.filters .field-label { margin-bottom: var(--space-2); }
-.filters .tabs-mini { margin-bottom: var(--space-3); }
+
+/* Inventory */
+
+.view-row {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 1px 0 var(--space-2);
+  margin-bottom: var(--space-2);
+  scrollbar-width: none;
+}
+.view-row::-webkit-scrollbar { display: none; }
+.view-chip {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--card);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.view-chip.on {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--on-colour);
+}
+
+.inventory-groups { display: grid; gap: var(--space-5); }
+.inventory-group { display: grid; gap: var(--space-3); }
+.group-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.group-head h2 { font-size: var(--text-lg); }
+
+.food-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: var(--space-3);
+}
+
+.food-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  box-shadow: var(--shadow-soft);
+}
+.food-card-open { display: block; width: 100%; text-align: left; }
+.food-card .thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 0;
+  background: var(--paper);
+}
+.food-card .thumb-emoji { font-size: 48px; }
+.food-card-copy { display: grid; gap: 3px; padding: 10px 12px 12px; }
+.food-card .food-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-md);
+  line-height: 1.3;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.food-card-amount { color: var(--muted); font-size: var(--text-sm); font-weight: 700; overflow-wrap: anywhere; }
+.food-card .tag { justify-self: start; margin-top: 2px; }
+
+.food-card-edit {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 253, 248, .93);
+  color: var(--green-dark);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(8px);
+}
+.food-card-edit:active { transform: scale(.94); }
+
+.sheet-backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(34, 38, 31, .36); }
+.filter-sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 21;
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 18px 18px calc(18px + var(--safe-bottom));
+  border-radius: 26px 26px 0 0;
+  background: var(--card);
+  box-shadow: 0 -12px 32px rgba(40, 52, 32, .18);
+}
+.filter-sheet:focus { outline: none; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
+.sheet-head h2 { font-size: var(--text-xl); }
+
+.sort-choices { display: grid; gap: 6px; margin-bottom: var(--space-4); }
+.sort-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--field);
+  color: var(--ink-soft);
+  font-size: var(--text-md);
+  font-weight: 700;
+  text-align: left;
+}
+.sort-choice.on { border-color: var(--green); background: var(--green-soft); color: var(--green-dark); }
+.sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+
+/* Food detail */
+
+.food-hero .visual.photo { height: 250px; }
+.food-hero .visual.photo img { width: 100%; height: 100%; object-fit: cover; }
+.hero-edit {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 253, 248, .94);
+  color: var(--green-dark);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(10px);
+}
+.hero-edit:active { transform: scale(.94); }
+
+.reserve-bar {
+  height: 8px;
+  margin: 12px 0 10px;
+  overflow: hidden;
+  border-radius: var(--round);
+  background: var(--bg-deep);
+}
+.reserve-bar span { display: block; height: 100%; border-radius: inherit; background: var(--green); }
+.reserve-bar.short span { background: var(--amber); }
+.reserve-legend { margin-bottom: 2px; }
+
+@media (min-width: 600px) {
+  .filter-sheet {
+    right: auto;
+    bottom: 24px;
+    left: 50%;
+    width: min(560px, calc(100% - 48px));
+    border-radius: var(--radius);
+    transform: translateX(-50%);
+  }
+}

@@ -43,21 +43,18 @@ export async function getInvitations() {
 
 }
 
-// Everyone in the current household; any member can see this
 export async function getMembers() {
 
   return apiRequest(householdPath("/members"));
 
 }
 
-// Invitations this household has sent; only the owner can see them
 export async function getSentInvitations() {
 
   return apiRequest(householdPath("/invitations"));
 
 }
 
-// Open a remembered household, or the only household available to this account
 export async function selectPreferredHousehold() {
 
   const households = await getHouseholds();
@@ -73,25 +70,10 @@ export async function selectPreferredHousehold() {
 
 }
 
-// Screens load their own data, so opening a household only records which one is open
 export function selectHousehold(household) {
 
   state.household = household;
   savePreferredHousehold(household.household_id);
-
-}
-
-// Delete
-
-export async function leaveHousehold() {
-
-  return apiRequest(householdPath("/leave"), { method: "POST" });
-
-}
-
-export async function removeMember(userId) {
-
-  return apiRequest(householdPath(`/members/${encodeURIComponent(userId)}`), { method: "DELETE" });
 
 }
 
@@ -115,7 +97,6 @@ export async function renameHousehold(displayName) {
 
 }
 
-// Remember the household per account; storage may be unavailable, so failures are ignored
 function readPreferredHousehold() {
 
   try {
@@ -131,7 +112,20 @@ function savePreferredHousehold(householdId) {
   try {
     localStorage.setItem(`foodplan.household.${state.user.user_id}`, householdId);
   } catch {
-    // Saving a convenience preference must not prevent opening the household
   }
+
+}
+
+// Delete
+
+export async function leaveHousehold() {
+
+  return apiRequest(householdPath("/leave"), { method: "POST" });
+
+}
+
+export async function removeMember(userId) {
+
+  return apiRequest(householdPath(`/members/${encodeURIComponent(userId)}`), { method: "DELETE" });
 
 }

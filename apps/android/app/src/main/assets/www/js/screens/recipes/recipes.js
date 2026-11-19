@@ -1,12 +1,10 @@
 import { getRecipes } from "../../services/recipes.js";
 import { ICONS } from "../../ui/assets.js";
-import { emptyState, header, mealNavigation, tabbar } from "../../ui/components.js";
+import { emptyState, header, mealNavigation, sectionHead, tabbar } from "../../ui/components.js";
 import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
 
-const FRAME = `${header("Recipes", `
-  <button class="pill" data-go="recipe-ideas">Suggest recipes</button>
-  <button class="pill" data-go="add-recipe">${ICONS.plus} Add recipe</button>`)}${mealNavigation("recipes")}`;
+const FRAME = `${header("Recipes", `<button class="icon-btn green" data-go="add-recipe" aria-label="Add recipe">${ICONS.plus}</button>`)}${mealNavigation("recipes")}${sectionHead("Your recipes", '<button class="link" data-go="recipe-ideas">Suggest recipes</button>')}`;
 
 export function renderRecipes() {
 
@@ -22,7 +20,6 @@ export function renderRecipes() {
 
 function recipeCard(recipe) {
 
-  // Preview the start of the instructions
   const preview = recipe.instructions.length > 70 ? `${recipe.instructions.slice(0, 70)}…` : recipe.instructions;
 
   return `

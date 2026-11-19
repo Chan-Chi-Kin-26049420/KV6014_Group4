@@ -2,8 +2,6 @@ import { FOOD_STATES, locationOptions } from "../../data/options.js";
 import { checkField, selectField } from "../../ui/fields.js";
 import { escapeHtml } from "../../utils/format.js";
 
-// Location, state and flags shared by the add and edit food forms
-// Locations are chips to tap, with a box to type a new one
 export function storageFields(storage = {}, { locations = [] } = {}) {
 
   const location = storage.storage_location || "";
@@ -23,7 +21,6 @@ export function storageFields(storage = {}, { locations = [] } = {}) {
 
 }
 
-// Tapping a chip fills the box, tapping it again clears it; typing marks the chip with that name
 export function bindStorageFields(form) {
 
   const chips = [...form.querySelectorAll("[data-location]")];

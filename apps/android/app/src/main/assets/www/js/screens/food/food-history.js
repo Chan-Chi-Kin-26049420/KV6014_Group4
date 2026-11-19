@@ -4,7 +4,6 @@ import { tabbar, topbar } from "../../ui/components.js";
 import { loadScreen, paint } from "../../ui/screen.js";
 import { dateTimeLabel, enumLabel, escapeHtml, qtyLabel } from "../../utils/format.js";
 
-// Every change to one food, newest first
 export function renderFoodHistory() {
 
   tabbar("inventory");

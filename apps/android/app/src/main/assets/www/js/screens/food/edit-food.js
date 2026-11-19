@@ -9,7 +9,6 @@ import { escapeHtml } from "../../utils/format.js";
 import { bindStorageFields, readStorageFields, storageFields } from "./storage-fields.js";
 import { leaveFood } from "./short-food.js";
 
-// Correct a food record: its quantity, where it is kept and its state
 export function renderEditFood() {
 
   hideTabbar();

@@ -9,7 +9,6 @@ import { submitForm } from "../../ui/forms.js";
 import { go } from "../../ui/navigation.js";
 import { loadScreen, paint } from "../../ui/screen.js";
 
-// Ingredients are optional; with them, Meal ideas can match the recipe to food at home
 export function renderAddRecipe() {
 
   hideTabbar();
@@ -61,7 +60,6 @@ function ingredientRow(index, names, units) {
 
 }
 
-// Rows left empty are ignored; a row with a name needs its quantity and unit
 function readIngredients(form) {
 
   const ingredients = [];

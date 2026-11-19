@@ -53,12 +53,13 @@ function showHome({ stock, meals, invitations, needs, unread }) {
 function noteLines(stock, meals, needs) {
 
   const useFirst = useFirstStorage(stock.available);
+  const useFirstNames = [...new Set(useFirst.map(storage => storage.name))];
   const nextMeal = nextPlannedMeal(meals);
 
   const lines = [
     {
       label: "Use first",
-      value: useFirst.length ? listNames(useFirst.map(storage => storage.name)) : "Nothing waiting",
+      value: useFirstNames.length ? listNames(useFirstNames) : "Nothing waiting",
     },
     nextMeal
       ? { label: mealWhenLabel(nextMeal.meal_date, nextMeal.meal_type), value: nextMeal.description }

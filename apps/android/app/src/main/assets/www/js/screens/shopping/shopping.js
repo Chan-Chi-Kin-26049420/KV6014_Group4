@@ -28,9 +28,17 @@ function showShopping({ plans, available, needs, usedUp }) {
   const open = plans.filter(plan => plan.status === "OPEN");
   const recorded = plans.filter(plan => plan.status === "COMPLETED").slice(0, RECORDED_SHOWN);
   const useFirstAll = useFirstStorage(available);
-  const useFirst = useFirstAll.slice(0, 3);
+  const useFirstNames = [...new Set(useFirstAll.map(storage => storage.name))];
+  // One batch per food, so the list does not repeat a name
+  const shownNames = new Set();
+  const useFirst = useFirstAll.filter(storage => {
+    if (shownNames.has(storage.name)) {
+      return false;
+    }
+    shownNames.add(storage.name);
+    return true;
+  }).slice(0, 3);
 
-  // The note on the fridge: what planned meals still need, ready to add to a plan
   const lines = needs.length
     ? needs.map(need => ({
       label: need.name,
@@ -41,7 +49,7 @@ function showShopping({ plans, available, needs, usedUp }) {
 
   paint(`
     ${FRAME}
-    ${shoppingSummary(open.length, needs.length, useFirstAll.length)}
+    ${shoppingSummary(open.length, needs.length, useFirstNames.length)}
 
     ${sectionHead("Shopping plans")}
     <div class="plan-list mb20">

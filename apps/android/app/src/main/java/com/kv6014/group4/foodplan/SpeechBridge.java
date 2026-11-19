@@ -20,14 +20,10 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Locale;
 
-/**
- * Speech-to-text for AI Helper, available to the page as window.FoodPlanSpeech
- */
 public class SpeechBridge {
 
     public static final String NAME = "FoodPlanSpeech";
 
-    // Keep listening through pauses while the button is held; some phones may stop sooner
     private static final long HOLD_SILENCE_MILLIS = 10000L;
 
     private final AppCompatActivity activity;

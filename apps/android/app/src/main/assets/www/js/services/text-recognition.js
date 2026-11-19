@@ -1,8 +1,8 @@
-// Text recognition from the Android app (window.FoodPlanText): the phone reads a photo's text
-// and the photo never leaves it. A browser without the app cannot read receipts.
-
 const waiting = new Map();
 let lastRequest = 0;
+
+// Stop waiting when the phone never answers
+const TIMEOUT_MS = 20000;
 
 window.addEventListener("foodplan-text", event => {
 
@@ -33,14 +33,36 @@ export function isTextRecognitionAvailable() {
 
 }
 
-// Lines of text with their position on the photo: { text, left, top, right, bottom }
 export function readPhotoText(photo) {
 
   const request = ++lastRequest;
 
   return new Promise((resolve, reject) => {
-    waiting.set(request, { resolve, reject });
-    window.FoodPlanText.read(request, photo);
+
+    const timer = setTimeout(() => {
+      if (waiting.delete(request)) {
+        reject(new Error("Reading the photo took too long. Try again or type what you bought."));
+      }
+    }, TIMEOUT_MS);
+
+    const finish = (callback, value) => {
+      clearTimeout(timer);
+      callback(value);
+    };
+
+    waiting.set(request, {
+      resolve: value => finish(resolve, value),
+      reject: error => finish(reject, error)
+    });
+
+    try {
+      window.FoodPlanText.read(request, photo);
+    } catch {
+      waiting.delete(request);
+      clearTimeout(timer);
+      reject(new Error("The photo could not be read. Try again or type what you bought."));
+    }
+
   });
 
 }

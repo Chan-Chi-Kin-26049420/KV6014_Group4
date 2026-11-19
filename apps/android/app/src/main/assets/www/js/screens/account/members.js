@@ -5,10 +5,8 @@ import { submitForm } from "../../ui/forms.js";
 import { loadScreen, paint, reloadScreen } from "../../ui/screen.js";
 import { enumLabel, escapeHtml, initials } from "../../utils/format.js";
 
-// How each invitation status is coloured
 const INVITATION_TONES = { PENDING: "blue", ACCEPTED: "ok" };
 
-// Who belongs to the household; the owner also sees invitations sent
 export function renderMembers() {
 
   tabbar("profile");
@@ -44,14 +42,20 @@ function memberRow(member, isOwner) {
   const canRemove = isOwner && !isMe && member.role !== "OWNER";
 
   return `
-    <div class="invitation-sent">
+    <div class="invitation-sent member-row">
       <span class="household-badge" aria-hidden="true">${escapeHtml(initials(member.display_name))}</span>
       <div class="grow">
         <strong>${escapeHtml(member.display_name)}${isMe ? " (you)" : ""}</strong>
         <p class="tiny">${escapeHtml(member.email)}</p>
       </div>
       <span class="tag ${member.role === "OWNER" ? "ok" : ""}">${member.role === "OWNER" ? "Owner" : "Member"}</span>
-      ${canRemove ? `<button class="link danger" type="button" data-remove-member="${member.user_id}">Remove</button>` : ""}
+      ${canRemove ? `
+        <button class="link danger" type="button" data-remove-member="${member.user_id}">Remove</button>
+        <div class="member-confirm" hidden>
+          <span class="tiny">Remove ${escapeHtml(member.display_name)}?</span>
+          <button class="link danger" type="button" data-confirm-remove="${member.user_id}">Yes, remove</button>
+          <button class="link" type="button" data-cancel-remove>Keep</button>
+        </div>` : ""}
     </div>`;
 
 }
@@ -60,11 +64,31 @@ function bindRemoveMembers(isCurrent) {
 
   document.querySelectorAll("[data-remove-member]").forEach(button => {
 
-    button.onclick = () => submitForm(button, async () => {
+    const row = button.closest(".member-row");
+    const prompt = row.querySelector(".member-confirm");
+    const confirm = prompt.querySelector("[data-confirm-remove]");
+    const keep = prompt.querySelector("[data-cancel-remove]");
 
-      await removeMember(button.dataset.removeMember);
-      toast("Member removed.");
-      reloadScreen(isCurrent);
+    button.onclick = () => {
+      button.hidden = true;
+      prompt.hidden = false;
+      confirm.focus();
+    };
+
+    keep.onclick = () => {
+      prompt.hidden = true;
+      button.hidden = false;
+      button.focus();
+    };
+
+    confirm.onclick = () => submitForm(confirm, async () => {
+
+      await removeMember(confirm.dataset.confirmRemove);
+
+      if (isCurrent()) {
+        toast("Member removed.");
+        reloadScreen(isCurrent);
+      }
 
     });
 

@@ -1,10 +1,10 @@
 import { ui } from "../data/state.js";
 import { toast } from "./components.js";
 
-// Run one form or button action at a time and show any failure next to it
 export async function submitForm(element, operation, errorElement = element.querySelector(".error")) {
 
   if (ui.busy) {
+    toast("Please wait for the current change to finish.");
     return;
   }
 
@@ -15,7 +15,6 @@ export async function submitForm(element, operation, errorElement = element.quer
 
   buttons.forEach(({ button }) => button.disabled = true);
 
-  // Hide any existing error message
   if (errorElement) {
     errorElement.hidden = true;
   }
@@ -24,10 +23,10 @@ export async function submitForm(element, operation, errorElement = element.quer
     await operation();
   } catch (failure) {
 
-    // Fall back to a toast when the screen has no error message or has been replaced
     if (errorElement?.isConnected) {
       errorElement.textContent = failure.message;
       errorElement.hidden = false;
+      errorElement.scrollIntoView({ block: "nearest", behavior: "smooth" });
     } else {
       toast(failure.message);
     }

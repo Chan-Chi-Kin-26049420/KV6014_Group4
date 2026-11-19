@@ -36,10 +36,8 @@ export function renderMeal() {
 
 }
 
-// A picture for the kind of meal, on the meal colour
 const MEAL_PICTURES = { BREAKFAST: "🍳", LUNCH: "🥪", DINNER: "🍲", SNACK: "🍎" };
 
-// The meal page keeps what is needed every day; wishes and changes open their own pages
 function showMeal({ meal, recipe, allocations, attendance, stock, wishes, preferences }, isCurrent) {
 
   // Attendance and reservations can only change while the meal is planned
@@ -75,7 +73,6 @@ function showMeal({ meal, recipe, allocations, attendance, stock, wishes, prefer
 
 }
 
-// The meal at a glance: what, when, and how far the plan has got
 function mealHero(meal, recipe, attendance, reserved) {
 
   const eating = attendance.filter(response => response.attendance_status === "ATTENDING").length;
@@ -107,7 +104,6 @@ function recipeLink(meal, recipe) {
 
 }
 
-// Two clear answers that save straight away; the chosen one is highlighted
 function attendanceSection(responses, editable) {
 
   const mine = responses.find(response => response.user_id === state.user.user_id)?.attendance_status;
@@ -127,8 +123,6 @@ function attendanceSection(responses, editable) {
 
 }
 
-// One line per food, adding up any separate reservations of it; reserved food may have been used up since,
-// so it is not always in the available stock
 export function reservedFoods(allocations, stock) {
 
   const stockById = new Map(stock.map(storage => [storage.storage_id, storage]));
@@ -136,7 +130,7 @@ export function reservedFoods(allocations, stock) {
 
   for (const allocation of allocations) {
     const storage = stockById.get(allocation.storage_id);
-    const food = foods.get(allocation.storage_id) || { name: storage?.name || "Food no longer at home", unit: storage?.unit, quantity: 0 };
+    const food = foods.get(allocation.storage_id) || { name: storage?.name || "Food no longer at home", unit: storage?.unit, quantity: 0, missing: !storage };
     food.quantity += Number(allocation.allocated_quantity);
     foods.set(allocation.storage_id, food);
   }
@@ -145,7 +139,6 @@ export function reservedFoods(allocations, stock) {
 
 }
 
-// Changing the food is one list, opened from the section's Edit, or Reserve food while there is none
 function reservedList(foods, mealId) {
 
   return `
@@ -153,7 +146,7 @@ function reservedList(foods, mealId) {
       ${foods.map(food => `
         <div class="reserved-row">
           ${foodImage(food.name)}
-          <span>${escapeHtml(food.name)}</span><strong>${escapeHtml(qtyLabel(food.quantity, food.unit))}</strong>
+          <span>${escapeHtml(food.name)}</span><strong>${food.missing ? "Record removed" : escapeHtml(qtyLabel(food.quantity, food.unit))}</strong>
         </div>`).join("") || `
         <div class="reserved-empty">
           <p class="muted">No food reserved yet.</p>

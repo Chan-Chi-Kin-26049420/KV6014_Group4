@@ -6,7 +6,6 @@ import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
 import { changeList } from "./meal-changes.js";
 
-// Everything that changed about a meal, newest first
 export function renderMealHistory() {
 
   tabbar("meals");

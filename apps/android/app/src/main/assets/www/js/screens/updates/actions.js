@@ -4,7 +4,6 @@ import { goBack } from "../../ui/navigation.js";
 import { drawDraft } from "./updates.js";
 import { acceptReview, changesForReview, clearDraft, isCurrentDraft, resetConversation } from "./draft.js";
 
-// Re-render the update screen if the user is still on this draft
 export function showDraft(draft) {
 
   if (!isCurrentDraft(draft)) {
@@ -14,7 +13,6 @@ export function showDraft(draft) {
   drawDraft(draft);
   screenElement.scrollTop = 0;
 
-  // Keep the newest chat message in view
   if (draft.chatStatus) {
     requestAnimationFrame(() => {
       if (isCurrentDraft(draft) && draft.chatStatus) {
@@ -51,7 +49,6 @@ export async function requestInterpretation(draft, clarifications) {
       draft.chatStatus = "questions";
     } else if (review.changes.length) {
 
-      // Pause briefly so the user sees the chat turn into the review form
       draft.chatStatus = "translating";
       showDraft(draft);
       await new Promise(resolve => setTimeout(resolve, 1000));
@@ -79,7 +76,6 @@ export async function requestInterpretation(draft, clarifications) {
 
 }
 
-// Recheck edited changes without saving
 export async function checkChanges(draft) {
 
   const review = await reviewUpdateChanges(changesForReview(draft), draft.localDate);
@@ -112,7 +108,6 @@ export async function confirmChanges(draft) {
       throw error;
     }
 
-    // A lost response must not encourage submitting the same additions twice
     draft.saveUncertain = true;
 
   }
@@ -136,7 +131,6 @@ export function discardReview(draft, returnHome) {
 
 }
 
-// Screens load fresh records, so going home shows the saved changes
 export function finishUpdate(draft) {
 
   if (!isCurrentDraft(draft)) {

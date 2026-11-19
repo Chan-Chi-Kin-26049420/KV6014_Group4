@@ -9,7 +9,6 @@ import { go } from "../../ui/navigation.js";
 import { paint } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
 
-// The current household: its name, and the way to its members and invitations
 export function renderManageHousehold() {
 
   tabbar("profile");

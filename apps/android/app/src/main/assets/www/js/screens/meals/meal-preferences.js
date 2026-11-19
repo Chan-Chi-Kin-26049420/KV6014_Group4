@@ -2,9 +2,6 @@ import { DIETS } from "../../data/options.js";
 import { isFoodNamed } from "../../utils/food-names.js";
 import { escapeHtml } from "../../utils/format.js";
 
-// Food preferences shared by the people eating a meal, and where the meal's food clashes with them
-
-// Shared preferences of everyone who may eat: all but those who said they are not eating at home
 export function eatingPreferences(preferences, attendance) {
 
   const away = new Set(attendance.filter(response => response.attendance_status === "NOT_ATTENDING").map(response => response.user_id));
@@ -13,7 +10,6 @@ export function eatingPreferences(preferences, attendance) {
 
 }
 
-// Reserved food or recipe ingredients that someone eating is allergic to or avoids
 function preferenceClashes(members, reserved, recipe) {
 
   const foods = [
@@ -38,7 +34,6 @@ function preferenceClashes(members, reserved, recipe) {
 
 }
 
-// A warning when reserved food or the recipe clashes with someone eating; empty when nothing does
 export function preferenceWarning(members, reserved, recipe) {
 
   const clashes = preferenceClashes(members, reserved, recipe);
@@ -83,7 +78,6 @@ export function preferenceSection(members, reserved, recipe) {
 
 }
 
-// Who eating is allergic to a food the wish names, such as "Ben is allergic to peanuts"; empty when nobody is
 export function wishAllergyText(wish, members) {
 
   const clashes = members.flatMap(member => member.allergies

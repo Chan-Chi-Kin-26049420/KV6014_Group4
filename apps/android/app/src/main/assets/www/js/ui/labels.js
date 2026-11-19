@@ -1,6 +1,5 @@
 import { addDaysISO, enumLabel, qtyLabel, shortDateLabel, todayISO } from "../utils/format.js";
 
-// Describe a food record so similar batches can be told apart in a list
 export function foodRecordLabel(option) {
 
   return [
@@ -20,7 +19,6 @@ export function mealOptionLabel(option) {
 
 }
 
-// Say when a meal is the way people do, such as "Dinner tonight" or "Lunch on Thu, 6 Nov"
 export function mealWhenLabel(date, type) {
 
   const meal = enumLabel(type);

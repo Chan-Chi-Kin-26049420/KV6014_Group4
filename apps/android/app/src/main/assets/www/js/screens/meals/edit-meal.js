@@ -12,14 +12,12 @@ import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml, todayISO } from "../../utils/format.js";
 import { affectedList } from "./meal-changes.js";
 
-// Rename or move a meal still to come, or cancel a planned meal and see what happens to its food
 export function renderEditMeal() {
 
   hideTabbar();
 
   loadScreen({ frame: topbar("Edit meal"), label: "Loading meal…" }, () => getMeal(route.params.id), (meal, isCurrent) => {
 
-    // A planned meal from an earlier day can still be cancelled, but no longer moved
     const upcoming = isUpcomingMeal(meal);
 
     paint(`
@@ -66,7 +64,6 @@ function bindEditForm(meal, isCurrent) {
 
     submitForm(form, async () => {
 
-      // Send only what changed
       const values = {
         meal_date: form.mealDate.value,
         meal_type: form.mealType.value,
@@ -107,7 +104,6 @@ function bindCancel(meal, isCurrent) {
 
 }
 
-// What the cancellation freed, so the food can be planned again
 function showCancelled({ meal, released }) {
 
   paint(`

@@ -11,8 +11,6 @@ import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml, plural, qtyLabel } from "../../utils/format.js";
 import { affectedText } from "./meal-changes.js";
 
-// The meal's reserved food as one list to edit: every food at home with the amount set aside for this meal,
-// where a new amount reserves, changes or (at zero) removes it, all saved together
 export function renderReserveFood() {
 
   hideTabbar();
@@ -44,7 +42,6 @@ export function renderReserveFood() {
 
 }
 
-// One row per food record, reserved ones first; reserved food that is no longer at home can still be freed
 function reserveRows(stock, allocations) {
 
   const reserved = new Map();
@@ -65,7 +62,6 @@ function reserveRows(stock, allocations) {
 
 }
 
-// Free for this meal: what nobody has reserved plus what this meal already holds
 function reservableQuantity(row) {
 
   return row.gone ? row.reserved : Math.max(Number(row.storage.current_quantity) - Number(row.storage.allocated_quantity), 0) + row.reserved;
@@ -107,7 +103,6 @@ function bindReserveForm(meal, rows, isCurrent) {
   const form = $("#reserve-form");
   const byId = new Map(rows.map(row => [row.storage.storage_id, row]));
 
-  // Show how much stays free as an amount is typed
   form.oninput = event => {
 
     const row = byId.get(event.target.dataset.storage);
@@ -152,7 +147,6 @@ function bindReserveForm(meal, rows, isCurrent) {
 
 }
 
-// One food: what happened to it; several: how many, and any that now have no planned use
 function savedText(affected) {
 
   if (affected.length === 1) {

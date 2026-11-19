@@ -18,7 +18,6 @@ export function renderUpdateSaved(draft) {
 
 }
 
-// The save response was lost, so the changes may or may not have been saved
 export function renderSaveUncertain(draft) {
 
   paint(`

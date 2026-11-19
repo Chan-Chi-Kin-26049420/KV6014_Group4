@@ -9,7 +9,8 @@ import { requestInterpretation, showDraft } from "./actions.js";
 import { bindComposer, composer, helperIntro, message } from "./chat.js";
 import { isCurrentDraft } from "./draft.js";
 
-// A chat with AI Helper: its instructions first, the message box at the bottom like a messaging app
+const UNREADABLE_RECEIPT = "No items could be read from this photo. Take it in good light with the whole receipt flat and in view, or type what you bought.";
+
 export function renderUpdateInput(draft) {
 
   paint(`
@@ -22,7 +23,6 @@ export function renderUpdateInput(draft) {
 
 }
 
-// What happened to the latest receipt photo, as a short exchange in the chat
 function receiptMessages(draft) {
 
   if (!draft.receiptStatus) {
@@ -83,20 +83,23 @@ async function readReceipt(draft, file) {
 
   try {
 
-    // The phone reads the photo; only the item lines are sent
     const text = receiptText(await readPhotoText(await photoDataUrl(file)));
 
     if (!text) {
-      throw new Error("No items could be read from this photo. Take it in good light with the whole receipt flat and in view, or type what you bought.");
+      throw new Error(UNREADABLE_RECEIPT);
     }
 
     const { items } = await scanReceipt(text);
+
+    // AI Helper can return no food even when it read the lines
+    if (!items.length) {
+      throw new Error(UNREADABLE_RECEIPT);
+    }
 
     if (!isCurrentDraft(draft)) {
       return;
     }
 
-    // Anything already typed stays, with the receipt's food after it
     draft.text = [draft.text.trim(), boughtText(items)].filter(Boolean).join("\n");
     draft.receiptStatus = "read";
     draft.receiptCount = items.length;
@@ -116,7 +119,6 @@ async function readReceipt(draft, file) {
 
 }
 
-// One food a line, such as "2.27 l Semi-skimmed milk" or "6 Bananas", for AI Helper to read back
 function boughtText(items) {
 
   const lines = items.map(item => {

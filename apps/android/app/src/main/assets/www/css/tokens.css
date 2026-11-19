@@ -1,8 +1,7 @@
-/* Design tokens: every colour, size and spacing value used by the other stylesheets */
+/* Design tokens */
 
 :root {
 
-  /* Pale sage-linen neutrals, so the warmth comes from the green brand */
   --bg: #eef1e8;
   --bg-deep: #e2e7da;
   --card: #fbfcf7;
@@ -15,23 +14,23 @@
   --chevron: #b6bfae;
   --on-colour: #ffffff;
 
-  /* The note on the fridge */
+  /* Note on the fridge */
   --paper: #fffcef;
   --paper-line: #ebe2c4;
   --paper-shadow: 0 12px 24px rgba(46, 56, 36, .14), 0 1px 0 rgba(46, 56, 36, .08);
 
-  /* Green: food and the app itself */
+  /* Green: food and the app */
   --green: #2f7d4c;
   --green-dark: #205f39;
   --green-soft: #e6f0e1;
   --green-pale: #f1f6ec;
 
-  /* Blue: meals and recipes */
-  --blue: #2868ac;
-  --blue-ink: #3c6087;
-  --blue-soft: #dae6f3;
+  /* Slate blue: meals and recipes */
+  --blue: #466b82;
+  --blue-ink: #325267;
+  --blue-soft: #e1ebf0;
 
-  /* Amber: shopping and food that needs buying */
+  /* Amber: shopping */
   --amber: #f2c75f;
   --amber-ink: #6a470b;
   --amber-soft: #f7ebcd;
@@ -40,7 +39,7 @@
   --ice-ink: #2d5f73;
   --ice-soft: #dcecf1;
 
-  /* Red: errors, the cancel button and allergies */
+  /* Red: errors, cancel button and allergies */
   --danger: #a94a33;
   --danger-soft: #f6e0d9;
 
@@ -62,7 +61,7 @@
   --space-6: 24px;
   --space-7: 28px;
 
-  /* Shape and depth, with shadows tinted warm */
+  /* Shape and depth */
   --radius: 24px;
   --radius-md: 20px;
   --radius-sm: 16px;

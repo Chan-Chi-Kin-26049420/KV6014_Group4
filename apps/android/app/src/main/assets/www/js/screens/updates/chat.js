@@ -9,7 +9,6 @@ import { paint } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
 import { discardReview, requestInterpretation } from "./actions.js";
 
-// Loading, translating, failed or empty interpretation
 export function renderUpdateChat(draft) {
 
   paint(`
@@ -34,8 +33,8 @@ export function renderUpdateChat(draft) {
 
 const HOLD_HINT = "Hold the microphone while you talk.";
 
-// The message box fixed at the bottom of the chat
-// The microphone and camera need the Android app; the camera, for a receipt photo, only shows where asked for
+const SPEECH_TIMEOUT_MS = 15000;
+
 export function composer(id, { value = "", placeholder = "Type a message", disabled = false, receipt = false } = {}) {
 
   return `
@@ -54,7 +53,6 @@ export function composer(id, { value = "", placeholder = "Type a message", disab
 
 }
 
-// Keep what is typed or said, and let the box grow with longer messages
 export function bindComposer(id, onText, onSend) {
 
   const form = $(`#${id}`);
@@ -90,8 +88,6 @@ function fitText(text) {
 
 }
 
-// Hold the microphone to talk and let go to stop; what is heard is added after any typed text
-// Returns a function that stops listening
 function bindSpeech(form, text, showText) {
 
   const button = form.querySelector(`#${form.id}-speech`);
@@ -104,10 +100,9 @@ function bindSpeech(form, text, showText) {
   let typed = "";
   let listening = false;
   let held = false;
-  // From pressing the button until the phone's last event for that press
   let waiting = false;
-  // Let go before the phone was ready to listen
   let tooShort = false;
+  let resetTimer = 0;
 
   const setListening = on => {
     listening = on;
@@ -122,14 +117,17 @@ function bindSpeech(form, text, showText) {
 
   const finish = () => {
     waiting = false;
+    held = false;
+    clearTimeout(resetTimer);
     setListening(false);
     forgetSpeech(onSpeech);
   };
 
   const onSpeech = ({ type, text: said }) => {
 
-    // The screen was left while listening
     if (!document.contains(button)) {
+      waiting = false;
+      clearTimeout(resetTimer);
       forgetSpeech(onSpeech);
       stopSpeech();
       return;
@@ -184,7 +182,6 @@ function bindSpeech(form, text, showText) {
       return;
     }
 
-    // Keep the press even if the finger slides off the button
     button.setPointerCapture(event.pointerId);
 
     held = true;
@@ -192,7 +189,32 @@ function bindSpeech(form, text, showText) {
     tooShort = false;
     typed = text.value.trim();
     showFormError(form, "");
-    startSpeech(onSpeech);
+
+    resetTimer = setTimeout(() => {
+      if (!waiting) {
+        return;
+      }
+      if (!document.contains(button)) {
+        waiting = false;
+        forgetSpeech(onSpeech);
+        stopSpeech();
+        return;
+      }
+      stopSpeech();
+      finish();
+      showFormError(form, "No speech was heard. Hold the microphone and try again.");
+    }, SPEECH_TIMEOUT_MS);
+
+    try {
+      startSpeech(onSpeech);
+    } catch {
+      clearTimeout(resetTimer);
+      held = false;
+      waiting = false;
+      forgetSpeech(onSpeech);
+      setListening(false);
+      showFormError(form, "The microphone could not start. Try again.");
+    }
 
   };
 
@@ -212,7 +234,6 @@ function showFormError(form, message) {
 
 }
 
-// Revise or cancel, shown at the end of the conversation
 export function draftExits() {
 
   return `
@@ -233,7 +254,7 @@ export function bindDraftExits(draft) {
 // AI Helper's first message explains what it can do
 export function helperIntro() {
 
-  return message("assistant", "Tell me what changed in your kitchen, for example \u201cI bought 500 g rice and we finished the milk\u201d or \u201cI won\u2019t be home for dinner on Friday\u201d. I will turn it into changes for you to check. Nothing is saved until you confirm.");
+  return message("assistant", "Tell me what changed at home: food you bought or used, a meal to plan, move or cancel, who is eating, or food to reserve. For example, \u201cI bought 500 g rice and we finished the milk\u201d or \u201cI won\u2019t be home for dinner on Friday\u201d. I will turn it into changes for you to check. Nothing is saved until you confirm.");
 
 }
 
@@ -265,7 +286,6 @@ export function updateConversation(draft) {
 
 }
 
-// An alert is read out straight away, such as a failure
 export function message(role, text, alert = false) {
 
   return `<div class="helper-message ${role === "user" ? "helper-message-user" : "helper-message-ai"}"><strong>${role === "user" ? "You" : "AI Helper"}</strong><p ${alert ? 'role="alert"' : ""}>${escapeHtml(text)}</p></div>`;

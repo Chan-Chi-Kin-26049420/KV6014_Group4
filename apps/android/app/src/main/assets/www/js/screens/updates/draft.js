@@ -1,12 +1,16 @@
-import { route } from "../../data/state.js";
+import { route, state } from "../../data/state.js";
 import { todayISO } from "../../utils/format.js";
 
-// The draft lives only while the update screen is open; leaving the screen discards it
 let openDraft = null;
 
 function createDraft(text = "") {
 
   return {
+
+    // Who the draft belongs
+    userId: state.user.user_id,
+    householdId: state.household.household_id,
+
     // Written update
     text,
     localDate: todayISO(),
@@ -38,7 +42,6 @@ function createDraft(text = "") {
 
 }
 
-// Opening the update screen always starts a new draft
 export function startDraft(text = "") {
 
   openDraft = createDraft(text);
@@ -46,7 +49,16 @@ export function startDraft(text = "") {
 
 }
 
-// A delayed response must not change a draft that was cancelled or left behind
+export function resumeDraft() {
+
+  if (!openDraft || openDraft.saved || openDraft.userId !== state.user.user_id || openDraft.householdId !== state.household.household_id) {
+    return null;
+  }
+
+  return openDraft;
+
+}
+
 export function isCurrentDraft(draft) {
 
   return openDraft === draft && route.name === "updates";
@@ -70,7 +82,6 @@ export function acceptReview(draft, review) {
 
 }
 
-// Keep the written text so the user can revise it
 export function resetConversation(draft) {
 
   Object.assign(draft, {
@@ -100,7 +111,6 @@ export function removeChange(draft, index) {
 
 }
 
-// Send fractions and "all" back as entered so the backend recalculates them from fresh stock
 export function changesForReview(draft) {
 
   const changes = structuredClone(draft.changes);

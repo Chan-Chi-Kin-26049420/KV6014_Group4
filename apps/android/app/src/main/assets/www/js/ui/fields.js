@@ -1,7 +1,6 @@
 import { enumLabel, escapeHtml } from "../utils/format.js";
 import { choiceDropdown, textDropdown } from "./dropdowns.js";
 
-// Text, number and date inputs; with options, a drop-down suggests values while any value can still be typed
 export function inputField(label, { id, name, value = "", type = "text", required = false, options = [], attributes = "" }) {
 
   if (options.length) {
@@ -26,9 +25,6 @@ export function textAreaField(label, { id, name, value = "", required = false, a
 
 }
 
-// Two options show side by side as buttons; more open a drop-down list
-// Options are database values such as "NOT_ATTENDING", or [value, label] pairs for other labels
-// An optional field's placeholder becomes its first choice, such as "No recipe"
 export function selectField(label, { id, name, value = "", options, placeholder = "", required = false, attributes = "" }) {
 
   const pairs = options.map(option => Array.isArray(option) ? option : [option, enumLabel(option)]);
@@ -55,7 +51,6 @@ export function selectField(label, { id, name, value = "", options, placeholder 
 
 }
 
-// An on/off switch in place of a checkbox
 export function checkField(label, { name, checked = false, value = "on" }) {
 
   return `
@@ -67,7 +62,6 @@ export function checkField(label, { name, checked = false, value = "on" }) {
 
 }
 
-// Hidden until submitForm shows a failure message
 export function formError(spacing = "mt12", id = "") {
 
   return `<p class="error ${spacing}" role="alert" ${id ? `id="${id}"` : ""} hidden></p>`;

@@ -17,7 +17,7 @@ export function gitHubSignInSection() {
 
 }
 
-// Shown only in the Android app when GitHub is set up
+// Shown only when GitHub is set up
 export async function showGitHubSignIn() {
 
   if (!await isGitHubSignInAvailable()) {
@@ -40,7 +40,6 @@ export async function showGitHubSignIn() {
 
 }
 
-// The browser comes back with a one-time code or an error
 export function listenForGitHubSignIn() {
 
   window.addEventListener("foodplan-sign-in", event => {
@@ -50,7 +49,6 @@ export function listenForGitHubSignIn() {
 
 }
 
-// A sign-in that came back while the app was starting
 export function resumeGitHubSignIn() {
 
   const pending = takePendingGitHubSignIn();
@@ -70,7 +68,7 @@ function completeGitHubSignIn({ code, error }) {
     return;
   }
 
-  finishGitHubSignIn(code).then(goToAccountHome)
+  finishGitHubSignIn(code).then(() => goToAccountHome())
     .catch(failure => {
       clearSession();
       go("login", {}, false);

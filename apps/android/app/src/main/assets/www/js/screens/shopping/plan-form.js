@@ -10,7 +10,6 @@ import { go, goBack } from "../../ui/navigation.js";
 import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml, plural, todayISO } from "../../utils/format.js";
 
-// A new plan; the member can choose to start it with what planned meals still need
 export function renderAddShoppingPlan() {
 
   hideTabbar();
@@ -34,7 +33,6 @@ export function renderAddShoppingPlan() {
 
 }
 
-// Rename a plan or change its day while it is open; any plan can be deleted
 export function renderEditShoppingPlan() {
 
   hideTabbar();
@@ -73,9 +71,11 @@ export function renderEditShoppingPlan() {
 
 function planFields(plan = {}) {
 
+  const minimumDate = plan.plan_id ? "" : `min="${todayISO()}"`;
+
   return `
     ${inputField("Plan name", { id: "plan-name", name: "planName", value: plan.name || "", required: true, attributes: 'maxlength="100" placeholder="e.g. Saturday big shop"' })}
-    ${inputField("Shopping day (optional)", { id: "plan-date", name: "shopDate", type: "date", value: plan.shop_date || "", attributes: `min="${todayISO()}"` })}`;
+    ${inputField("Shopping day (optional)", { id: "plan-date", name: "shopDate", type: "date", value: plan.shop_date || "", attributes: minimumDate })}`;
 
 }
 
@@ -93,16 +93,17 @@ function bindAddPlan() {
       const { planName, shopDate, addNeeds } = form.elements;
       const plan = await createShoppingPlan({ name: planName.value.trim(), shopDate: shopDate.value });
 
-      // The plan exists even if adding the meals' food fails; it can be added again from the plan
       let added = 0;
+      let notice = "";
+
       try {
         added = addNeeds?.checked ? (await addMealNeedsToPlan(plan.plan_id)).added_count : 0;
       } catch (error) {
-        toast(`Plan created, but the meals' food could not be added: ${error.message}`);
+        notice = `Plan created, but the meals' food could not be added: ${error.message}`;
       }
 
       if (isCurrent()) {
-        toast(added ? `Plan created with ${plural(added, "food")} meals need.` : "Plan created.");
+        toast(notice || (added ? `Plan created with ${plural(added, "food")} meals need.` : "Plan created."));
         go("shopping-plan", { id: plan.plan_id }, false);
       }
 

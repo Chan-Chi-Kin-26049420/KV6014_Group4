@@ -1,5 +1,3 @@
-/* Written update: AI Helper chat and the review form */
-
 .update-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .update-change { margin-bottom: var(--space-5); }
 
@@ -14,9 +12,9 @@
 .helper-typing span { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: helper-pulse 1.2s ease-in-out infinite; }
 .helper-typing span:nth-child(2) { animation-delay: .15s; }
 .helper-typing span:nth-child(3) { animation-delay: .3s; }
+
 @keyframes helper-pulse { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
 
-/* Message box fixed at the bottom of the chat, above the keyboard */
 .helper-chat.with-composer { padding-bottom: 96px; }
 .composer {
   position: fixed;
@@ -62,7 +60,6 @@
 }
 .composer-send:active { transform: scale(.94); }
 
-/* Camera and microphone sit in the box */
 .composer-tool {
   width: 40px;
   height: var(--tap);
@@ -73,18 +70,19 @@
   color: var(--muted);
 }
 .composer-tool:active { transform: scale(.94); }
-/* A long press on the microphone must not scroll, select text or open a menu */
+
 .hold-to-talk { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .composer-box:has(#receipt-button) { padding-left: 6px; }
 .composer-box:disabled .composer-tool { opacity: .45; }
 
-/* While listening the microphone turns red and pulses */
 .composer.listening .composer-box { border-color: var(--danger); }
 .composer.listening [aria-pressed="true"] { color: var(--on-colour); background: var(--danger); animation: listening 1.4s ease-in-out infinite; }
+
 @keyframes listening {
   0%, 100% { box-shadow: 0 0 0 0 rgba(169, 74, 51, .35); }
   50% { box-shadow: 0 0 0 8px rgba(169, 74, 51, 0); }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .composer.listening [aria-pressed="true"] { animation: none; }
 }
@@ -93,6 +91,5 @@
   .composer { padding-left: max(24px, calc((100% - 720px) / 2)); padding-right: max(24px, calc((100% - 720px) / 2)); }
 }
 
-/* Start again and cancel sit quietly at the end of the conversation */
 .chat-exits { display: flex; justify-content: center; gap: var(--space-2); }
 .chat-exits .btn-text { width: auto; }

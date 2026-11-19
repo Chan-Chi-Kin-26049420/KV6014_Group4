@@ -68,7 +68,7 @@ function sourceRow(storage, chosen) {
         <div class="portion-head"><strong>${escapeHtml(storage.name)}</strong><span>${escapeHtml(qtyLabel(free, storage.unit))} free</span></div>
       </div>
       <label class="sr-only" for="use-${id}">Amount of ${escapeHtml(storage.name)} used</label>
-      <input id="use-${id}" class="portion-input" type="number" min="0" step="0.01" max="${free}" value="${chosen ? escapeHtml(String(free)) : ""}" placeholder="Not used (${escapeHtml(storage.unit)})" data-source="${id}">
+      <input id="use-${id}" class="portion-input" type="number" min="0" step="0.01" value="${chosen ? escapeHtml(String(free)) : ""}" placeholder="Not used (${escapeHtml(storage.unit)})" data-source="${id}" data-free="${free}" data-unit="${escapeHtml(storage.unit)}" data-name="${escapeHtml(storage.name)}">
     </div>`;
 
 }
@@ -84,13 +84,20 @@ function bindConvertForm(isCurrent) {
 
     submitForm(form, async () => {
 
-      const sources = Array.from(screenElement.querySelectorAll("[data-source]"))
-        .filter(input => Number(input.value) > 0)
-        .map(input => ({ storage_id: input.dataset.source, quantity: input.value }));
+      const inputs = Array.from(screenElement.querySelectorAll("[data-source]"))
+        .filter(input => Number(input.value) > 0);
 
-      if (!sources.length) {
+      if (!inputs.length) {
         throw new Error("Enter how much of at least one food went in.");
       }
+
+      const tooMuch = inputs.find(input => Number(input.value) > Number(input.dataset.free));
+
+      if (tooMuch) {
+        throw new Error(`Only ${tooMuch.dataset.free} ${tooMuch.dataset.unit} ${tooMuch.dataset.name} is free; the rest is reserved for meals.`);
+      }
+
+      const sources = inputs.map(input => ({ storage_id: input.dataset.source, quantity: input.value }));
 
       const name = form.madeName.value.trim();
       const details = readStorageFields(form);

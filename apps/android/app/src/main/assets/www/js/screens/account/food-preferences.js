@@ -9,7 +9,6 @@ import { goBack } from "../../ui/navigation.js";
 import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml } from "../../utils/format.js";
 
-// My own food needs, kept on my profile; each household sees them only if I share them with it
 export function renderFoodPreferences() {
 
   hideTabbar();
@@ -34,7 +33,7 @@ export function renderFoodPreferences() {
 
         ${sectionHead("Allergies")}
         <div class="card">${foodListField("allergies", "Food you are allergic to", "e.g. Peanuts", preferences.allergies)}
-          <p class="tiny mt8">Recipe ideas with these foods are never suggested for meals you eat.</p>
+          <p class="tiny mt8">Recipe ideas check for these foods, but always check the ingredients.</p>
         </div>
 
         ${sectionHead("Foods to avoid")}
@@ -60,7 +59,6 @@ export function renderFoodPreferences() {
 
 }
 
-// A list of food names: type one and add it, or remove one with its cross
 function foodListField(name, label, placeholder, values) {
 
   return `
@@ -108,7 +106,6 @@ function bindFoodLists() {
 
     field.querySelector("[data-add]").onclick = add;
 
-    // Enter adds the food rather than submitting the form
     input.onkeydown = event => {
       if (event.key === "Enter") {
         event.preventDefault();
@@ -135,7 +132,6 @@ function bindPreferencesForm(isCurrent) {
 
     submitForm(form, async () => {
 
-      // A name typed but not yet added still counts
       document.querySelectorAll("[data-add]").forEach(button => {
         if (button.closest("[data-list]").querySelector("input").value.trim()) {
           button.click();

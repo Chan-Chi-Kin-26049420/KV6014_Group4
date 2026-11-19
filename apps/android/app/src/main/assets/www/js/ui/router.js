@@ -37,6 +37,7 @@ import { renderShoppingPlan } from "../screens/shopping/shopping-plan.js";
 import { renderShoppingTrip } from "../screens/shopping/shopping-trip.js";
 import { renderShopping } from "../screens/shopping/shopping.js";
 import { renderUpdates } from "../screens/updates/updates.js";
+import { topbar } from "./components.js";
 import { screenElement } from "./dom.js";
 
 const SCREENS = {
@@ -88,12 +89,27 @@ export function render() {
     return renderLogin();
   }
 
-  // Display household selection when either navigated to households or no household selected yet
   if (route.name === "households" || !state.household) {
     return renderHouseholds();
   }
 
-  // Each screen loads its own data from the backend
-  (SCREENS[route.name] || renderHome)();
+  const screen = SCREENS[route.name];
+
+  if (screen) {
+    screen();
+  } else {
+    renderMissingScreen();
+  }
+
+}
+
+function renderMissingScreen() {
+
+  screenElement.innerHTML = `
+    ${topbar("Not found")}
+    <section class="card">
+      <p class="muted">This screen is not available. It may be an old link.</p>
+      <button class="btn btn-primary mt16" type="button" data-go="home">Go home</button>
+    </section>`;
 
 }

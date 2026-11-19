@@ -7,7 +7,6 @@ export async function createStorage(data) {
 
   const base = householdPath("/food");
 
-  // The backend returns the existing item when the household already has this name
   const item = await apiRequest(`${base}/items`, {
     method: "POST",
     body: { name: data.name, category: data.category || null, default_unit: data.unit }
@@ -110,7 +109,7 @@ export function useFirstStorage(stock) {
   const rank = storage => storage.is_leftover ? 0 : storage.is_opened ? 1 : 2;
 
   return stock
-    .filter(storage => storage.is_leftover || storage.is_opened || new Date(storage.created_at).getTime() <= longStored)
+    .filter(storage => freeQuantity(storage) > 0 && (storage.is_leftover || storage.is_opened || new Date(storage.created_at).getTime() <= longStored))
     .sort((first, second) => rank(first) - rank(second) || new Date(first.created_at) - new Date(second.created_at));
 
 }

@@ -1,4 +1,4 @@
-import { state } from "../../data/state.js";
+import { rememberCurrentView, state } from "../../data/state.js";
 import { acceptInvitation, createHousehold, declineInvitation, getHouseholds, getInvitations, selectHousehold } from "../../services/households.js";
 import { ICONS } from "../../ui/assets.js";
 import { header, hideTabbar, sectionHead, tabbar, topbar } from "../../ui/components.js";
@@ -89,6 +89,7 @@ function bindHouseholds(households) {
 
   // Every action on this screen reports failures in the same message at the top
   const error = $("#household-error");
+  const isCurrent = rememberCurrentView();
 
   screenElement.querySelectorAll("[data-household]").forEach(button => {
     button.onclick = () => {
@@ -99,14 +100,14 @@ function bindHouseholds(households) {
   screenElement.querySelectorAll("[data-invitation]").forEach(button => {
     button.onclick = () => submitForm(button, async () => {
       const household = await acceptInvitation(button.dataset.invitation);
-      await openNewHousehold(household.household_id);
+      await openNewHousehold(household.household_id, isCurrent);
     }, error);
   });
 
   screenElement.querySelectorAll("[data-decline-invitation]").forEach(button => {
     button.onclick = () => submitForm(button, async () => {
       await declineInvitation(button.dataset.declineInvitation);
-      reloadScreen();
+      reloadScreen(isCurrent);
     }, error);
   });
 
@@ -117,7 +118,7 @@ function bindHouseholds(households) {
 
     submitForm(form, async () => {
       const household = await createHousehold(form.displayName.value.trim());
-      await openNewHousehold(household.household_id);
+      await openNewHousehold(household.household_id, isCurrent);
     }, error);
 
   };
@@ -132,7 +133,7 @@ function openHousehold(household) {
 }
 
 // Read the membership back so the household includes this account's role
-async function openNewHousehold(householdId) {
+async function openNewHousehold(householdId, isCurrent) {
 
   const households = await getHouseholds();
   const household = households.find(item => item.household_id === householdId);
@@ -141,6 +142,8 @@ async function openNewHousehold(householdId) {
     throw new Error("This household is not available to your account.");
   }
 
-  openHousehold(household);
+  if (isCurrent()) {
+    openHousehold(household);
+  }
 
 }

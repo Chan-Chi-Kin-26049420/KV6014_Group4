@@ -1,5 +1,3 @@
-/* Shared building blocks used across screens */
-
 /* Tab bar: green for food, blue for meals, amber for shopping */
 
 .tabbar {
@@ -59,21 +57,21 @@
   width: 100%;
   min-height: var(--tap);
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: 700;
   padding: 1px 0 var(--space-3);
   text-align: left;
 }
-.hs-home { width: 15px; height: 15px; display: inline-flex; color: var(--green); }
-.hs-home svg { width: 15px; height: 15px; }
-.hs-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hs-home { width: 16px; height: 16px; display: inline-flex; color: var(--green); }
+.hs-home svg { width: 16px; height: 16px; }
+.hs-name { flex: 1; font-size: var(--text-lg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hs-switch {
   margin-left: auto;
   color: var(--green-dark);
   background: var(--green-soft);
-  padding: 3px var(--space-2);
+  padding: 4px 10px;
   border-radius: var(--round);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
 }
 
 .topbar {
@@ -108,8 +106,6 @@
 .icon-btn.green { background: var(--green); color: var(--on-colour); box-shadow: var(--shadow-green); }
 .icon-btn:active { transform: scale(.94); }
 
-/* Introductions at the top of form screens */
-
 .mini-hero {
   position: relative;
   overflow: hidden;
@@ -126,7 +122,6 @@
 .mini-hero p { margin-top: 6px; max-width: 88%; }
 .mini-hero .leaf { position: absolute; right: 13px; top: 13px; width: 28px; height: 28px; opacity: .55; }
 
-/* The dark green banner: a screen's one strong block, with counts in white */
 .summary-banner {
   background: var(--green-dark);
   color: var(--on-colour);
@@ -141,7 +136,6 @@
 .summary-banner dd { font-size: var(--text-3xl); font-weight: 800; letter-spacing: -.04em; line-height: 1.1; }
 .summary-banner dt { font-size: var(--text-sm); font-weight: 600; line-height: 1.3; color: rgba(255, 255, 255, .82); }
 
-/* Amber notice for food that will run short, used on the update review */
 .notice {
   background: var(--amber-soft);
   color: var(--amber-ink);
@@ -174,7 +168,6 @@
 }
 .link svg { width: 14px; height: 14px; }
 
-/* Information sits on a border; only things you can tap get a shadow */
 .card {
   background: var(--card);
   border-radius: var(--radius);
@@ -182,7 +175,6 @@
   border: 1px solid var(--line);
 }
 .card + .card { margin-top: var(--space-4); }
-
 
 /* Food lists */
 
@@ -229,8 +221,10 @@
   flex-shrink: 0;
 }
 .thumb-emoji { position: relative; z-index: 1; font-size: 25px; line-height: 1; }
+.thumb.photo { background: var(--paper); }
+.thumb.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-/* Status tags: several can show at once */
+/* Status tags */
 
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag {
@@ -309,7 +303,8 @@ button.pill { min-height: var(--tap); padding: 6px 14px; gap: var(--space-1); }
 .chip.active { background: var(--green); border-color: var(--green); color: var(--on-colour); }
 .chip:active { transform: scale(.97); }
 
-/* Two-way switch, such as Meals and Recipes */
+/* Two-way switch */
+
 .tabs-mini { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-sm); background: var(--bg-deep); margin-bottom: var(--space-4); }
 .tabs-mini button { min-height: var(--tap); border-radius: var(--radius-xs); font-weight: 700; color: var(--ink-soft); }
 .tabs-mini button.on { background: var(--card); color: var(--green-dark); box-shadow: var(--shadow-soft); }
@@ -365,8 +360,6 @@ button.pill { min-height: var(--tap); padding: 6px 14px; gap: var(--space-1); }
 .field input:focus, .field textarea:focus { border-color: var(--green); background: var(--card); box-shadow: 0 0 0 3px rgba(47, 125, 76, .1); }
 .hint { margin-top: 6px; font-size: var(--text-sm); color: var(--muted); }
 
-
-/* Labels for fields that are not a single input, such as drop-downs */
 .field-label {
   display: block;
   font-size: var(--text-md);
@@ -376,7 +369,8 @@ button.pill { min-height: var(--tap); padding: 6px 14px; gap: var(--space-1); }
   margin-bottom: 7px;
 }
 
-/* Our own drop-downs: a text box or button with a styled list under it */
+/* Drop-downs */
+
 .dropdown { position: relative; }
 .dropdown-button {
   display: flex;
@@ -426,7 +420,6 @@ button.pill { min-height: var(--tap); padding: 6px 14px; gap: var(--space-1); }
 .dropdown-list [role="option"][aria-selected="true"] { color: var(--green-dark); font-weight: 700; }
 .dropdown-list [role="option"][aria-selected="true"]::after { content: ""; margin-left: auto; width: 8px; height: 14px; border: solid var(--green); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-2px, -2px); }
 
-/* Two options side by side, such as Raw or Cooked */
 .choice { border: 0; padding: 0; min-width: 0; }
 .choice legend {
   display: block;
@@ -456,7 +449,6 @@ button.pill { min-height: var(--tap); padding: 6px 14px; gap: var(--space-1); }
 .choice-option input:checked + span { background: var(--card); color: var(--green-dark); font-weight: 700; box-shadow: var(--shadow-soft); }
 .choice-option input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
 
-/* On/off switches in place of checkboxes */
 .switch-row {
   position: relative;
   display: flex;
@@ -513,6 +505,7 @@ button.pill { min-height: var(--tap); padding: 6px 14px; gap: var(--space-1); }
   animation: shine 1.2s infinite;
   border-radius: 10px;
 }
+
 @keyframes shine {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }
@@ -526,11 +519,10 @@ button.pill { min-height: var(--tap); padding: 6px 14px; gap: var(--space-1); }
 .skeleton-lines { flex: 1; }
 .skeleton-lines .skeleton-line:first-child { width: 55%; }
 .skeleton-lines .skeleton-line:last-child { width: 35%; margin-bottom: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
-
-/* Brief messages at the bottom of the screen */
 
 .toast {
   position: fixed;

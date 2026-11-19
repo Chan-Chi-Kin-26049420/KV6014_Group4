@@ -4,10 +4,8 @@ import { householdSwitcher, loadingPlaceholder } from "./components.js";
 import { screenElement } from "./dom.js";
 import { go } from "./navigation.js";
 
-// Track the latest screen load so a slow response cannot replace a newer screen
 let latestLoad = 0;
 
-// The household switcher sits only on the main tab screens; detail and form screens have a back button
 const TAB_SCREENS = ["home", "inventory", "meals", "recipes", "shopping", "profile"];
 
 export function paint(html, { switcher = true } = {}) {
@@ -17,7 +15,6 @@ export function paint(html, { switcher = true } = {}) {
 
 }
 
-// Show the frame while fresh data loads from the backend, then draw the screen if the user is still on it
 export async function loadScreen({ frame = "", label = "Loading…", switcher = true }, load, show) {
 
   const loadId = ++latestLoad;
@@ -51,7 +48,6 @@ export async function loadScreen({ frame = "", label = "Loading…", switcher = 
 
 }
 
-// Load the current screen again from the backend, unless the user has moved on
 export function reloadScreen(isCurrent = () => true) {
 
   if (isCurrent()) {

@@ -18,7 +18,6 @@ export function renderAddFood() {
 
   hideTabbar();
 
-  // Food names, units, categories and locations already used by the household are offered as suggestions
   loadScreen({ frame: FRAME, label: "Loading your food list…" }, async () => {
 
     const [items, stock] = await Promise.all([getFoodItems(), getFoodStock()]);

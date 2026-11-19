@@ -10,10 +10,6 @@ import android.webkit.WebView;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/**
- * Signing in with GitHub, available to the page as window.FoodPlanSignIn
- * for a session.
- */
 public class SignInBridge {
 
     public static final String NAME = "FoodPlanSignIn";
@@ -23,7 +19,6 @@ public class SignInBridge {
     private final Activity activity;
     private final WebView webView;
 
-    // A return that arrived before the page was ready to hear it
     private String pending;
 
     public SignInBridge(Activity activity, WebView webView) {

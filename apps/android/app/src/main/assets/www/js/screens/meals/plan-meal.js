@@ -12,7 +12,6 @@ import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml, plural, todayISO } from "../../utils/format.js";
 import { ingredientLines } from "../recipes/ideas.js";
 
-// An AI idea, new or a saved recipe it suggested, is handed to this page in memory with its meal and the wishes it caters for
 let ideaToPlan = null;
 
 export function planIdea(plan) {
@@ -22,8 +21,6 @@ export function planIdea(plan) {
 
 }
 
-// Use a recipe: for a meal already planned (from Find recipes), or as a new meal (from a recipe page)
-// Its food at home is reserved and anything missing goes on the shopping list
 export function renderPlanMeal() {
 
   hideTabbar();
@@ -82,7 +79,6 @@ export function renderPlanMeal() {
 
 }
 
-// A saved recipe with how the food at home covers it; a recipe nothing at home covers shows its plain ingredients
 async function findMatch(recipeId) {
 
   const matches = await getRecipeMatches();

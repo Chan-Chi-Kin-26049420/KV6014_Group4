@@ -1,6 +1,3 @@
-/* Home and shopping: the note on the fridge */
-
-/* More room around the greeting on Home */
 .home-greeting { padding: var(--space-5) 0 var(--space-3); }
 
 .fridge-note {
@@ -14,7 +11,6 @@
   margin: var(--space-4) var(--space-1) var(--space-7);
 }
 
-/* The magnet holding it up: green on Home, amber on the shopping list */
 .fridge-note::before {
   content: "";
   position: absolute;
@@ -34,7 +30,6 @@
 .fridge-note li { border-top: 1px dashed var(--paper-line); }
 .fridge-note li:first-child { border-top: 0; }
 
-/* Each line: what it is on the left, the detail on the right */
 .note-line {
   display: grid;
   grid-template-columns: 7.5em 1fr;
@@ -51,14 +46,12 @@
 .note-label { color: var(--muted); font-weight: 600; }
 .note-value { font-weight: 700; overflow-wrap: anywhere; }
 
-/* Food to buy is marked like a highlighter on the note */
 .fridge-note li.buy .note-value { color: var(--amber-ink); background: linear-gradient(transparent 58%, var(--amber-soft) 58%); }
 
 @media (prefers-reduced-motion: reduce) {
   .fridge-note { transform: none; }
 }
 
-/* The bell for messages, with a count of unread ones */
 .icon-btn.bell { position: relative; background: var(--card); color: var(--green-dark); box-shadow: var(--shadow-soft); }
 .icon-btn.bell .badge {
   position: absolute;

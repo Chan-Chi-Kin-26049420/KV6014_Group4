@@ -45,7 +45,6 @@ export function receiptText(lines) {
 
 }
 
-// Lines at the same height make one row, read left to right, so a name and its amount stay together
 function receiptRows(lines) {
 
   const sorted = lines

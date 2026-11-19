@@ -38,7 +38,6 @@ function bindReview(draft) {
 
   const form = $("#update-review");
 
-  // Any edit hides results that no longer match and asks for a recheck before saving
   form.oninput = event => {
 
     draft.changes = readChangeFields(form, draft.changes);
@@ -112,7 +111,6 @@ function hideOutdatedDetails(draft, section, input) {
     description.hidden = true;
   }
 
-  // Show the unit of the newly selected food record
   if (field === "storage_id") {
     const storage = draft.review.food_options.find(option => option.storage_id === input.value);
     const quantity = section.querySelector('[data-field="quantity"]');
@@ -123,7 +121,6 @@ function hideOutdatedDetails(draft, section, input) {
 
 }
 
-// An empty message ends the pending state
 function setPending(form, draft, message) {
 
   const status = form.querySelector('[role="status"]');

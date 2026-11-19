@@ -1,5 +1,3 @@
-/* Reset, page layout, typography and small utilities */
-
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
@@ -25,7 +23,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   outline-offset: 3px;
 }
 
-/* Layout: one scrolling screen above the tab bar */
+/* Layout */
 
 .stage { min-height: 100vh; }
 
@@ -52,8 +50,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .screen::-webkit-scrollbar { display: none; }
 .screen.no-tabs { padding-bottom: calc(30px + var(--safe-bottom)); }
 
-/* Typography */
-
 h1 { font-size: var(--text-3xl); line-height: 1.1; letter-spacing: -.045em; font-weight: 800; }
 h2 { font-size: var(--text-xl); font-weight: 700; letter-spacing: -.02em; }
 h3 { font-size: var(--text-lg); font-weight: 700; letter-spacing: -.02em; }
@@ -62,7 +58,6 @@ h1, h2, h3, strong { overflow-wrap: anywhere; }
 .muted { color: var(--muted); font-size: var(--text-lg); line-height: 1.55; overflow-wrap: anywhere; }
 .tiny { font-size: var(--text-sm); color: var(--muted); font-weight: 600; line-height: 1.45; }
 
-/* Keep reading lines comfortable on wide screens */
 .screen p { max-width: 70ch; }
 
 /* Utilities */
@@ -82,8 +77,6 @@ h1, h2, h3, strong { overflow-wrap: anywhere; }
 .mb16 { margin-bottom: var(--space-4); }
 .mb20 { margin-bottom: var(--space-5); }
 
-/* Wider screens keep a readable column; very narrow screens tighten the edges */
-
 @media (min-width: 600px) {
   .screen { padding-left: max(24px, calc((100% - 720px) / 2)); padding-right: max(24px, calc((100% - 720px) / 2)); }
   .tabbar { padding-left: max(10px, calc((100% - 720px) / 2)); padding-right: max(10px, calc((100% - 720px) / 2)); }
@@ -97,5 +90,4 @@ h1, h2, h3, strong { overflow-wrap: anywhere; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* Read by screen readers but not shown */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

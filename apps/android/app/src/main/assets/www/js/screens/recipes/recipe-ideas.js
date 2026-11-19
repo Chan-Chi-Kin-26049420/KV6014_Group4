@@ -7,7 +7,6 @@ import { submitForm } from "../../ui/forms.js";
 import { paint } from "../../ui/screen.js";
 import { ideaPanel } from "./ideas.js";
 
-// General recipe ideas from AI Helper, for what you fancy or to use up food at home; keep the ones you like
 export function renderRecipeIdeas() {
 
   hideTabbar();
@@ -31,7 +30,6 @@ export function renderRecipeIdeas() {
     loadingLabel: () => request ? `AI Helper is finding recipes for ${request}…` : "AI Helper is looking at your food…",
     heading: () => request ? `For: ${request}` : "Using up food at home",
     load: exclude => getRecipeIdeas({ request, exclude }),
-    // A saved recipe it suggests is already kept
     action: (idea, index) => idea.recipe_id
       ? `<button class="btn btn-soft" data-go="recipe" data-id="${idea.recipe_id}">View recipe</button>`
       : `<button class="btn btn-primary" type="button" data-idea-action="${index}">Keep recipe</button>`,

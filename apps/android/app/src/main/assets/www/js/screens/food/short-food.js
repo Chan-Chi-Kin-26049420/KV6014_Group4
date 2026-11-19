@@ -105,7 +105,6 @@ function bindShortFood({ storage, reservations }, isCurrent) {
 
 }
 
-// Sort out the meals next when they keep more than is left
 export function leaveFood(saved) {
 
   if (isShort(saved)) {

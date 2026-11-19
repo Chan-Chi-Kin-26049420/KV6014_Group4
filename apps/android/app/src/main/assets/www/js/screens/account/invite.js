@@ -11,7 +11,6 @@ export function renderInvite() {
 
   tabbar("profile");
 
-  // Make the household and owner-only permission clear before showing the form
   if (state.household.role !== "OWNER") {
     paint(`
       ${topbar("Invite a member")}

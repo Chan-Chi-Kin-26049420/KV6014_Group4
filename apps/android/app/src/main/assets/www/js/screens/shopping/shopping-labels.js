@@ -1,6 +1,5 @@
 import { dateTimeLabel, qtyLabel, shortDateLabel, todayISO } from "../../utils/format.js";
 
-// When a plan is for, or when it was recorded
 export function planWhenLabel(plan) {
 
   if (plan.status === "COMPLETED") {
@@ -15,7 +14,6 @@ export function planWhenLabel(plan) {
 
 }
 
-// The warning for food that may not need buying, in words (FR6.4)
 export function checkWarning(item) {
 
   const check = item.check;
@@ -33,8 +31,6 @@ export function checkWarning(item) {
 
 }
 
-// What the household needs and has of the food, shown under each item still to buy;
-// an amount the warning already gives is not repeated
 export function checkFacts(item) {
 
   const check = item.check;
@@ -61,7 +57,6 @@ export function checkFacts(item) {
 
 }
 
-// What happened to an item on a recorded trip
 export function boughtLabel(item) {
 
   if (item.status === "NOT_BOUGHT") {

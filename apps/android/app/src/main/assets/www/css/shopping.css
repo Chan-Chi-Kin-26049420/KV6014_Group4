@@ -1,9 +1,6 @@
-/* Shopping plans: amber, like the Shopping tab and the shopping list on the fridge */
-
 .icon-btn.amber { background: var(--amber); color: var(--amber-ink); box-shadow: var(--shadow-soft); }
 .btn-amber { background: var(--amber); color: var(--amber-ink); box-shadow: var(--shadow-soft); }
 
-/* Amber summary, matching Inventory's green banner */
 .summary-banner.shopping {
   background: linear-gradient(145deg, #f6d078 0%, var(--amber) 55%, #e8b84a 100%);
   color: var(--amber-ink);
@@ -13,7 +10,6 @@
 .summary-banner.shopping dd { color: var(--amber-ink); }
 .summary-banner.shopping dt { color: rgba(106, 71, 11, .72); }
 
-/* Empty plans: same centred empty pattern as Inventory */
 .shopping-empty-state { padding: 28px var(--space-5) 24px; }
 .shopping-empty-icon {
   width: 72px;
@@ -29,7 +25,6 @@
 .shopping-empty-icon svg { width: 34px; height: 34px; }
 .shopping-empty-state .btn { max-width: 240px; margin-left: auto; margin-right: auto; }
 
-/* Soft tip under fridge note / used-up list */
 .shopping-tip {
   margin: calc(-1 * var(--space-3)) var(--space-1) 0;
   padding: 10px 14px;
@@ -41,7 +36,6 @@
   line-height: 1.4;
 }
 
-/* Plans on the Shopping tab */
 .plan-list { display: grid; gap: var(--space-3); }
 .plan-card {
   display: flex;
@@ -84,7 +78,6 @@
 .plan-card.recorded .plan-card-icon { background: var(--green-soft); color: var(--green-dark); }
 .plan-card.recorded .plan-card-count { color: var(--muted); background: var(--neutral-soft); }
 
-/* Items on a plan, with the warning when buying may be unnecessary */
 .shopping-empty { padding: var(--space-4) 0; }
 .shopping-warning {
   margin-top: var(--space-2);
@@ -99,7 +92,6 @@
 .link.danger { color: var(--danger); }
 .item-edit .btn { width: auto; }
 
-/* Recording a trip */
 .receipt-card .btn svg { width: 20px; height: 20px; }
 .receipt-status { font-weight: 700; color: var(--green-dark); line-height: 1.45; }
 .trip-row { align-items: flex-start; }
@@ -109,7 +101,6 @@
 .trip-extra + .trip-extra { border-top: 1px solid var(--line); }
 .trip-extra .link { justify-self: start; }
 
-/* Food that ran out, to add to the plan with one tap */
 .chips.wrap { flex-wrap: wrap; overflow: visible; }
 .chips.wrap .chip { display: inline-flex; align-items: center; gap: var(--space-1); }
 .profile-link.used-up {

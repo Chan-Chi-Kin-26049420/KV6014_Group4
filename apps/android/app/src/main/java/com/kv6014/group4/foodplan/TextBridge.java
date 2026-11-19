@@ -17,10 +17,6 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/**
- * Text recognition for receipt photos, available to the page as window.FoodPlanText.
- * ML Kit reads the photo on the phone with a model packaged in the app
- */
 public class TextBridge {
 
     public static final String NAME = "FoodPlanText";

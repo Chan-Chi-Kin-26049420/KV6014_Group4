@@ -3,7 +3,6 @@ import { $ } from "./dom.js";
 import { formError } from "./fields.js";
 import { submitForm } from "./forms.js";
 
-// A card that asks once more before its action runs; the question is HTML
 export function confirmCard(id, { text, action, question, keep, confirm }) {
 
   return `

@@ -1,7 +1,7 @@
 import { route } from "../../data/state.js";
 import { getStorage, getStorageAvailability, getStorageConversions, updateStorage } from "../../services/food.js";
 import { compareMeals, getMeals, isUpcomingMeal } from "../../services/meals.js";
-import { emoji, tintStyle } from "../../ui/assets.js";
+import { ICONS, emoji, foodImageFile, tintStyle } from "../../ui/assets.js";
 import { linkRow, sectionHead, statusTags, tabbar, toast, topbar } from "../../ui/components.js";
 import { $ } from "../../ui/dom.js";
 import { formError } from "../../ui/fields.js";
@@ -25,7 +25,6 @@ export function renderFood() {
     const available = storage.status === "AVAILABLE";
     const short = !available && Number(storage.allocated_quantity) > Number(storage.current_quantity);
 
-    // Only available stock has free amounts and meals to go to; used-up stock can still be short
     const [availability, conversions, meals] = await Promise.all([
       available ? getStorageAvailability(storageId) : null,
       getStorageConversions(storageId),
@@ -34,6 +33,7 @@ export function renderFood() {
 
     const shortage = short ? {
       storage_id: storage.storage_id,
+      current_quantity: storage.current_quantity,
       allocated_quantity: storage.allocated_quantity,
       remaining_quantity: Number(storage.current_quantity) - Number(storage.allocated_quantity),
       unit: storage.unit
@@ -52,15 +52,14 @@ function showFood({ storage, availability, shortage, conversions, meals }, isCur
 
   paint(`
     ${topbar(escapeHtml(storage.name))}
-    ${foodHero(storage)}
+    ${foodHero(storage, editable)}
     ${availability ? availabilityCard(availability) : shortage ? availabilityCard(shortage) : ""}
     ${editable ? `
       <div class="food-actions">
         <button class="btn btn-primary" data-go="use-food" data-id="${storage.storage_id}">Record used</button>
-        <button class="btn btn-soft" data-go="edit-food" data-id="${storage.storage_id}">Edit</button>
         <div class="food-actions-row">
-          <button class="btn btn-soft" type="button" id="freeze-button">${storage.frozen_at ? "Take out of freezer" : "Freeze"}</button>
-          ${free > 0 ? `<button class="btn btn-soft" data-go="convert-food" data-id="${storage.storage_id}">Make something</button>` : ""}
+          <button class="btn btn-soft" type="button" id="freeze-button">${ICONS.snowflake}${storage.frozen_at ? "Take out" : "Freeze"}</button>
+          ${free > 0 ? `<button class="btn btn-soft" data-go="convert-food" data-id="${storage.storage_id}">${ICONS.meals} Make something</button>` : ""}
         </div>
         ${formError("mt4", "freeze-error")}
       </div>` : '<p class="muted mt16 mb16">This food is used up or discarded. Its history is kept below.</p>'}
@@ -76,11 +75,17 @@ function showFood({ storage, availability, shortage, conversions, meals }, isCur
 
 }
 
-function foodHero(storage) {
+function foodHero(storage, editable) {
+
+  const file = foodImageFile(storage.name);
 
   return `
     <section class="food-hero">
-      <div class="visual" style="${tintStyle(storage.name)}"><span class="big-emoji" aria-hidden="true">${emoji(storage.name)}</span><span class="hero-tag">${statusTags(storage)}</span></div>
+      <div class="visual ${file ? "photo" : ""}" style="${file ? "background:var(--paper);" : tintStyle(storage.name)}">
+        ${file ? `<img src="images/food/${file}" alt="">` : `<span class="big-emoji" aria-hidden="true">${emoji(storage.name)}</span>`}
+        ${editable ? `<button class="hero-edit" type="button" data-go="edit-food" data-id="${storage.storage_id}" aria-label="Edit ${escapeHtml(storage.name)}">${ICONS.pencil}</button>` : ""}
+        <span class="hero-tag">${statusTags(storage)}</span>
+      </div>
       <div class="hero-copy">
         <h2>${escapeHtml(storage.name)}</h2>
         <div class="qty-block"><strong class="amount">${qtyLabel(storage.current_quantity, storage.unit)}</strong><span class="pill">${enumLabel(storage.food_state)}</span></div>
@@ -97,13 +102,21 @@ function foodHero(storage) {
 
 function availabilityCard(availability) {
 
-  const shortage = Number(availability.remaining_quantity) < 0;
-  const remaining = shortage ? -Number(availability.remaining_quantity) : availability.remaining_quantity;
+  const reserved = Number(availability.allocated_quantity);
+  const remainingQuantity = Number(availability.remaining_quantity ?? 0);
+  const shortage = remainingQuantity < 0;
+  const remaining = shortage ? -remainingQuantity : remainingQuantity;
+  const total = Math.max(Number(availability.current_quantity ?? 0), 0);
+  const percent = shortage ? 100 : total ? Math.round((reserved / total) * 100) : 0;
+  const barLabel = shortage ? "More food is reserved than is left" : `${percent}% of this food is reserved for meals`;
 
   return `
     <div class="card mt16 mb16" id="availability">
       <div class="row between"><span>Reserved</span><strong>${qtyLabel(availability.allocated_quantity, availability.unit)}</strong></div>
-      <div class="row between mt8"><span>${shortage ? "Shortage" : "Unreserved"}</span><strong>${qtyLabel(remaining, availability.unit)}</strong></div>
+      <div class="reserve-bar ${shortage ? "short" : ""}" role="img" aria-label="${barLabel}"><span style="width:${percent}%"></span></div>
+      <p class="tiny reserve-legend">${shortage ? "More is reserved than is left at home." : "Green is reserved for planned meals; the rest is free."}</p>
+      <div class="row between mt12"><span>${shortage ? "Shortage" : "Unreserved"}</span><strong>${qtyLabel(remaining, availability.unit)}</strong></div>
+      ${reserved > 0 ? '<p class="tiny mt8">Reserved food is still in your kitchen. Recording it as used can make a planned meal short.</p>' : ""}
       ${shortage ? `<button class="btn btn-soft mt12" data-go="short-food" data-id="${availability.storage_id}">Sort out the meals</button>` : ""}
     </div>`;
 

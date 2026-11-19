@@ -2,20 +2,20 @@ import { route } from "../../data/state.js";
 import { compareMeals, getMeals } from "../../services/meals.js";
 import { getRecipes } from "../../services/recipes.js";
 import { ICONS } from "../../ui/assets.js";
-import { header, mealNavigation, tabbar } from "../../ui/components.js";
+import { header, mealNavigation, sectionHead, tabbar } from "../../ui/components.js";
 import { $ } from "../../ui/dom.js";
 import { go } from "../../ui/navigation.js";
 import { loadScreen, paint } from "../../ui/screen.js";
 import { addDaysISO, dateFromISO, enumLabel, escapeHtml, shortDateLabel, todayISO } from "../../utils/format.js";
 
-// Three days at a time; past meals are under "Show past meals"
 const STRIP_DAYS = 3;
+
+const MEAL_EMOJI = { BREAKFAST: "🍳", LUNCH: "🥪", DINNER: "🍲", SNACK: "🍎" };
 
 export function renderMeals() {
 
   tabbar("meals");
 
-  // The plan shows three days from a start day; tapping one of them shows only that day
   const today = todayISO();
   const showPast = route.params.view === "past";
   const start = route.params.start && route.params.start > today ? route.params.start : today;
@@ -58,29 +58,30 @@ function showMeals(frame, { start, selectedDate, showPast }, { meals, recipes })
 
 }
 
-// One day of the plan: its meals in meal order, or a way to add one
 function dayPlan(date, meals, recipeNames) {
 
   const dayMeals = meals.filter(meal => meal.meal_date === date).sort(compareMeals);
 
   return `
-    <div class="section-head"><h2>${dayName(date)}</h2></div>
+    ${sectionHead(dayName(date), `<button class="link" data-go="add-meal" data-date="${date}">Add</button>`)}
     ${dayMeals.length
       ? `<div class="meal-list">${dayMeals.map(meal => mealCard(meal, recipeNames)).join("")}</div>`
-      : `<div class="meal-list empty-day"><p class="muted">Nothing planned.</p><button class="link" data-go="add-meal" data-date="${date}">Add meal</button></div>`}`;
+      : `<div class="meal-list empty-day"><p class="muted">Nothing planned.</p></div>`}`;
 
 }
 
-// Past meals, the most recent first
 function pastMeals(meals, recipeNames) {
 
   const today = todayISO();
   const past = meals.filter(meal => meal.meal_date < today).sort(compareMeals).reverse();
   const dates = [...new Set(past.map(meal => meal.meal_date))];
 
-  return dates.map(date => `
-    <div class="section-head"><h2>${shortDateLabel(date)}</h2></div>
-    <div class="meal-list">${past.filter(meal => meal.meal_date === date).map(meal => mealCard(meal, recipeNames)).join("")}</div>`).join("")
+  return dates.map(date => {
+    const dayMeals = past.filter(meal => meal.meal_date === date);
+    return `
+      ${sectionHead(shortDateLabel(date), `<span class="tiny">${dayMeals.length} ${dayMeals.length === 1 ? "meal" : "meals"}</span>`)}
+      <div class="meal-list">${dayMeals.map(meal => mealCard(meal, recipeNames)).join("")}</div>`;
+  }).join("")
     || '<p class="card muted mt16">No past meals yet.</p>';
 
 }
@@ -101,12 +102,16 @@ function dayName(date) {
 
 }
 
-// [<] three days [>] [calendar]; the arrows move the days without choosing one
 function dayStrip(start, selectedDate, meals) {
 
   const today = todayISO();
   const days = Array.from({ length: STRIP_DAYS }, (_, index) => addDaysISO(start, index));
-  const mealDates = new Set(meals.filter(meal => meal.status === "PLANNED").map(meal => meal.meal_date));
+  const mealCounts = new Map();
+
+  for (const meal of meals) {
+    mealCounts.set(meal.meal_date, (mealCounts.get(meal.meal_date) || 0) + 1);
+  }
+
   const earlier = start > today ? (addDaysISO(start, -STRIP_DAYS) < today ? today : addDaysISO(start, -STRIP_DAYS)) : "";
   const heading = `${shortDateLabel(days[0])} to ${shortDateLabel(days[STRIP_DAYS - 1])}`;
 
@@ -122,8 +127,9 @@ function dayStrip(start, selectedDate, meals) {
         const date = dateFromISO(key);
         const name = key === today ? "Today" : key === addDaysISO(today, 1) ? "Tomorrow" : date.toLocaleDateString(undefined, { weekday: "long" });
         const selected = selectedDate === key;
+        const count = mealCounts.get(key) || 0;
         // Tapping the chosen day again goes back to all three days
-        return `<button class="day ${selected ? "active" : ""} ${mealDates.has(key) ? "has" : ""}" data-go="meals" data-start="${start}" ${selected ? "" : `data-date="${key}"`} aria-pressed="${selected}" ${key === today ? 'aria-current="date"' : ""}><span>${name}</span>${date.getDate()} ${date.toLocaleDateString(undefined, { month: "short" })}<span>${mealDates.has(key) ? "Meals planned" : "&nbsp;"}</span></button>`;
+        return `<button class="day ${selected ? "active" : ""} ${count ? "has" : ""}" data-go="meals" data-start="${start}" ${selected ? "" : `data-date="${key}"`} aria-pressed="${selected}" ${key === today ? 'aria-current="date"' : ""}><span>${name}</span>${date.getDate()} ${date.toLocaleDateString(undefined, { month: "short" })}<span>${count ? `${count} ${count === 1 ? "meal" : "meals"}` : "No meals"}</span></button>`;
       }).join("")}
     </div>`;
 
@@ -132,16 +138,19 @@ function dayStrip(start, selectedDate, meals) {
 function mealCard(meal, recipeNames) {
 
   const recipeName = meal.recipe_id ? recipeNames.get(meal.recipe_id) || "Linked recipe" : "";
+  const status = meal.status === "COMPLETED"
+    ? '<span class="tag ok">Completed</span>'
+    : meal.status === "CANCELLED" ? '<span class="tag">Cancelled</span>' : "";
 
   return `
     <button class="meal-card" data-go="meal" data-id="${meal.meal_id}">
-      <span class="meal-emoji" aria-hidden="true">${ICONS.meals}</span>
+      <span class="meal-emoji" aria-hidden="true">${MEAL_EMOJI[meal.meal_type] || "🍽️"}</span>
       <div class="meal-card-body">
-        <p class="tiny meal-type-pill">${enumLabel(meal.meal_type)}</p>
+        <p class="meal-type">${enumLabel(meal.meal_type)}</p>
         <strong>${escapeHtml(meal.description)}</strong>
-        <p class="tiny mt8">${eatingLabel(meal.attending_count)}${recipeName ? `, ${escapeHtml(recipeName)}` : ""}</p>
+        <p class="meal-meta">${eatingLabel(meal.attending_count)}${recipeName ? ` · ${escapeHtml(recipeName)}` : ""}</p>
       </div>
-      <span class="pill">${enumLabel(meal.status)}</span>
+      <span class="meal-card-end">${status}<span class="chev" aria-hidden="true">${ICONS.chevron}</span></span>
     </button>`;
 
 }
@@ -154,7 +163,6 @@ function eatingLabel(count = 0) {
 
 function bindMeals() {
 
-  // The calendar icon shows or hides the date picker
   const toggle = $("#pick-date");
   const picker = $("#date-picker");
 

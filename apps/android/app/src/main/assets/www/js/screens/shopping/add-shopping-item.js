@@ -1,5 +1,5 @@
 import { unitOptions } from "../../data/options.js";
-import { route } from "../../data/state.js";
+import { rememberCurrentView, route } from "../../data/state.js";
 import { findItemByName, getFoodItems, getUsedUpFood } from "../../services/food.js";
 import { addMealNeedsToPlan, addShoppingItem, getShoppingPlan } from "../../services/shopping.js";
 import { ICONS } from "../../ui/assets.js";
@@ -12,7 +12,6 @@ import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml, plural, qtyLabel } from "../../utils/format.js";
 import { checkWarning } from "./shopping-labels.js";
 
-// Three ways to add to a plan: type food in, tap food that ran out, or add what planned meals need
 export function renderAddShoppingItem() {
 
   tabbar("shopping");
@@ -73,6 +72,7 @@ function notOnPlan(plan, usedUp) {
 function bindAddItem(plan, foodItems, usedUp) {
 
   const form = $("#item-form");
+  const isCurrent = rememberCurrentView();
 
   // Fill the unit of food the household has recorded before
   form.foodName.onchange = () => {
@@ -94,25 +94,27 @@ function bindAddItem(plan, foodItems, usedUp) {
         unit: form.unit.value.trim()
       });
 
-      // The new item is checked against stock and meals; a warning is said straight away
       const reloaded = await getShoppingPlan(plan.plan_id);
       const warning = checkWarning(reloaded.items.find(item => item.shopping_item_id === added.shopping_item_id) || {});
 
-      toast(warning ? `Added. ${warning}` : `${added.name} added.`);
-      goBack();
+      if (isCurrent()) {
+        toast(warning ? `Added. ${warning}` : `${added.name} added.`);
+        goBack();
+      }
 
     });
 
   };
 
-  // One tap adds food that ran out, with the amount the last one started with
   screenElement.querySelectorAll("[data-ran-out]").forEach(button => {
     button.onclick = () => submitForm(button, async () => {
 
       const food = usedUp.find(entry => entry.fooditem_id === button.dataset.ranOut);
       await addShoppingItem(plan.plan_id, { name: food.name, quantity: food.last_quantity || "1", unit: food.unit });
-      toast(`${food.name} added.`);
-      goBack();
+      if (isCurrent()) {
+        toast(`${food.name} added.`);
+        goBack();
+      }
 
     }, $("#ran-out-error"));
   });
@@ -121,8 +123,10 @@ function bindAddItem(plan, foodItems, usedUp) {
   needsButton.onclick = () => submitForm(needsButton, async () => {
 
     const { added_count: added } = await addMealNeedsToPlan(plan.plan_id);
-    toast(added ? `Added ${plural(added, "food")} planned meals need.` : "Planned meals need nothing more than what is on the plan.");
-    goBack();
+    if (isCurrent()) {
+      toast(added ? `Added ${plural(added, "food")} planned meals need.` : "Planned meals need nothing more than what is on the plan.");
+      goBack();
+    }
 
   }, $("#needs-error"));
 

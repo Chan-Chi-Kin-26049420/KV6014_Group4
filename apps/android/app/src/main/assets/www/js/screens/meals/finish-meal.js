@@ -10,7 +10,6 @@ import { goBack } from "../../ui/navigation.js";
 import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml, qtyLabel } from "../../utils/format.js";
 
-// Finish a meal: for each reserved food, how much was really used and what is left at home
 export function renderFinishMeal() {
 
   hideTabbar();
@@ -32,7 +31,7 @@ export function renderFinishMeal() {
 
       <form id="finish-form">
         ${allocations.length ? `
-          <p class="mb16">How much did you use? Each amount starts at what was reserved. Enter 0 for food you did not use.</p>
+          <p class="mb16">How much did you use? Each amount starts at what was reserved, or at what is left at home if that is less. Enter 0 for food you did not use.</p>
           <div class="portion-list">${allocations.map(allocation => usedRow(allocation, byId.get(allocation.storage_id))).join("")}</div>` : '<p class="card muted">No food was reserved for this meal.</p>'}
         ${formError()}
         <button class="btn btn-primary mt16" type="submit">Mark finished</button>
@@ -46,7 +45,6 @@ export function renderFinishMeal() {
 
 }
 
-// What would be left at home after using this amount
 function leftText(storage, amount) {
 
   if (!storage) {
@@ -64,13 +62,16 @@ function leftText(storage, amount) {
 function usedRow(allocation, storage) {
 
   const reserved = Number(allocation.allocated_quantity);
-  const after = leftText(storage, reserved);
+  const atHome = storage ? Number(storage.current_quantity) : 0;
+
+  const used = Math.min(reserved, atHome);
+  const after = leftText(storage, used);
 
   return `
     <div class="portion">
       <div class="portion-head"><strong>${escapeHtml(storage?.name || "Reserved food")}</strong><span>${qtyLabel(reserved, storage?.unit)} reserved</span></div>
       <label class="sr-only" for="used-${allocation.allocation_id}">Amount of ${escapeHtml(storage?.name || "food")} used</label>
-      <input id="used-${allocation.allocation_id}" class="portion-input" type="number" min="0" step="0.01" required value="${reserved}" data-allocation="${allocation.allocation_id}">
+      <input id="used-${allocation.allocation_id}" class="portion-input" type="number" min="0" max="${atHome}" step="0.01" required value="${used}" data-allocation="${allocation.allocation_id}">
       <p class="portion-after ${after.short ? "short" : ""}" data-after="${allocation.allocation_id}">${escapeHtml(after.text)}</p>
     </div>`;
 

@@ -1,7 +1,6 @@
 import { mealWhenLabel } from "../../ui/labels.js";
 import { dateTimeLabel, escapeHtml, plural, qtyLabel } from "../../utils/format.js";
 
-// What happened to one food when a meal changed: how much was freed or reserved, what is free now, and whether another meal still uses it
 export function affectedText(food) {
 
   const freed = Number(food.freed);

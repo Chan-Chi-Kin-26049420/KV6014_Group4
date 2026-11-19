@@ -2,7 +2,6 @@ import { UPDATE_REQUEST_TIMEOUT_MS } from "../config.js";
 import { todayISO } from "../utils/format.js";
 import { apiRequest, householdPath } from "./api.js";
 
-// Ask AI Helper to turn written text into changes for review; nothing is saved
 export async function interpretUpdate(text, clarifications = [], localDate = todayISO()) {
 
   return apiRequest(householdPath("/updates/interpret"), {
@@ -13,7 +12,6 @@ export async function interpretUpdate(text, clarifications = [], localDate = tod
 
 }
 
-// Turn a receipt's text, read on the phone, into food for the member to check; nothing is saved
 export async function scanReceipt(text) {
 
   return apiRequest(householdPath("/updates/receipt"), {
@@ -24,7 +22,6 @@ export async function scanReceipt(text) {
 
 }
 
-// Recheck edited changes against the latest records; nothing is saved
 export async function reviewUpdateChanges(changes, localDate) {
 
   return apiRequest(householdPath("/updates/review"), {
@@ -33,7 +30,6 @@ export async function reviewUpdateChanges(changes, localDate) {
 
 }
 
-// Save all reviewed changes together
 export async function confirmUpdateChanges(changes, snapshots, localDate) {
 
   return apiRequest(householdPath("/updates/confirm"), {

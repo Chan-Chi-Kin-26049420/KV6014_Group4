@@ -10,7 +10,6 @@ import { bindComposer, bindDraftExits, composer, draftExits, updateConversation 
 // The backend accepts at most 50 answered questions in one update
 const MAX_CLARIFICATIONS = 50;
 
-// One question is answered in the chat's message box; several get a reply field each
 export function renderUpdateQuestions(draft) {
 
   const questions = draft.review.questions;
@@ -70,7 +69,6 @@ function answerField(draft, question, index) {
 
 }
 
-// Answers go back with the original update and every earlier answer
 async function sendAnswers(draft, answers) {
 
   const clarifications = [

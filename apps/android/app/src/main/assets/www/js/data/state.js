@@ -28,7 +28,8 @@ export function setRoute(nextRoute) {
   route = nextRoute;
 }
 
-// Remember the current login, household and screen; the returned function checks the user is still there
+// Remember the current login, household and screen
+// Returned function checks the user is still there
 export function rememberCurrentView(routeName, recordId) {
 
   const token = state.token;

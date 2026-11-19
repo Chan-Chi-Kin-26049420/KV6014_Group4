@@ -9,7 +9,6 @@ import { loadScreen, paint } from "../../ui/screen.js";
 import { escapeHtml, qtyLabel } from "../../utils/format.js";
 import { leaveFood } from "./short-food.js";
 
-// Record food used or thrown away, showing what will be left
 export function renderUseFood() {
 
   hideTabbar();
@@ -40,7 +39,6 @@ export function renderUseFood() {
 
 }
 
-// Show what is left, and warn when planned meals will be short
 function stockAfter(storage, availability, amount) {
 
   const left = Number(storage.current_quantity) - amount;
