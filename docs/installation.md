@@ -78,7 +78,7 @@ cp deploy/docker/.secrets/github_client_secret.example deploy/docker/.secrets/gi
 
 Paste your GitHub client secret into that file, or leave the file empty (sign-in will be hidden and email/password login will still work).
 
-Then, in (deploy/docker/.env), set GITHUB_CLIENT_ID to your GitHub App's client ID, and change GITHUB_CLIENT_SECRET_FILE from (./.secrets/github_client_secret.example) to (./.secrets/github_client_secret).
+Then, in `.env` you just copied from [.env.example](../deploy/docker/.env.example), set `GITHUB_CLIENT_ID` to your GitHub App's client ID, and change `GITHUB_CLIENT_SECRET_FILE` from `./.secrets/github_client_secret.example` to `./.secrets/github_client_secret`.
 
 #### 3. Start the backend and PostgreSQL
 
