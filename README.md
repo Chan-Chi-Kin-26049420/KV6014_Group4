@@ -1,95 +1,23 @@
-## Android setup
+# KV6014 - Computing Group Project - Group 4
 
-### 1. Configure the environment
+## Introduction
 
-```bash
-cp apps/android/app/src/main/assets/www/js/config.local.example.js apps/android/app/src/main/assets/www/js/config.local.js
-```
+This repository is for the development of an application (FoodPlan) that targets household food waste minimization.
 
-Edit `config.local.js` to point to your backend.
+## Challenge and Route chosen
 
-## Backend setup
+Challenge chosen: 4. Food Waste - How can we support the management of food waste?
 
-Install Docker with Docker Compose.
+Route chosen: B. Innovation-led route [The contribution of the project is not individual functions, but the combination of food lifecycle and usage management, as well as integration of different latest technologies such as AI services, so that the application provides a continuous food management workflow that intends to reduce avoidable household food wastage.]
 
-Run the following commands from the repository root.
+## Repository
 
-### 1. Configure the environment
+https://github.com/Chan-Chi-Kin-26049420/KV6014_Group4
 
-Copy the environment template:
+## Installation
 
-```bash
-cp deploy/docker/.env.example deploy/docker/.env
-```
+For the installation guide, please refer to [Installation Instruction](docs/installation.md).
 
-Edit `deploy/docker/.env` and set the host IP, port and session lifetime for your machine.
+## System Details
 
-### 2. Create the secret files
-
-Copy the password template:
-
-```bash
-cp deploy/docker/.secrets/postgres_password.example deploy/docker/.secrets/postgres_password
-```
-
-Replace the placeholder with your own database password.
-
-Create the Qwen key file in the same way:
-
-```bash
-cp deploy/docker/.secrets/qwen_api_key.example deploy/docker/.secrets/qwen_api_key
-```
-
-Replace its placeholder with your Qwen API key, or leave the file empty.
-
-### 3. Start the backend and PostgreSQL
-
-```bash
-docker compose \
---env-file deploy/docker/.env \
--f deploy/docker/compose.yaml \
-up --build
-```
-
-## Useful commands
-
-### Stop and remove containers
-
-```bash
-docker compose \
---env-file deploy/docker/.env \
--f deploy/docker/compose.yaml \
-down
-```
-
-### Reset the database
-
-```bash
-docker compose \
---env-file deploy/docker/.env \
--f deploy/docker/compose.yaml \
-down --volumes
-```
-
-### View recent backend logs
-
-```bash
-docker compose \
---env-file deploy/docker/.env \
--f deploy/docker/compose.yaml \
-logs --tail=30 backend
-```
-
-### Run the tests
-
-```bash
-docker compose \
---env-file deploy/docker/.env \
--f deploy/docker/compose.yaml \
-run --rm \
--v "$PWD/apps/backend/tests:/app/tests:ro" \
--v "$PWD/apps/backend/sql:/app/sql:ro" \
-backend \
-uv run --locked \
-python -m pytest tests -v -p no:cacheprovider
-```
+For the relevant system details, please refer to [System Details](docs/system-details.md).
